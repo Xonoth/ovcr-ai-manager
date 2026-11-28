@@ -9,7 +9,7 @@ vrai profil. Cette liste est à dérouler **à la main** avant une diffusion.
 > sessions). Cocher chaque case ; noter tout écart avec le diagnostic
 > (`?` → « Diagnostic » → « Copier le diagnostic »).
 
-## Version 1.10.0 (fuse GrantFileProtocolExtraPrivileges coupé, phase 3 P5 bis) — à valider
+## Version 1.10.0 (fuse GrantFileProtocolExtraPrivileges coupé, phase 3 P5 bis) — validée le 28/11/2026
 
 La 1.10.0 coupe le fuse `GrantFileProtocolExtraPrivileges` : plus aucune page
 `file://` n'a de privilèges. Le pont vers l'ancien localStorage `file://`, la
