@@ -3,10 +3,13 @@
 // Jusqu'en 1.5.0, la version était écrite DEUX fois dans package.json :
 // "version" et --app-version= dans la ligne de commande du script dist (npm
 // passe par cmd.exe sous Windows : $npm_package_version n'y est pas remplacé).
-// Ce script lit la version dans package.json, puis enchaîne les trois étapes :
+// Ce script lit la version dans package.json, puis enchaîne les quatre étapes :
 //   1. @electron/packager (API JavaScript, mêmes options que l'ancienne ligne de commande) ;
 //   2. scripts/fuses.js (fuses du .exe) ;
-//   3. scripts/prune-locales.js (locales Chromium inutilisées).
+//   3. scripts/prune-locales.js (locales Chromium inutilisées) ;
+//   4. scripts/sign.js (signature Authenticode, phase 3 P4) : TOUJOURS en dernier,
+//      car les fuses réécrivent le .exe. Sans certificat configuré, rien n'est
+//      signé (le build reste non signé, comme jusqu'ici).
 // Un échec à n'importe quelle étape arrête tout (code 1).
 //
 // Les motifs IGNORE sont des expressions régulières appliquées aux chemins
@@ -34,6 +37,9 @@ const IGNORE = Object.freeze([
   '^/eslint\\.config\\.js$'
 ]);
 
+// Étapes lancées après le packager, dans cet ordre (vérifié par test/unit/dist.test.js).
+const STEPS = Object.freeze(['fuses.js', 'prune-locales.js', 'sign.js']);
+
 function packagerOptions(pkg) {
   if (!pkg || typeof pkg.version !== 'string' || !/^\d+\.\d+\.\d+$/.test(pkg.version)) {
     throw new Error('version absente ou invalide dans package.json : ' + (pkg && pkg.version));
@@ -60,7 +66,7 @@ async function main() {
   const { packager } = require('@electron/packager');
   const paths = await packager(opts);
   console.log('[dist] packagé : ' + paths.map(p => path.relative(ROOT, p)).join(', '));
-  for (const step of ['fuses.js', 'prune-locales.js']) {
+  for (const step of STEPS) {
     const r = spawnSync(process.execPath, [path.join(__dirname, step)], { stdio: 'inherit' });
     if (r.status !== 0) throw new Error(`étape ${step} en échec (code ${r.status})`);
   }
@@ -74,4 +80,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { IGNORE, NAME, packagerOptions };
+module.exports = { IGNORE, NAME, STEPS, packagerOptions };

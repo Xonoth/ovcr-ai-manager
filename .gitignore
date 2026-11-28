@@ -14,6 +14,13 @@ _test_harness.html
 .env.*
 *.local.json
 
+# Certificats de signature de code (phase 3, P4) : JAMAIS dans le dépôt.
+# scripts/sign.js refuse d'ailleurs un certificat posé dans le dossier du projet.
+*.pfx
+*.p12
+*.pem
+*.key
+
 # Fichiers système
 Thumbs.db
 .DS_Store

@@ -52,3 +52,12 @@ test('gardés dans le .exe : code de l\'app, interface, licence, Monaco min', ()
     assert.equal(excluded(p), false, p);
   }
 });
+
+test('P4 : la signature est la DERNIÈRE étape, après les fuses (qui réécrivent le .exe)', () => {
+  assert.deepEqual([...dist.STEPS], ['fuses.js', 'prune-locales.js', 'sign.js']);
+  assert.ok(dist.STEPS.indexOf('sign.js') > dist.STEPS.indexOf('fuses.js'));
+  const fs = require('fs');
+  for (const s of dist.STEPS) assert.ok(fs.existsSync(path.join(__dirname, '..', '..', 'scripts', s)), s);
+  // Pas de signature par le packager (windowsSign) : elle serait cassée par les fuses.
+  assert.equal('windowsSign' in dist.packagerOptions(pkg), false);
+});
