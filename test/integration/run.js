@@ -80,7 +80,8 @@ try {
     });
     const out = (r.stdout || '') + (r.stderr || '');
     for (const line of out.split(/\r?\n/)) {
-      if (/^\s*[✔✖▶]/.test(line) || line.startsWith('\n▶')) console.log(line);
+      // ✔ ✖ : vérifications ; ▶ : scénario ; · : information (ex. : écran de la CI).
+      if (/^\s*[✔✖▶·]/.test(line) || line.startsWith('\n▶')) console.log(line);
     }
     const m = out.match(/@@RESULT (.*)/);
     const res = m ? JSON.parse(m[1]) : { name: file, total: 1, failed: 1 };
