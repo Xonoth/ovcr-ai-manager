@@ -51,6 +51,7 @@ npm run test:electron   # tests d'intégration (vrai Electron, données temporai
 npm run test:perf       # mesures mémoire / fuites
 npm run test:fuses      # fuses du .exe, sur une app jetable (dossier temporaire)
 npm run test:cookies    # chiffrement des cookies : mise à jour, reconnexion, retour arrière (app jetable)
+npm run test:sign       # signature du .exe avec un certificat de test jetable (app jetable)
 npm run lint            # ESLint
 ```
 
@@ -64,7 +65,7 @@ Les tests n'utilisent **jamais** votre vrai profil (`%APPDATA%\ai-manager`) ni l
 npm run dist
 ```
 
-Produit `dist/[OVCR] AI Manager-win32-x64/` (l'exe a besoin du dossier complet — pour distribuer, zippez tout le dossier). Le script purge automatiquement les locales Chromium inutilisées et les traductions Monaco (−46 Mo), et applique puis vérifie les **fuses Electron** du `.exe` (`scripts/fuses.js`, voir [SECURITY.md](SECURITY.md) §2).
+Produit `dist/[OVCR] AI Manager-win32-x64/` (l'exe a besoin du dossier complet — pour distribuer, zippez tout le dossier). Le script purge automatiquement les locales Chromium inutilisées et les traductions Monaco (−46 Mo), et applique puis vérifie les **fuses Electron** du `.exe` (`scripts/fuses.js`, voir [SECURITY.md](SECURITY.md) §2). En dernier, `scripts/sign.js` signe le `.exe` et les DLL si un certificat est désigné par les variables `OVCR_SIGN_*` (voir `PHASE-3.md` §3 P4) ; sinon le build reste non signé.
 
 **Limitation connue** : le packaging utilise `@electron/packager`. `electron-builder` ne fonctionne pas sans droits administrateur ou Mode développeur Windows (création de liens symboliques) — c'est pourquoi il n'y a ni installateur ni exe portable mono-fichier, et pourquoi il n'est plus installé (seule sa config `build` reste dans `package.json`).
 

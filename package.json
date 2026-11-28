@@ -13,9 +13,9 @@
     "test:perf": "electron --js-flags=--expose-gc test/integration/perf.js",
     "test:fuses": "node test/packaged/fuses.js",
     "test:cookies": "node --disable-warning=ExperimentalWarning test/packaged/cookies.js",
+    "test:sign": "node test/packaged/sign.js",
     "lint": "eslint .",
-    "dist": "node scripts/dist.js",
-    "test:sign": "node test/packaged/sign.js"
+    "dist": "node scripts/dist.js"
   },
   "keywords": [],
   "devDependencies": {
