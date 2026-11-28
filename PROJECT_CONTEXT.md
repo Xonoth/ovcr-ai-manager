@@ -77,6 +77,7 @@ ai-manager/
 ├── THIRD-PARTY-NOTICES.md # Attributions : polices OFL, icônes Font Awesome CC BY 4.0, Monaco/Electron MIT
 ├── DISTRIBUTION-LISEZ-MOI.txt # Notice utilisateur jointe au zip distribué à la communauté
 ├── .gitignore          # Exclut node_modules/, dist/, harnais de test, .env
+├── .github/workflows/ci.yml # (phase 3, P9) Intégration continue GitHub Actions (Windows) — exclu du .exe.
 ├── node_modules/
 │   └── monaco-editor/  # embarqué dans l'app
 └── dist/               # sorties de build (généré par `npm run dist`) + OVCR-AI-Manager-<version>.zip (à distribuer) — NON versionné
@@ -97,6 +98,7 @@ ai-manager/
   - `npm run test:cookies` : (phase 3, P3) chiffrement des cookies sur deux apps **jetables** (jeu de fuses de la 1.4.0, puis celui de `scripts/fuses.js`) partageant un profil temporaire : mise à jour sans perte, nouveaux cookies chiffrés, reconnexion, retour arrière ; lit la base SQLite de Chromium (`node:sqlite`) et ses octets bruts.
   - `npm run lint` : ESLint.
   - Les **tests manuels** (vrais services IA, OAuth, vraie coupure réseau…) sont listés dans `TESTS-MANUELS.md`.
+  - **Intégration continue** (phase 3, P9) : GitHub Actions relance lint, `npm test`, `test:electron`, `test:fuses` et `test:cookies` sur une machine Windows de GitHub à chaque push (toutes branches) et sur chaque PR vers `main` (`.github/workflows/ci.yml`, ~2 min). Résultats : onglet « Actions » du dépôt, ou `gh run list`. `test:perf` reste manuel.
 - **Construire le .exe** : `npm run dist` (= `node scripts/dist.js` ; la version vient **uniquement** du champ `"version"` de `package.json` depuis la 1.6.0)
   → produit `dist/[OVCR] AI Manager-win32-x64/` contenant `[OVCR] AI Manager.exe` (dossier complet requis, l'exe seul ne suffit pas).
   → pour partager : zipper ce dossier. Un zip prêt à distribuer existe déjà : `dist/OVCR-AI-Manager-<version>.zip` (dernier livré : 1.9.0, 142,3 Mo, dossier complet — 128 fichiers — à la racine). Le nom du zip porte la version depuis la 1.0.1, pour qu'un membre sache ce qu'il a téléchargé.
@@ -251,7 +253,8 @@ Où vit quoi depuis la 1.7.0 : cartes, repli, cooldowns, palette et fenêtres de
 ## 11. Limites connues / dettes
 
 - ~~`renderer/app.js` reste un gros fichier (une fonction `initApp`).~~ **Découpé en 1.7.0** (§13 « Phase 3 — P6 ») : 8 scripts de 140 à 381 lignes. Reste : les modules ne sont testés que par l'intégration (pas sous Node, hormis `cooldowns.js` et `pane-errors.js`), et les fonctions des boutons restent des globales `window.*`.
-- Tests : unitaires + intégration locaux (voir §4) ; les services IA réels, l'OAuth, une vraie coupure réseau et l'écran « ne répond plus » restent **manuels** (`TESTS-MANUELS.md`).
+- Petits écrans : sur un écran de 1024 px de large (constaté sur la machine de CI de GitHub), l'éditeur ouvert à sa largeur par défaut (500 px) dépasse déjà la borne de son séparateur (zone de travail − 320 px) et la zone des panneaux IA devient étroite. Non corrigé (cas rare) ; le test `ui-basics.js` dézoome l'interface dans ce cas.
+- Tests : unitaires + intégration (voir §4), relancés par la CI à chaque push depuis P9 ; les services IA réels, l'OAuth, une vraie coupure réseau et l'écran « ne répond plus » restent **manuels** (`TESTS-MANUELS.md`).
 - `npm audit` : alertes restantes uniquement dans les outils de développement (packager, ESLint) ; `npm audit --omit=dev` ne voit pas Electron, qui est pourtant embarqué (voir SECURITY.md §6).
 - ~~Icônes/polices dépendent d'Internet (CDN).~~ **Corrigé** : tout est local (`assets/`).
 - `.exe` non signé (avertissement SmartScreen). Fuses appliqués depuis la 1.4.0, mais l'intégrité ne couvre ni `app.asar.unpacked` ni le `.exe` lui-même (SECURITY.md §6).
@@ -552,6 +555,15 @@ Décisions de l'utilisateur (28/11/2026) : faire P5 maintenant ; **pont `file://
 - **Tests** : 164 unitaires (`app-protocol.test.js` 10 ; `security-policy` et `site-permissions` adaptés), 396 vérifications d'intégration (nouveaux : `legacy-bridge.js`, `upgrade-1.8.js` en deux modes ; `smoke` : adresse et origine, fichiers refusés par `app://`, `fetch` hors app refusé, retour vers `file://` bloqué, IPC refusé depuis l'ancienne interface ; migration 1.0.4 et retour arrière lus et écrits dans l'origine `file://` comme la 1.0.4), `npm run test:fuses` 28 (trois lancements avec les vrais modules et les vrais fuses : la 1.8.0 écrit, la 1.9.0 sert l'interface avec worker et `fetch` depuis `app.asar.unpacked` et passe par le pont, un dernier lancement `file://` relit le retour arrière ; témoin fuse coupé), perf 8/8, ESLint 0 signalement. Le banc d'essai fournit `openOldFilePage()` (page `file://` jetable jouant l'ancienne interface).
 - **Build** : `app.asar` = les 253 entrées de la 1.8.0 + `app-protocol.js`, `legacy-storage.js`, `legacy-bridge/` et sa page, aucun fichier interne, version 1.9.0, fuses appliqués et relus (inchangés).
 - **Validé à la main par l'utilisateur** le 28/11/2026 avec le vrai `.exe` 1.9.0 et le vrai profil (`TESTS-MANUELS.md`, section « Version 1.9.0 »), puis livré : zip `dist/OVCR-AI-Manager-1.9.0.zip` (142,3 Mo, 128 fichiers, mêmes chemins que la 1.8.0). Pas de release GitHub.
+
+### Phase 3 — P9 : intégration continue (novembre 2026, sans nouvelle version)
+
+Décisions de l'utilisateur (28/11/2026) : la CI lance lint, unitaires, intégration, fuses et cookies (pas `test:perf`) ; pas de release GitHub pour l'instant ; pas de Dependabot.
+
+- **Workflow** `.github/workflows/ci.yml` : un travail `windows-latest`, déclenché par tout push, toute PR vers `main` et à la demande (`workflow_dispatch`). `permissions: contents: read`, `persist-credentials: false`, aucun secret, pas de `pull_request_target`. Actions épinglées par empreinte de commit : `actions/checkout` v7.0.1 (`3d3c42e…`), `actions/setup-node` v7.1.0 (`949feb2…`, Node 24.x, cache npm). `timeout-minutes: 30` ; un nouveau push sur la même branche annule le passage en cours. `npm ci` télécharge Electron comme en local.
+- **Ce que la CI a appris** : l'écran de la machine de GitHub fait 1024×720 (zone de travail), Windows réduit la fenêtre de 1400 px à 1008 px et l'éditeur ouvert est déjà à sa largeur maximale : « éditeur élargi de 60 px » échouait (500 → 308). `ui-basics.js` dézoome l'interface (`setZoomFactor`, les événements simulés sont en px CSS) quand la fenêtre fait moins de 1380 px, et l'écrit dans le journal ; `run.js` affiche désormais aussi les lignes d'information « · ». Le reste (DPAPI / `safeStorage`, webviews, instance unique, arrêt brutal, apps jetables des fuses et des cookies) passe tel quel.
+- **Garde-fous** : `test/unit/ci.test.js` (4 tests) vérifie que les actions sont épinglées, que le jeton reste en lecture seule sans secret, que la machine est Windows avec une durée bornée, et que les étapes sont exactement celles décidées et existent dans `package.json`. `scripts/dist.js` exclut `/.github` (le packager ne retire que `/.git`), vérifié par `dist.test.js`.
+- **Résultats** : 3 passages sur `phase3-p9` (le 1er en échec sur `ui-basics`, puis 2 verts en ~2 min 10 s) : 168 unitaires, 396 vérifications d'intégration, 28 fuses, 17 cookies. En local : idem, lint 0 signalement. L'app n'a pas changé : pas de nouvelle version ni de nouveau zip (la 1.9.0 reste la dernière livrée).
 
 ### Note pour l'IA qui reçoit ce contexte
 Quand tu proposes une modification : précise **dans quel fichier** (le plus souvent un module de `renderer/` — voir §3 et §7 — ou `index.html`, parfois `main.js` / un module du main), rappelle que c'est du **JS vanilla en script classique** (pas de modules/build), respecte les **variables CSS du thème** existantes, et n'oublie pas que l'app tourne aussi **packagée en .exe** (chemins relatifs vs absolus — voir le chargement de Monaco).
