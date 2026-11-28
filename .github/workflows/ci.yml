@@ -2,8 +2,8 @@
 #
 # Rejoue sur une machine Windows de GitHub les mêmes tests qu'en local :
 # lint, tests unitaires, tests d'intégration (vrai Electron, dossier de données
-# temporaire, aucun réseau), puis les tests des fuses et des cookies (apps
-# jetables fabriquées avec l'Electron du projet). test:perf reste manuel : ses
+# temporaire, aucun réseau), puis les tests des fuses, des cookies et de la
+# signature (apps jetables fabriquées avec l'Electron du projet). test:perf reste manuel : ses
 # seuils de mémoire dépendent de la machine.
 #
 # Aucun secret : les tests n'utilisent ni réseau ni compte. Le jeton GitHub
@@ -61,3 +61,8 @@ jobs:
 
       - name: Tests des cookies
         run: npm run test:cookies
+
+      # Phase 3, P4 : signature d'une app jetable avec un certificat de test
+      # auto-signé créé puis retiré par le test (aucun vrai certificat, aucun secret).
+      - name: Tests de la signature
+        run: npm run test:sign

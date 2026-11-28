@@ -14,7 +14,8 @@
     "test:fuses": "node test/packaged/fuses.js",
     "test:cookies": "node --disable-warning=ExperimentalWarning test/packaged/cookies.js",
     "lint": "eslint .",
-    "dist": "node scripts/dist.js"
+    "dist": "node scripts/dist.js",
+    "test:sign": "node test/packaged/sign.js"
   },
   "keywords": [],
   "devDependencies": {

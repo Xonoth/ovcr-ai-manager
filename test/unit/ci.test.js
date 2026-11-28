@@ -33,14 +33,15 @@ test('machine Windows, durée bornée', () => {
   assert.match(yml, /timeout-minutes:\s*\d+/);
 });
 
-test('lance les tests décidés (P9), et pas test:perf', () => {
+test('lance les tests décidés (P9, + test:sign en P4), et pas test:perf', () => {
   assert.deepEqual(runs, [
     'npm ci',
     'npm run lint',
     'npm test',
     'npm run test:electron',
     'npm run test:fuses',
-    'npm run test:cookies'
+    'npm run test:cookies',
+    'npm run test:sign'
   ]);
   for (const r of runs) {
     const name = r.replace(/^npm (run )?/, '');
