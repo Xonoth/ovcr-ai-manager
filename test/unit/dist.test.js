@@ -36,6 +36,7 @@ test('options identiques à l\'ancienne ligne de commande', () => {
 test('exclus du .exe : tests, scripts, documents internes, extras de Monaco', () => {
   for (const p of ['/test', '/test/unit/dist.test.js', '/scripts/dist.js', '/eslint.config.js', '/PHASE-3.md', '/PROJECT_CONTEXT.md',
     '/README.md', '/SECURITY.md', '/TESTS-MANUELS.md', '/THIRD-PARTY-NOTICES.md', '/DISTRIBUTION-LISEZ-MOI.txt', '/.gitignore',
+    '/.github', '/.github/workflows/ci.yml',
     '/node_modules/monaco-editor/esm/vs/x.js', '/node_modules/monaco-editor/dev/vs/x.js', '/node_modules/monaco-editor/min-maps/vs/x.map',
     '/node_modules/monaco-editor/CHANGELOG.md', '/node_modules/monaco-editor/min/vs/editor/editor.main.nls.de.js']) {
     assert.equal(excluded(p), true, p);

@@ -1,0 +1,63 @@
+# Intégration continue (phase 3, P9).
+#
+# Rejoue sur une machine Windows de GitHub les mêmes tests qu'en local :
+# lint, tests unitaires, tests d'intégration (vrai Electron, dossier de données
+# temporaire, aucun réseau), puis les tests des fuses et des cookies (apps
+# jetables fabriquées avec l'Electron du projet). test:perf reste manuel : ses
+# seuils de mémoire dépendent de la machine.
+#
+# Aucun secret : les tests n'utilisent ni réseau ni compte. Le jeton GitHub
+# n'a que la lecture du dépôt et n'est pas gardé après le checkout.
+# Actions épinglées par empreinte de commit (mise à jour à la main, voir
+# PHASE-3.md §3 P9).
+
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Tests (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Installer Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.x'
+          cache: npm
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Tests unitaires
+        run: npm test
+
+      - name: Tests d'intégration
+        run: npm run test:electron
+
+      - name: Tests des fuses
+        run: npm run test:fuses
+
+      - name: Tests des cookies
+        run: npm run test:cookies

@@ -29,6 +29,8 @@ const IGNORE = Object.freeze([
   '^/(PROJECT_CONTEXT\\.md|README\\.md|SECURITY\\.md|TESTS-MANUELS\\.md|PHASE-3\\.md|THIRD-PARTY-NOTICES\\.md|DISTRIBUTION-LISEZ-MOI\\.txt|\\.gitignore)$',
   '^/test($|/)',
   '^/scripts($|/)',
+  // Intégration continue (phase 3, P9) : le packager ne retire que /.git.
+  '^/\\.github($|/)',
   '^/eslint\\.config\\.js$'
 ]);
 
