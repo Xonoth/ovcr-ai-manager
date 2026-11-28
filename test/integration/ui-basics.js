@@ -183,6 +183,16 @@ scenario('Interface : palette, vue scindée, repli, comptes, préférences', {
   check('tableau de bord rouvert', await js('!document.getElementById("dashboard").classList.contains("collapsed") && document.getElementById("btnShowDashboard").style.display === "none"'));
 
   // ===== Largeurs de colonnes =====
+  // Les bornes des séparateurs dépendent de la largeur de la fenêtre. Sur un
+  // petit écran (machine de CI de GitHub : 1024 px), Windows réduit la fenêtre
+  // de 1400 px et l'éditeur est déjà à sa largeur maximale : on dézoome alors
+  // l'interface pour retrouver 1400 px CSS (les événements sont en px CSS).
+  const vw = await js('window.innerWidth');
+  if (vw < 1380) {
+    console.log(`  · fenêtre de ${vw} px de large (écran ${JSON.stringify(require('electron').screen.getPrimaryDisplay().workAreaSize)}) : zoom ${(vw / 1400).toFixed(2)}`);
+    win.webContents.setZoomFactor(vw / 1400);
+    await waitFor(() => js('window.innerWidth >= 1380'), 5000, 'zoom appliqué');
+  }
   await cmd('toggle-ide');
   await cmd('toggle-explorer');
   await delay(300);
