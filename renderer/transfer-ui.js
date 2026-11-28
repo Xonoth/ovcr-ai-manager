@@ -5,7 +5,8 @@
 // « Ouvrir » sont ouvertes par le processus principal (accounts:export,
 // accounts:import-pick), qui lit, valide et fusionne lui-même les comptes
 // (accounts-transfer.js). Ici : l'avertissement avant l'export (fichier EN
-// CLAIR), le résumé de l'import et le choix unique pour les conflits.
+// CLAIR), le résumé de l'import et le choix unique pour les conflits, plus
+// (1.12.0) la reprise des règles de cooldown contenues dans le fichier.
 //
 // Les noms et e-mails lus dans un fichier importé ne sont JAMAIS interprétés
 // en HTML (textContent partout).
@@ -84,7 +85,8 @@
       const n = state.accounts.length;
       if (n === 0) return showToast(ERRORS.nothing, 'warning');
       const warn = el('div', 'form-warning',
-        `Le fichier contiendra EN CLAIR les noms, e-mails, profils et cooldowns de vos ${n} compte(s). `
+        `Le fichier contiendra EN CLAIR les noms, e-mails, profils et cooldowns de vos ${n} compte(s), `
+        + 'ainsi que vos durées de cooldown par service. '
         + 'Toute personne qui l\'ouvre pourra les lire : rangez-le en lieu sûr, ne le partagez pas.');
       const info = el('div', 'modal__desc transfer__info',
         'Il ne contient ni mot de passe, ni cookie, ni session de connexion : après un import sur un autre PC, '
@@ -152,7 +154,23 @@
         }
         nodes.push(group);
       }
-      nodes.push(el('div', 'transfer__note', 'Une copie de la liste actuelle est enregistrée avant l\'import (dossier « backups » des données de l\'application).'));
+      // Règles de cooldown du fichier (1.12.0) : reprises si la case est cochée.
+      const cr = s.cooldownRules;
+      if (cr && cr.changed > 0) {
+        const row = el('label', 'transfer__mode transfer__rules');
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.id = 'importCooldownRules';
+        input.checked = true;
+        row.appendChild(input);
+        const text = el('span');
+        text.appendChild(el('span', null, `Reprendre les durées de cooldown du fichier (${cr.changed} service(s) concerné(s))`));
+        text.appendChild(el('small', null, 'Elles remplacent vos durées actuelles pour les prochains marquages ; les cooldowns en cours ne changent pas.'
+          + (cr.dropped ? ` ${cr.dropped} règle(s) invalide(s) du fichier ignorée(s).` : '')));
+        row.appendChild(text);
+        nodes.push(row);
+      }
+      nodes.push(el('div', 'transfer__note', 'Une copie de la liste actuelle est enregistrée avant l\'import, ainsi que de vos durées de cooldown si elles sont remplacées (dossier « backups » des données de l\'application).'));
       return nodes;
     }
 
@@ -163,7 +181,8 @@
       if (!pick || !pick.ok) return showToast('Import impossible : ' + errorText(pick), 'error');
 
       const s = pick.summary;
-      if (s.fresh === 0 && s.conflicts.length === 0) {
+      const rulesChanged = !!(s.cooldownRules && s.cooldownRules.changed > 0);
+      if (s.fresh === 0 && s.conflicts.length === 0 && !rulesChanged) {
         api.accounts.importCancel().catch(() => { /* rien à oublier de plus */ });
         openDialog('importModal', 'Importer des comptes',
           [el('div', 'modal__desc transfer__info', `Les ${s.total} compte(s) du fichier « ${pick.fileName} » sont déjà présents, à l'identique : rien à importer.`)],
@@ -182,8 +201,10 @@
             if (!ensureWritable()) return;
             const checked = document.querySelector('#importModal input[name="importMode"]:checked');
             const mode = checked ? checked.value : 'skip';
+            const rulesBox = document.getElementById('importCooldownRules');
+            const applyRules = !!(rulesBox && rulesBox.checked);
             btn.disabled = true;
-            const r = await api.accounts.importApply(pick.token, mode).catch(e => ({ ok: false, error: String(e && e.message) }));
+            const r = await api.accounts.importApply(pick.token, mode, applyRules).catch(e => ({ ok: false, error: String(e && e.message) }));
             close();
             if (!r || !r.ok) return showToast('Import impossible : ' + errorText(r), 'error');
             // La liste enregistrée (fusionnée et validée par le main) devient la copie de travail.
@@ -195,7 +216,14 @@
             if (r.replaced) done.push(`${r.replaced} remplacé(s)`);
             if (r.copied) done.push(`${r.copied} importé(s) comme nouveaux`);
             if (r.skipped) done.push(`${r.skipped} ignoré(s)`);
+            if (r.cooldownRules && r.cooldownRules.ok) {
+              state.cooldownRules = r.cooldownRules.rules;
+              state.cooldownRulesStatus = 'ok';
+              done.push('durées de cooldown reprises');
+              renderAccounts();
+            }
             showToast('Import terminé : ' + (done.join(', ') || 'aucun changement'));
+            if (r.cooldownRules && !r.cooldownRules.ok) showToast('Durées de cooldown du fichier non reprises : ' + (r.cooldownRules.error || 'erreur'), 'warning');
           }
         }
       ]);

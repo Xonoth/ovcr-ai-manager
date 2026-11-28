@@ -48,7 +48,7 @@ test('gardés dans le .exe : code de l\'app, interface, licence, Monaco min', ()
     '/node_modules/monaco-editor/min/vs/loader.js', '/node_modules/monaco-editor/min/vs/editor/editor.main.js',
     '/node_modules/monaco-editor/min/vs/editor/editor.main.nls.js', '/node_modules/monaco-editor/LICENSE', '/renderer/test-mode.js',
     '/renderer/core.js', '/renderer/diagnostics-ui.js', '/renderer/editor.js', '/renderer/panes.js', '/renderer/accounts-ui.js', '/renderer/storage-ui.js', '/renderer/layout.js', '/renderer/transfer-ui.js', '/accounts-transfer.js',
-    '/app-protocol.js', '/legacy-trace.js']) {
+    '/app-protocol.js', '/legacy-trace.js', '/renderer/cooldowns.js', '/renderer/cooldown-rules-ui.js', '/cooldown-rules-store.js']) {
     assert.equal(excluded(p), false, p);
   }
 });

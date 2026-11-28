@@ -31,11 +31,18 @@ contextBridge.exposeInMainWorld('ovcr', {
     skipLegacy: invoke('accounts:skip-legacy'),
     // Export / import (boîtes de dialogue ouvertes par le main ; aucun chemin
     // ne transite par l'interface). importPick renvoie un résumé et un jeton,
-    // importApply(jeton, 'skip' | 'replace' | 'copy') applique le choix.
+    // importApply(jeton, 'skip' | 'replace' | 'copy', reprendreLesRègles)
+    // applique le choix.
     exportToFile: invoke('accounts:export'),
     importPick: invoke('accounts:import-pick'),
     importApply: invoke('accounts:import-apply'),
     importCancel: invoke('accounts:import-cancel')
+  },
+  // Règles de cooldown choisies par l'utilisateur (1.12.0) : load() ->
+  // { status, rules } ; save({ sid: règle }) -> { ok, rules } (validé par le main).
+  cooldownRules: {
+    load: invoke('cooldown-rules:load'),
+    save: invoke('cooldown-rules:save')
   },
   sitePermissions: {
     reset: invoke('site-permissions:reset')

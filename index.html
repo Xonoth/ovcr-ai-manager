@@ -339,6 +339,25 @@
   .transfer__mode input { accent-color: var(--accent); margin: 2px 0 0; flex-shrink: 0; }
   .transfer__mode small { display: block; color: var(--fg-muted); font-size: 12px; margin-top: 2px; }
   .transfer__note { margin-top: 16px; font-size: 12px; color: var(--fg-muted); }
+  .transfer__rules { margin-top: 16px; }
+  /* Règles de cooldown par service et échéance saisie (1.12.0, renderer/cooldown-rules-ui.js). */
+  .modal--rules { width: 660px; }
+  .cdr-list { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+  .cdr-row { padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); }
+  .cdr-row--invalid { border-color: var(--danger); }
+  .cdr-head { display: flex; align-items: center; gap: 8px; }
+  .cdr-name { font-weight: 600; font-size: 13px; }
+  .cdr-badge { font-size: 10.5px; color: var(--warning); border: 1px solid rgba(255,179,71,0.45); border-radius: 999px; padding: 1px 7px; }
+  .cdr-reset { margin-left: auto; padding: 4px 10px; font-size: 11.5px; }
+  .cdr-note { font-size: 11.5px; color: var(--fg-muted); line-height: 1.45; margin-top: 4px; }
+  .cdr-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+  .cdr-controls .form-input { width: auto; padding: 6px 8px; font-size: 12px; }
+  .cdr-controls .cdr-amount, .cdr-controls .cdr-day { width: 72px; }
+  .cdr-text { font-size: 12px; color: var(--fg-muted); }
+  .cdr-preview { font-size: 11.5px; color: var(--fg-dim); margin-top: 6px; }
+  .cdr-row [hidden], .cdr-badge[hidden] { display: none; }
+  .cdr-end { margin-top: 16px; margin-bottom: 0; }
+  .btn--danger-text { color: var(--danger); }
   /* Panneaux IA : chargement masquable, écran d'erreur, bandeau hors ligne (lot 4) */
   .pane-loading[hidden] { display: none; }
   .pane-error { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 32px; text-align: center; background: var(--bg); overflow: auto; }
@@ -388,6 +407,7 @@
     <span>Comptes enregistrés</span>
     <div style="display:flex; gap:6px;">
       <button class="btn btn--icon" id="btnToggleAllCards" data-cmd="toggle-all-cards" title="Tout replier / Tout déplier"><span class="ic" data-icon="chevron-down"></span></button>
+      <button class="btn btn--icon" id="btnCooldownRules" data-cmd="cooldown-rules" title="Durées de cooldown par service (rappels : l'app ne connaît pas le quota réel)"><span class="ic" data-icon="clock"></span></button>
       <button class="btn btn--icon" id="btnExportAccounts" data-cmd="export-accounts" title="Exporter les comptes (fichier en clair, sans cookies)"><span class="ic" data-icon="tray-export"></span></button>
       <button class="btn btn--icon" id="btnImportAccounts" data-cmd="import-accounts" title="Importer des comptes"><span class="ic" data-icon="tray-import"></span></button>
       <button class="btn btn--icon" data-cmd="add-account" title="Ajouter un compte"><span class="ic" data-icon="plus"></span></button>
@@ -520,6 +540,7 @@
 <script src="renderer/storage-ui.js"></script>
 <script src="renderer/transfer-ui.js"></script>
 <script src="renderer/accounts-ui.js"></script>
+<script src="renderer/cooldown-rules-ui.js"></script>
 <script src="renderer/panes.js"></script>
 <script src="renderer/app.js"></script>
 </body>

@@ -34,6 +34,7 @@ const SCENARIOS = [
   ['popups.js'],
   ['browser-identity.js'],
   ['cooldowns.js'],
+  ['cooldown-rules.js'],
   ['ui-basics.js'],
   ['services-1.11.js'],
   ['ui-editor.js'],

@@ -170,6 +170,16 @@ BON A SAVOIR
   l'ouvre) : range-le en lieu sur. Il ne contient NI mot de passe NI
   session : sur un autre PC, il faudra te reconnecter a chaque IA.
 
+- Cooldowns (version 1.12.0) : le bouton "Epuiser" sous chaque IA est un
+  RAPPEL que tu poses toi-meme quand ton quota gratuit est vide.
+  L'application ne connait pas le vrai quota des services. Chaque IA a
+  sa duree (5 h pour Claude et Gemini, 24 h pour la plupart, samedi
+  00:00 UTC pour Ideogram, 1er du mois pour Meshy) ; le bouton horloge de
+  l'en-tete "Comptes enregistres" permet de les changer. Clic droit sur
+  un bouton de cooldown : saisir l'heure de remise a zero affichee par
+  le service. Si tu reviens a une version plus ancienne, un cooldown de
+  plus de 24 h y apparait "Echeance incoherente" : rien n'est perdu.
+
 - Tes donnees restent sur TA machine. L'application n'envoie rien a la
   communaute ni a un serveur OverCreep ; elle ouvre juste les sites des
   IA dans des panneaux isoles.

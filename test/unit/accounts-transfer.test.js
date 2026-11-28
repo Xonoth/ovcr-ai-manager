@@ -31,7 +31,7 @@ test('export : enveloppe lisible, relue à l\'identique par l\'import', () => {
   assert.equal(data.app, '1.8.0');
   assert.equal(data.exportedAt, '2026-11-28T10:00:00.000Z');
   assert.ok(text.includes('\n  "accounts"'), 'JSON indenté (lisible)');
-  assert.deepEqual(T.parseImport(text, deps), { ok: true, accounts: [acc(1), acc(2)] });
+  assert.deepEqual(T.parseImport(text, deps), { ok: true, accounts: [acc(1), acc(2)], cooldownRules: null });
 });
 
 test('export : aucun champ de session ou de cookie', () => {
@@ -42,7 +42,7 @@ test('export : aucun champ de session ou de cookie', () => {
 // ---------------------------------------------------------------- import --
 
 test('import : tableau nu accepté (ancienne fondation exportAccountsJSON)', () => {
-  assert.deepEqual(T.parseImport(JSON.stringify([acc(1)], null, 2), deps), { ok: true, accounts: [acc(1)] });
+  assert.deepEqual(T.parseImport(JSON.stringify([acc(1)], null, 2), deps), { ok: true, accounts: [acc(1)], cooldownRules: null });
 });
 
 test('import : marque d\'ordre d\'octets (BOM) en tête acceptée', () => {

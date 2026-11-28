@@ -127,7 +127,9 @@
     activeAccountId: null,     // compte du dernier service ouvert
     activePaneId: 1,           // panneau qui recevra le prochain service
     layoutMode: 1,             // 1 = vue simple, 2 = vue scindée
-    collapsedAccounts: new Set() // ids des comptes dont la carte est repliée
+    collapsedAccounts: new Set(), // ids des comptes dont la carte est repliée
+    cooldownRules: {},         // règles de cooldown remplacées par l'utilisateur { sid: règle } (1.12.0)
+    cooldownRulesStatus: null  // réponse de api.cooldownRules.load() : 'ok', 'missing', 'newer'…
   };
 
   Object.defineProperty(window, 'OVCR', {

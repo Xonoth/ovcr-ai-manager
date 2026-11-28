@@ -20,6 +20,7 @@
 //   storage-ui.js     stockage des comptes, mode protégé, récupération ;
 //   transfer-ui.js    export / import des comptes (fenêtres, choix des conflits) ;
 //   accounts-ui.js    liste des comptes, cooldowns, palette, fenêtres ;
+//   cooldown-rules-ui.js  règles de cooldown par service, échéance saisie (1.12.0) ;
 //   panes.js          panneaux de service (webviews, erreurs, vue scindée).
 // Fonctions pures testées sous Node : cooldowns.js, pane-errors.js.
 
@@ -94,6 +95,13 @@ async function initApp() {
   // Chargement initial tolérant : ne plante jamais (mode protégé au besoin).
   await storage.loadInitial();
 
+  // Règles de cooldown remplacées par l'utilisateur (1.12.0, fichier à part
+  // tenu par le main). Illisibles ou absentes : règles par défaut des services.
+  const rulesRes = await api.cooldownRules.load().catch(e => ({ status: 'error', rules: {}, error: e && e.message }));
+  state.cooldownRules = (rulesRes && rulesRes.rules) || {};
+  state.cooldownRulesStatus = rulesRes && rulesRes.status;
+  if (state.cooldownRulesStatus === 'error') console.warn('[cooldowns] règles illisibles, règles par défaut :', rulesRes.error);
+
   // Préférences d'affichage (renderer/layout.js) : largeurs des colonnes et
   // repli des cartes, dans le localStorage, versionnées.
   const prefs = OVCR.layout.createPrefs();
@@ -102,9 +110,37 @@ async function initApp() {
   // cooldowns, palette Ctrl+K, fenêtres d'ajout / modification / suppression.
   // Définit les fonctions window.* correspondantes (boutons, délégation).
   const accountsUi = OVCR.accountsUi.init({ SERVICES, CD, prefs, saveAccounts, ensureWritable });
-  const { renderAccounts, saveCollapsed, refreshCooldownLabels } = accountsUi;
+  const { renderAccounts, saveCollapsed, refreshCooldownLabels, cdInfo, setCooldownEnd } = accountsUi;
 
   migrateOldAccounts();
+
+  // Premier lancement d'une version ≥ 1.12.0 (aucun fichier de règles) : les
+  // cooldowns en cours ont TOUS été marqués pour 24 h par une version plus
+  // ancienne -> moment du marquage = échéance − 24 h (exact), enregistré pour
+  // l'affichage. Les échéances ne changent pas. Ensuite le fichier de règles
+  // existe et ce n'est plus refait : après un retour à une version plus
+  // ancienne (qui efface ces moments), un marquage fait par elle n'a pas
+  // d'heure connue, et l'app le dit au lieu de la deviner.
+  if (state.cooldownRulesStatus === 'missing') {
+    const now = Date.now();
+    let filled = 0;
+    state.accounts.forEach(acc => Object.entries(acc.cooldowns || {}).forEach(([sid, end]) => {
+      const s = CD.state(end, now);
+      if ((s !== 'active' && s !== 'ended') || CD.validMark(acc.cooldownStarts && acc.cooldownStarts[sid], end) !== null) return;
+      acc.cooldownStarts = acc.cooldownStarts || {};
+      acc.cooldownStarts[sid] = CD.markedAt(end);
+      filled++;
+    }));
+    // Mode protégé : rien n'est écrit, la reprise se fera au prochain lancement.
+    if (!filled || saveAccounts(state.accounts)) {
+      if (filled) console.log(`[cooldowns] ${filled} cooldown(s) en cours repris de la version précédente (échéances inchangées)`);
+      api.cooldownRules.save({}).then(r => { if (r && r.ok) state.cooldownRulesStatus = 'ok'; }).catch(() => { /* réessayé au prochain lancement */ });
+    }
+  }
+
+  // Règles de cooldown par service et échéance saisie à la main
+  // (renderer/cooldown-rules-ui.js) : définit openCooldownRules et openCooldownEnd.
+  OVCR.cooldownRulesUi.init({ api, SERVICES, CD, renderAccounts, cdInfo, setCooldownEnd });
 
   // Éditeur de fichiers (renderer/editor.js) : Monaco chargé à la demande,
   // éditeur de secours, ouverture d'un dossier et des fichiers, Ctrl+S.
@@ -150,6 +186,14 @@ async function initApp() {
       case 'toggle-collapse': toggleCardCollapse(accId); break;
     }
   });
+  // Clic droit sur un bouton de cooldown (ou touche Menu) : saisir l'échéance
+  // indiquée par le service (1.12.0).
+  document.getElementById('accountsList').addEventListener('contextmenu', (e) => {
+    const btn = e.target.closest('[data-action="toggle-cooldown"]');
+    if (!btn) return;
+    e.preventDefault();
+    openCooldownEnd(btn.getAttribute('data-acc'), btn.getAttribute('data-svc'));
+  });
 
   document.getElementById('paletteResults').addEventListener('click', (e) => {
     const item = e.target.closest('[data-acc]');
@@ -186,7 +230,8 @@ async function initApp() {
     'copy-diagnostic':  () => copyDiagnostic(),
     'open-logs':        () => openLogsFolder(),
     'export-accounts':  () => exportAccounts(),
-    'import-accounts':  () => importAccounts()
+    'import-accounts':  () => importAccounts(),
+    'cooldown-rules':   () => openCooldownRules()
   };
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-cmd]');
@@ -205,10 +250,10 @@ async function initApp() {
   //     moins cher qu'un rendu complet.
   // Coût d'un tick sans changement : calcul de la signature des états (µs).
   let lastCdMinute = Math.floor(Date.now() / 60000);
-  let lastCdSignature = CD.signature(state.accounts, Date.now());
+  let lastCdSignature = CD.signature(state.accounts, Date.now(), cdInfo);
   setInterval(() => {
     const now = Date.now();
-    const sig = CD.signature(state.accounts, now);
+    const sig = CD.signature(state.accounts, now, cdInfo);
     const minute = Math.floor(now / 60000);
     if (sig !== lastCdSignature) renderAccounts();
     else if (minute !== lastCdMinute) refreshCooldownLabels();
@@ -224,8 +269,8 @@ async function initApp() {
   (() => {
     const now = Date.now();
     let inconsistent = 0, active = 0;
-    state.accounts.forEach(acc => Object.values(acc.cooldowns || {}).forEach(end => {
-      const s = CD.state(end, now);
+    state.accounts.forEach(acc => Object.entries(acc.cooldowns || {}).forEach(([sid, end]) => {
+      const s = CD.state(end, now, cdInfo(acc, sid));
       if (s === 'inconsistent') inconsistent++;
       else if (s === 'active') active++;
     }));

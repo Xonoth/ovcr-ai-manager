@@ -8,7 +8,7 @@
 
 - Gérer plusieurs **comptes** (ex. plusieurs adresses Gmail), chacun avec une **session de connexion isolée** (cookies séparés) grâce aux `partition` d'Electron.
 - Ouvrir chaque service IA dans un **panneau `<webview>`** intégré, en restant connecté au bon compte.
-- Suivre un **cooldown / quota 24h** par service et par compte (bouton « Épuiser (24h) »).
+- Suivre un **cooldown** par service et par compte (bouton « Épuiser (…) ») : un rappel posé à la main, selon une **règle par service** réglable depuis la 1.12.0 (5 h, 24 h, chaque samedi, le 1er du mois…).
 - Éditer des fichiers locaux via un **éditeur de code intégré (Monaco)** avec un explorateur de fichiers.
 - Afficher **1 ou 2 panneaux IA** côte à côte (vue simple / vue scindée), avec **colonnes redimensionnables** à la souris.
 - **Exporter / importer** la liste des comptes (fichier JSON en clair, sans cookies ni sessions), avec choix explicite pour les comptes en conflit (depuis la 1.8.0).
@@ -32,7 +32,7 @@ C'est un outil **personnel / communautaire** (communauté « OverCreep »), au t
 ai-manager/
 ├── index.html          # Interface : HTML + CSS (<style>) + CSP (<meta>). Plus aucun script inline ni onclick.
 ├── renderer/           # Interface, SANS accès Node (passe par window.ovcr). Scripts classiques chargés dans cet ordre par index.html :
-│   ├── cooldowns.js    # (phase 2) États et libellés des cooldowns, fonctions pures (window.OVCRCooldowns, testable sous Node).
+│   ├── cooldowns.js    # (phase 2) Règles par service (1.12.0), états et libellés des cooldowns, fonctions pures (window.OVCRCooldowns, testable sous Node, aussi chargé par le main pour valider les règles).
 │   ├── pane-errors.js  # (phase 2) Classification des erreurs des panneaux IA, fonctions pures (window.OVCRPaneErrors).
 │   ├── core.js         # (1.7.0) Espace de noms window.OVCR, état partagé OVCR.state, escapeHtml, toasts, diagnostics, écran d'échec du démarrage.
 │   ├── diagnostics-ui.js # (1.7.0) Aide « Comprendre les IA disponibles » (SERVICE_INFO) et section Diagnostic.
@@ -41,6 +41,7 @@ ai-manager/
 │   ├── storage-ui.js   # (1.7.0) Comptes côté interface : saveAccounts, mode protégé et bandeaux (dont profil 1.0.4 jamais migré, 1.10.0), chargement, récupération.
 │   ├── transfer-ui.js  # (1.8.0) Export / import des comptes : avertissement « en clair », résumé de l'import, choix unique pour les conflits.
 │   ├── accounts-ui.js  # (1.7.0) Liste des comptes : cartes et repli, statistiques, cooldowns, palette Ctrl+K, fenêtres d'ajout / modification / suppression.
+│   ├── cooldown-rules-ui.js # (1.12.0) Fenêtres « Durées de cooldown » (règle de chaque service) et « Échéance du cooldown » (clic droit).
 │   ├── panes.js        # (1.7.0) Panneaux de service : vue simple / scindée, webviews, écrans d'erreur, hors ligne, fermeture.
 │   └── app.js          # Démarrage (initApp : appelle les modules dans l'ordre), SERVICES, délégation des clics, COMMANDS, tick des cooldowns.
 ├── app-preload.js      # Preload de la fenêtre hôte : expose window.ovcr (liste fermée de méthodes, contextBridge).
@@ -53,6 +54,7 @@ ai-manager/
 ├── file-access.js      # Fichiers de l'explorateur/éditeur : racines autorisées, chemins résolus, limites (voir SECURITY.md §4).
 ├── accounts-store.js   # Comptes : stockage chiffré safeStorage, sauvegardes, versionnement du schéma + migrations, récupération, application d'un import, garde-fou 1.0.4 (legacy_pending).
 ├── accounts-transfer.js # (1.8.0) Export / import, fonctions PURES : format du fichier exporté, lecture et validation d'un import, collisions et fusion.
+├── cooldown-rules-store.js # (1.12.0) Règles de cooldown remplacées par l'utilisateur : cooldown-rules.json (+ .bak), en clair, validé par le main ; copie dans backups/ avant un import.
 ├── eslint.config.js    # (phase 2) ESLint — développement uniquement, exclu du .exe.
 ├── test/               # (phase 2) unit/ (node:test), integration/ (Electron réel, userData temporaire), fixtures/, helpers/ — exclu du .exe.
 ├── TESTS-MANUELS.md    # (phase 2) Ce qui ne peut PAS être testé automatiquement (services IA réels, OAuth, vraie coupure réseau…).
@@ -156,18 +158,20 @@ Deux endroits distincts, à ne pas confondre :
   "profile": "profil_1",           // -> partition Electron persist:profil_1
   "color": "#ffb347",              // couleur de la pastille d'avatar
   "services": ["claude","chatgpt","gemini","perplexity","zeta","grok","leonardo","suno","meshy","aistudio","qwen","deepseek","ideogram","elevenlabs"],
-  "cooldowns": { "claude":0, "chatgpt":0, /* … un par service … */ "elevenlabs":0 }
+  "cooldowns": { "claude":0, "chatgpt":0, /* … un par service … */ "elevenlabs":0 },
   // cooldown = échéance en ms depuis l'époque Unix (UTC) ; 0 = rien de marqué
+  "cooldownStarts": { "claude": 1795000000000 }
+  // (1.12.0, facultatif) moment du marquage, même unité ; supprimé par une 1.11.0 qui réécrit
 }
 ```
 Une fonction `migrateOldAccounts()` répare/complète automatiquement les anciens comptes (ajoute services/cooldowns manquants, remplace un profil vide/invalide).
 
-**Cooldowns (phase 2, `renderer/cooldowns.js`)** — toujours marqués **à la main** ; l'app ne détecte pas (et ne prétend pas détecter) un quota réellement épuisé. États dérivés de l'échéance (durée fixe 24 h, donc « marqué à » = échéance − 24 h, sans champ supplémentaire) :
-- **non suivi** (`unknown`) : 0, ou terminé depuis plus de 24 h → bouton « Épuiser (24h) » ;
+**Cooldowns (phase 2, `renderer/cooldowns.js` ; règles par service depuis la 1.12.0)** — toujours marqués **à la main** ; l'app ne détecte pas (et ne prétend pas détecter) un quota réellement épuisé. Chaque service a une **règle** (`SERVICE_DEFAULTS`, avec la règle publiée par le service, relevée le 28/11/2026, « non publié » sinon) : `duration` (N minutes après le marquage ; 5 h Claude et Gemini, 24 h ailleurs), ou heure fixe `daily` / `weekly` / `monthly` dans un fuseau `UTC`, `America/Los_Angeles` ou `local` (Ideogram : samedi 00:00 UTC ; Meshy : 1er du mois 00:00 UTC). L'utilisateur peut la remplacer (« Durées de cooldown », `cooldown-rules-store.js`) ; seules les règles remplacées sont enregistrées. Le marquage enregistre l'échéance (`cooldowns`) et son moment (`cooldownStarts`) ; un clic droit permet de saisir l'échéance affichée par le service. États :
+- **non suivi** (`unknown`) : 0, ou terminé depuis plus de 24 h → bouton « Épuiser (5h) », « Épuiser (sem.) »… selon la règle ;
 - **actif** (`active`) : échéance à venir → « ⏳ 5h 07m », service grisé ; annuler demande **deux clics** (« Confirmer ? », 5 s) ;
 - **terminé** (`ended`) : échéance passée depuis < 24 h → « ✓ Fini 14:05 », service réactivé automatiquement (l'échéance n'est plus remise à 0) ;
-- **incohérent** (`inconsistent`) : échéance > 24 h dans le futur (horloge reculée) → « ⚠ Échéance incohérente », compté épuisé, réinitialisation avec confirmation ; signalé dans le journal au démarrage.
-Changements d'heure été/hiver sans effet (timestamps UTC, 24 vraies heures). Statistique renommée **« Hors cooldown »** (au lieu de « IA disponibles », qui prétendait savoir).
+- **incohérent** (`inconsistent`) : moment du marquage dans le futur (horloge reculée) ; ou, sans moment connu, échéance plus lointaine que `max(24 h, durée maximale de la règle)` → « ⚠ Échéance incohérente », compté épuisé, réinitialisation avec confirmation ; signalé dans le journal au démarrage.
+Changements d'heure été/hiver sans effet sur une durée (timestamps UTC, vraies heures) ; une heure fixe est calculée dans son fuseau (`nextReset`, testé sur les changements d'heure de Paris et de Los Angeles). Compatibilité : **pas de nouveau schéma** ; une 1.11.0 garde les échéances, efface `cooldownStarts` en réécrivant, et affiche « échéance incohérente » pour un cooldown de plus de 24 h. Premier lancement de la 1.12.0 (pas de `cooldown-rules.json`) : `cooldownStarts = échéance − 24 h` pour les cooldowns en cours (exact : la 1.11.0 marquait pour 24 h). Ensuite un moment absent reste « non enregistré », jamais deviné. Statistique renommée **« Hors cooldown »** (au lieu de « IA disponibles », qui prétendait savoir).
 
 ## 6. Services IA (liste en dur dans `initApp`)
 
@@ -208,7 +212,7 @@ Où vit quoi depuis la 1.7.0 : cartes, repli, cooldowns, palette et fenêtres de
 - **Diagnostic** (page d'aide `?` → « Diagnostic ») : versions, état du stockage, écriture possible ou bloquée, mémoire par type de processus, panneaux ouverts, derniers événements du journal ; boutons « Copier le diagnostic » et « Ouvrir le dossier des journaux ». Tout est expurgé (aucun e-mail, URL réduite à l'hôte).
 - **Bouton « Ajouter un compte »** : un `+` en tête de la liste (à côté du titre « Comptes enregistrés ») + le bouton « Créer mon premier compte » de l'état vide. Les deux portent `data-action="add"` → `openModal()` en mode ajout. *(Avant ce lot, aucun bouton d'ajout n'existait dans l'UI.)*
 - `openModal()` / `saveAccount()` / `openDeleteModal()` / `confirmDelete()` — CRUD des comptes.
-- `toggleCooldown(accId, svcId)` — marque un service épuisé pour 24 h, ou annule un cooldown actif/incohérent après confirmation (deux clics). Voir « Cooldowns » au §5.
+- `toggleCooldown(accId, svcId)` — marque un service épuisé selon la règle du service, ou annule un cooldown actif/incohérent après confirmation (deux clics). Clic droit (`contextmenu`, délégation dans `app.js`) → `openCooldownEnd(accId, svcId)` : échéance saisie ou annulation. Bouton horloge de l'en-tête → `openCooldownRules()`. Voir « Cooldowns » au §5.
 - Modifier le **profil** d'un compte existant affiche un avertissement dans la fenêtre (`#profileWarning`) : c'est changer de session de connexion.
 - `setLayout(mode)` — vue 1 ou 2 panneaux ; gère la poignée de redimensionnement entre panneaux IA. Repasser en vue simple **ne détruit pas** la webview du panneau 2 (session conservée, mais RAM occupée ~100-250 Mo).
 - **Bouton « Fermer le panneau 2 »** (`#btnClosePane2`, icône `times-circle` dans la barre du workspace) : visible **uniquement** quand une webview vit dans le panneau 2 (y compris cachée en vue simple — géré par `updateClosePane2Btn()`, appelée par `openService`/`closePane2`). `closePane2()` détruit la webview (`innerHTML` → le process invité Chromium est tué, RAM libérée), restaure le placeholder « Panneau 2 vide » et masque le bouton. En vue scindée, `openService` **cible en priorité un panneau vide** (le panneau 2 fraîchement fermé est re-rempli au prochain service, sans écraser le panneau 1) ; l'alternance habituelle reprend quand les deux panneaux sont occupés.
@@ -618,6 +622,13 @@ Décision de l'utilisateur (28/11/2026) : préparer la signature sans certificat
 - **Identité navigateur** : AI Studio est sur `*.google.com`, donc présenté comme Firefox (comme Gemini). Vérifié : la page se charge (accueil `/welcome` déconnecté) ; la connexion réelle reste à tester à la main.
 - **Vérifié dans la vraie app** (dossier de données jetable, 3 comptes de test au format 1.10.0, vrai réseau, aucune connexion) : les 5 sites se chargent dans un panneau, avec la partition du profil, sans webview refusée ni échec de chargement. Cartes à 14 services lisibles (5 rangées), carte repliée « 14/14 ».
 - **Tests** : `services-1.11.js` (28 vérifications) ajouté à `test:electron` ; compteurs mis à jour (`ui-basics.js`, `cooldowns.js`, `diagnostics.js`). Manuel : `TESTS-MANUELS.md` §2 bis.
+
+### Cooldowns par service (novembre 2026, version 1.12.0)
+
+- **Étude** (28/11/2026, pages officielles) : règles gratuites publiées par Claude (5 h depuis le premier message), Gemini (5 h + plafond hebdomadaire), Perplexity (3 Pro Search par jour), Leonardo (150 jetons / 24 h, heure propre au compte), Suno (50 crédits par jour, UTC), Meshy (1er du mois 00:00 UTC), Ideogram (samedi 00:00 UTC), ElevenLabs (mensuel) ; non publié ou sans durée pour ChatGPT (texte « illimité »), Z.ai, Grok, Qwen, DeepSeek, et pour l'interface d'AI Studio (l'API : minuit heure du Pacifique). **Lecture automatique du quota écartée** : contenu des pages ou adresses internes avec la session (fragile, conditions d'utilisation, contraire à SECURITY.md) ; seule API officielle : ElevenLabs, avec une clé (écartée).
+- **Choix de l'utilisateur (option B)** : une règle par défaut par service, modifiable ; heures fixes là où elles sont publiées ; échéance saisie à la main ; libellés qui n'affirment jamais connaître le quota. Pas de nouveau schéma ; `cooldownStarts` à part (la 1.11.0 ne garde que des nombres dans `cooldowns`) ; règles dans `cooldown-rules.json`, fichier que la 1.11.0 ne touche pas.
+- **Export / import** : `cooldownRules` facultatif dans l'export (ignoré par la 1.11.0), case « Reprendre les durées de cooldown du fichier » à l'import, copie `backups/pre-import-<date>.cooldown-rules.json`. **Correctif** : `sameAccount` ne comparait pas les objets imbriqués (liste de clés de `JSON.stringify` appliquée à toutes les profondeurs) ; un compte dont seuls les cooldowns différaient était dit « identique » et ignoré.
+- **Tests** : `test/unit/cooldown-rules.test.js` (règles, fuseaux, changements d'heure, horloge, libellés), `cooldown-data.test.js` (stockage, fichier de règles, export / import, comportement de la 1.11.0 d'après des copies conformes de son code dans `test/fixtures/`), scénario `test/integration/cooldown-rules.js` (42 vérifications). Manuel : TESTS-MANUELS.md, « Version 1.12.0 ».
 
 ### Note pour l'IA qui reçoit ce contexte
 Quand tu proposes une modification : précise **dans quel fichier** (le plus souvent un module de `renderer/` — voir §3 et §7 — ou `index.html`, parfois `main.js` / un module du main), rappelle que c'est du **JS vanilla en script classique** (pas de modules/build), respecte les **variables CSS du thème** existantes, et n'oublie pas que l'app tourne aussi **packagée en .exe** (chemins relatifs vs absolus — voir le chargement de Monaco).

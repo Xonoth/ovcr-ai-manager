@@ -9,6 +9,26 @@ vrai profil. Cette liste est à dérouler **à la main** avant une diffusion.
 > sessions). Cocher chaque case ; noter tout écart avec le diagnostic
 > (`?` → « Diagnostic » → « Copier le diagnostic »).
 
+## Version 1.12.0 (cooldowns par service) — à valider
+
+Vérifié automatiquement : règles par défaut, durées différentes, heures fixes
+(UTC, heure du Pacifique, heure de l'ordinateur) et changements d'heure,
+horloge reculée, moment du marquage, reprise des cooldowns de la 1.11.0,
+données relues et réécrites par la 1.11.0 (copies conformes de son code),
+export / import (`test/unit/cooldown-rules.test.js`, `cooldown-data.test.js`,
+`test/integration/cooldown-rules.js`). Reste à voir dans la vraie app, sur le
+vrai profil et entre deux binaires.
+
+- [ ] **Sauvegarde** : app fermée, copier `%APPDATA%\ai-manager` ailleurs.
+- [ ] **Mise à jour** : avant, marquer un service épuisé avec la 1.11.0 et noter son décompte. Lancer la 1.12.0 : décompte **inchangé** ; infobulle « Marqué épuisé (manuellement) HH:MM » avec l'heure du marquage d'origine. Un fichier `cooldown-rules.json` apparaît dans `%APPDATA%\ai-manager`.
+- [ ] **Libellés** : « Épuiser (5h) » pour Claude et Gemini, « Épuiser (sem.) » pour Ideogram, « Épuiser (mois) » pour Meshy, « Épuiser (24h) » ailleurs ; aucun libellé coupé ni débordant.
+- [ ] **Marquer** Claude : décompte d'environ 5 h. Marquer Ideogram : infobulle « fin prévue » le samedi suivant à 00:00 UTC (01:00 en hiver, 02:00 en été à Paris).
+- [ ] **Durées de cooldown** (bouton horloge de l'en-tête des comptes) : 14 services, chacun avec sa règle publiée datée ; passer ChatGPT à 2 h, Enregistrer : le bouton affiche « Épuiser (2h) ». « Défaut » le remet à 24 h. Une durée de 1 minute est refusée. Fermer et relancer l'app : les durées sont conservées.
+- [ ] **Clic droit** sur un bouton de cooldown : fenêtre « Échéance du cooldown » ; saisir l'heure affichée par le service (par exemple le « resets at … » de Claude) : le décompte la suit. « Annuler le cooldown » remet le bouton à « Épuiser ».
+- [ ] **Export / import** : exporter, remettre une durée au défaut, importer le fichier : la case « Reprendre les durées de cooldown du fichier » est cochée ; après l'import, la durée exportée est revenue. Un fichier `pre-import-….cooldown-rules.json` est dans `backups`.
+- [ ] **Retour à la 1.11.0** (sur une **copie** du profil, avec un cooldown Meshy ou Ideogram en cours) : la 1.11.0 démarre, garde tous les comptes ; le cooldown long affiche « ⚠ Échéance incohérente », les cooldowns de moins de 24 h un décompte normal. Marquer un service dans la 1.11.0, puis revenir à la 1.12.0 : échéances intactes ; infobulles « heure du marquage non enregistrée » pour les cooldowns touchés ; durées de cooldown inchangées.
+- [ ] **Horloge** (optionnel) : reculer l'horloge Windows de 2 h après avoir marqué Claude, relancer : « ⚠ Échéance incohérente » ; le réinitialiser ; **remettre l'horloge à l'heure**.
+
 ## Version 1.11.0 (5 services de plus : Google AI Studio, Qwen, DeepSeek, Ideogram, ElevenLabs) — à valider
 
 Vérifié automatiquement : rattachement des 5 services aux anciens comptes sans
@@ -227,7 +247,7 @@ Points d'attention : Leonardo, Suno (auth Clerk : Google / Discord / téléphone
 
 ## 4. Cooldowns
 
-- [ ] « Épuiser (24h) » → décompte ; infobulle « Marqué épuisé (manuellement) … fin prévue … ».
+- [ ] « Épuiser (…) » (5h, 24h, sem., mois… selon le service, depuis la 1.12.0) → décompte ; infobulle « Marqué épuisé (manuellement) … fin prévue … ».
 - [ ] Cliquer sur un décompte → « Confirmer ? » ; attendre 5 s → le décompte revient ; deux clics → annulé.
 - [ ] Fermer/rouvrir l'app : les décomptes sont conservés.
 - [ ] (Optionnel) Reculer l'horloge Windows de 2 jours puis relancer : les cooldowns actifs affichent « ⚠ Échéance incohérente » ; les réinitialiser ; **remettre l'horloge à l'heure**.

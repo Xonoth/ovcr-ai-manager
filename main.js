@@ -87,6 +87,8 @@ sitePermissions.install(app);
 const fileAccess = require('./file-access');
 const accountsStore = require('./accounts-store');
 const accountsTransfer = require('./accounts-transfer');
+const cooldownRulesStore = require('./cooldown-rules-store');
+const CD = require('./renderer/cooldowns');
 const { writeAtomicText } = require('./atomic-file');
 const fsp = require('fs').promises;
 
@@ -429,6 +431,15 @@ handle('accounts:restore-backup', () => accountsStore.restoreBackup().then(res =
   if (res.ok) rememberStorageState(res.result);
   return res;
 }));
+// Règles de cooldown choisies par l'utilisateur (1.12.0) : fichier à part,
+// validé ici (cooldown-rules-store.js). save : objet { sid: règle } complet
+// (les règles absentes reviennent au défaut du service).
+handle('cooldown-rules:load', () => cooldownRulesStore.load());
+handle('cooldown-rules:save', (rules) => cooldownRulesStore.save(rules).then(res => {
+  if (!res.ok) console.warn('[cooldown-rules] enregistrement refusé ou en échec :', res.error);
+  return res;
+}));
+
 // Profil 1.0.4 jamais migré (load() a répondu « legacy_pending ») :
 // l'utilisateur a confirmé, dans l'interface, continuer sans ces comptes.
 handle('accounts:skip-legacy', () => accountsStore.skipLegacy());
@@ -453,7 +464,8 @@ handle('accounts:export', async () => {
     properties: ['showOverwriteConfirmation']
   });
   if (r.canceled || !r.filePath) return { ok: false, canceled: true };
-  const text = accountsTransfer.buildExport(cur.accounts, { schema: accountsStore.SCHEMA, appVersion: APP_VERSION.version });
+  const rules = await cooldownRulesStore.load();
+  const text = accountsTransfer.buildExport(cur.accounts, { schema: accountsStore.SCHEMA, appVersion: APP_VERSION.version, cooldownRules: rules.rules });
   try {
     await writeAtomicText(r.filePath, text);
   } catch (err) {
@@ -493,10 +505,22 @@ handle('accounts:import-pick', async () => {
   const cur = await accountsStore.currentList();
   if (!cur.ok) return { ok: false, error: cur.error };
   const token = require('crypto').randomBytes(16).toString('hex');
-  pendingImport = { token, accounts: parsed.accounts };
-  return { ok: true, token, fileName: path.basename(filePath), summary: accountsTransfer.summarize(accountsTransfer.planImport(cur.accounts, parsed.accounts)) };
+  // Règles de cooldown du fichier (1.12.0) : proposées à part, appliquées
+  // seulement si l'utilisateur le choisit et que l'import des comptes réussit.
+  const fileRules = parsed.cooldownRules ? parsed.cooldownRules.rules : null;
+  let rulesSummary = null;
+  if (fileRules) {
+    const current = (await cooldownRulesStore.load()).rules;
+    const ids = new Set([...Object.keys(current), ...Object.keys(fileRules)]);
+    const changed = [...ids].filter(sid => !CD.sameRule(CD.ruleFor(sid, current), CD.ruleFor(sid, fileRules))).length;
+    rulesSummary = { count: Object.keys(fileRules).length, changed, dropped: parsed.cooldownRules.dropped };
+  }
+  pendingImport = { token, accounts: parsed.accounts, rules: fileRules };
+  const summary = accountsTransfer.summarize(accountsTransfer.planImport(cur.accounts, parsed.accounts));
+  summary.cooldownRules = rulesSummary;
+  return { ok: true, token, fileName: path.basename(filePath), summary };
 });
-handle('accounts:import-apply', async (token, mode) => {
+handle('accounts:import-apply', async (token, mode, applyRules) => {
   const p = pendingImport;
   // Jeton unique : un second appel (ou un appel sans choix de fichier) est refusé.
   if (!p || typeof token !== 'string' || token !== p.token) return { ok: false, error: 'no_pending_import' };
@@ -504,6 +528,16 @@ handle('accounts:import-apply', async (token, mode) => {
   pendingImport = null;
   const res = await accountsStore.importAccounts(p.accounts, mode);
   if (res.ok) rememberStorageState({ status: 'ok', accounts: res.accounts, encrypted: res.encrypted });
+  if (res.ok && applyRules === true && p.rules) {
+    // Règles actuelles copiées dans backups/ avant d'être remplacées.
+    const backup = await cooldownRulesStore.backupCopy('pre-import').catch(err => {
+      console.warn('[cooldown-rules] copie avant import impossible :', err.code || err.message);
+      return false;
+    });
+    const saved = backup === false ? { ok: false, error: 'sauvegarde impossible' } : await cooldownRulesStore.save(p.rules);
+    res.cooldownRules = saved.ok ? { ok: true, rules: saved.rules, backupFile: backup } : { ok: false, error: saved.error };
+    if (saved.ok) console.log(`[cooldown-rules] règles du fichier importées (${Object.keys(saved.rules).length})` + (backup ? ` ; sauvegarde : ${backup}` : ''));
+  }
   return res;
 });
 handle('accounts:import-cancel', () => { pendingImport = null; return true; });

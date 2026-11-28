@@ -6,12 +6,16 @@
 // l'écriture sont faites par accounts-store.js et main.js.
 //
 // Le fichier exporté est EN CLAIR (décision de l'utilisateur, 28/11/2026) :
-// noms, e-mails, profils, couleurs, services et cooldowns. Il ne contient
+// noms, e-mails, profils, couleurs, services et cooldowns (échéances et, depuis
+// la 1.12.0, moments des marquages), plus les règles de cooldown choisies par
+// l'utilisateur (champ facultatif cooldownRules, 1.12.0). Il ne contient
 // JAMAIS de cookies ni de sessions (dossier Partitions/ de Chromium) : un
 // compte importé sur un autre PC doit se reconnecter à chaque service.
 //
 // Formats acceptés à l'import :
-//   - l'enveloppe { format: 'ovcr-accounts-export', version, schema, accounts } ;
+//   - l'enveloppe { format: 'ovcr-accounts-export', version, schema, accounts,
+//     cooldownRules? } ; cooldownRules est ignoré par les versions ≤ 1.11.0
+//     (champ inconnu), qui importent donc les comptes sans les règles ;
 //   - un tableau de comptes nu (ancienne fondation exportAccountsJSON, jamais
 //     proposée dans l'interface, mais simple à relire).
 // Validation STRICTE (sanitizeList du stockage) : un seul compte invalide
@@ -35,8 +39,9 @@ const MODES = ['skip', 'replace', 'copy'];
 const isPlainObject = v => !!v && typeof v === 'object' && !Array.isArray(v);
 
 // Contenu du fichier exporté (texte JSON indenté, lisible par l'utilisateur).
-function buildExport(accounts, { schema, appVersion, now = new Date() }) {
-  return JSON.stringify({
+// cooldownRules (facultatif) : règles remplacées par l'utilisateur { sid: règle }.
+function buildExport(accounts, { schema, appVersion, now = new Date(), cooldownRules }) {
+  const data = {
     format: EXPORT_FORMAT,
     version: EXPORT_VERSION,
     schema,
@@ -44,18 +49,24 @@ function buildExport(accounts, { schema, appVersion, now = new Date() }) {
     exportedAt: now.toISOString(),
     note: 'Export en clair des comptes [OVCR] AI Manager (sans cookies ni sessions).',
     accounts
-  }, null, 2) + '\n';
+  };
+  if (isPlainObject(cooldownRules) && Object.keys(cooldownRules).length) data.cooldownRules = cooldownRules;
+  return JSON.stringify(data, null, 2) + '\n';
 }
 
-// Texte du fichier -> { ok: true, accounts } ou { ok: false, error, detail? }.
-// deps : { schema (courant), sanitizeList(list, strict), runMigrations(list, from) }.
-function parseImport(text, { schema, sanitizeList, runMigrations }) {
+// Texte du fichier -> { ok: true, accounts, cooldownRules } ou { ok: false, error, detail? }.
+// cooldownRules : null si le fichier n'en contient pas (export ≤ 1.11.0, ou
+// aucune règle remplacée), sinon { rules, dropped } (règles invalides écartées
+// et comptées : jamais un refus du fichier, elles reviendraient au défaut).
+// deps : { schema (courant), sanitizeList(list, strict), runMigrations(list, from),
+//          normalizeRules(obj) (facultatif) }.
+function parseImport(text, { schema, sanitizeList, runMigrations, normalizeRules }) {
   if (typeof text !== 'string') return { ok: false, error: 'unreadable' };
   if (text.length > MAX_IMPORT_CHARS) return { ok: false, error: 'too_large' };
   let data;
   try { data = JSON.parse((text.charCodeAt(0) === 0xFEFF ? text.slice(1) : text)); } catch (_) { return { ok: false, error: 'not_json' }; }
 
-  let list, from = 1;
+  let list, from = 1, cooldownRules = null;
   if (Array.isArray(data)) {
     list = data;
   } else if (isPlainObject(data) && data.format === EXPORT_FORMAT) {
@@ -66,6 +77,7 @@ function parseImport(text, { schema, sanitizeList, runMigrations }) {
     if (from > schema) return { ok: false, error: 'newer_schema' };
     if (!Array.isArray(data.accounts)) return { ok: false, error: 'unknown_format' };
     list = data.accounts;
+    if (data.cooldownRules !== undefined && typeof normalizeRules === 'function') cooldownRules = normalizeRules(data.cooldownRules);
   } else {
     return { ok: false, error: 'unknown_format' };
   }
@@ -85,14 +97,22 @@ function parseImport(text, { schema, sanitizeList, runMigrations }) {
     ids.add(a.id);
     profiles.add(a.profile);
   }
-  return { ok: true, accounts: r.accounts };
+  return { ok: true, accounts: r.accounts, cooldownRules };
 }
 
-// Comparaison champ à champ (ordre des clés indifférent).
+// Comparaison champ à champ, à toutes les profondeurs (ordre des clés et des
+// services indifférent). Jusqu'en 1.11.0, la liste de clés passée à
+// JSON.stringify filtrait AUSSI les objets imbriqués : les cooldowns n'étaient
+// pas comparés, et un compte dont seules les échéances différaient était dit
+// « déjà présent, à l'identique » (ignoré à l'import). Corrigé en 1.12.0.
+function canonical(v) {
+  if (Array.isArray(v)) return '[' + v.map(canonical).join(',') + ']';
+  if (isPlainObject(v)) return '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + canonical(v[k])).join(',') + '}';
+  return JSON.stringify(v === undefined ? null : v);
+}
 function sameAccount(a, b) {
-  const norm = x => JSON.stringify(x, Object.keys(x).sort());
-  const deep = x => ({ ...x, services: x.services && [...x.services].sort(), cooldowns: x.cooldowns && Object.fromEntries(Object.entries(x.cooldowns).sort()) });
-  return norm(deep(a)) === norm(deep(b));
+  const deep = x => ({ ...x, services: x.services && [...x.services].sort() });
+  return canonical(deep(a)) === canonical(deep(b));
 }
 
 // Répartit les comptes importés : nouveaux, déjà présents (identiques),

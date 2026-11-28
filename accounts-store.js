@@ -38,6 +38,7 @@ const fsp = require('fs').promises;
 const { writeAtomicText, copyAtomic, renameWithRetry, fileStamp } = require('./atomic-file');
 const transfer = require('./accounts-transfer');
 const legacyTrace = require('./legacy-trace');
+const CD = require('./renderer/cooldowns');
 
 const FORMAT = 'ovcr-accounts';
 // Version du CONTENEUR (forme de l'enveloppe : format/encryption/payload).
@@ -324,10 +325,26 @@ function sanitizeAccount(a, index, strict) {
     }
   }
 
+  // 1.12.0 : moment du marquage de chaque cooldown (renderer/cooldowns.js).
+  // Champ FACULTATIF et à part : une version ≤ 1.11.0 ne garde que des
+  // nombres dans `cooldowns` et ignore les champs inconnus ; elle supprime
+  // donc celui-ci à son premier enregistrement, sans toucher aux échéances.
+  // Une valeur incompatible avec l'échéance (absente, après elle, ou trop
+  // loin avant) est écartée : elle ne servirait qu'à l'affichage.
+  let cooldownStarts;
+  if (cooldowns && isPlainObject(a.cooldownStarts)) {
+    for (const [k, v] of Object.entries(a.cooldownStarts).slice(0, MAX_SERVICES)) {
+      if (!SERVICE_ID.test(k) || cooldowns[k] === undefined) continue;
+      if (CD.validMark(v, cooldowns[k]) === null) continue;
+      (cooldownStarts = cooldownStarts || {})[k] = v;
+    }
+  }
+
   const acc = { id, name: text(a.name, 200), email: text(a.email, 320), profile };
   if (typeof a.color === 'string' && COLOR.test(a.color)) acc.color = a.color;
   if (services) acc.services = services;
   if (cooldowns) acc.cooldowns = cooldowns;
+  if (cooldownStarts) acc.cooldownStarts = cooldownStarts;
   return { account: acc };
 }
 
@@ -617,7 +634,7 @@ function importAccounts(incoming, mode) {
 }
 
 // Dépendances de accounts-transfer.parseImport (validation du stockage).
-const importDeps = () => ({ schema: currentSchema, sanitizeList, runMigrations });
+const importDeps = () => ({ schema: currentSchema, sanitizeList, runMigrations, normalizeRules: CD.normalizeRules });
 
 function restoreBackup() {
   return serial(async () => {

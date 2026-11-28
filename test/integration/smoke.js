@@ -15,6 +15,7 @@ scenario('Démarrage et sécurité (profil vide)', {}, async ({ win, js, check, 
   check('API window.ovcr exposée (liste fermée, une méthode par opération)', api === JSON.stringify({
     files: ['listDirectory', 'readFile', 'saveFile', 'selectFolder'],
     accounts: ['exportToFile', 'importApply', 'importCancel', 'importPick', 'load', 'restoreBackup', 'save', 'skipLegacy'],
+    cooldownRules: ['load', 'save'],
     sitePermissions: ['reset'],
     services: ['openInBrowser'],
     diag: ['get', 'openLogs', 'report']

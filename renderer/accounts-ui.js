@@ -2,14 +2,16 @@
 //
 // Phase 3, P6 lot 5 : code déplacé tel quel depuis renderer/app.js.
 // Cartes des comptes (repli mémorisé), statistiques, boutons de cooldown
-// (confirmation en deux clics), palette Ctrl+K (et Échap pour fermer les
+// (règle du service, confirmation en deux clics, échéance saisie à la main
+// depuis la 1.12.0), palette Ctrl+K (et Échap pour fermer les
 // fenêtres), fenêtres d'ajout, de modification et de suppression d'un compte.
 // Les comptes eux-mêmes sont dans OVCR.state ; leur enregistrement passe par
 // saveAccounts (fourni par app.js), qui respecte le mode protégé.
 //
 // Ne fait rien au chargement : app.js appelle OVCR.accountsUi.init() au
 // démarrage, au même moment qu'auparavant ; init() renvoie renderAccounts,
-// saveCollapsed et refreshCooldownLabels, utilisés par app.js et panes.js.
+// saveCollapsed, refreshCooldownLabels et cdInfo, utilisés par app.js,
+// panes.js et cooldown-rules-ui.js.
 
 (function () {
   'use strict';
@@ -22,6 +24,15 @@
   function init({ SERVICES, CD, prefs, saveAccounts, ensureWritable }) {
     const { escapeHtml, showToast } = OVCR;
     const state = OVCR.state;
+
+    // Règle et moment du marquage d'un cooldown (renderer/cooldowns.js) :
+    // { rule, markedAt, maxSpan }. La règle est celle d'AUJOURD'HUI (le
+    // marquage n'enregistre que ses moments, pas la règle appliquée).
+    function cdInfo(acc, sid) {
+      const rule = CD.ruleFor(sid, state.cooldownRules);
+      const starts = acc && acc.cooldownStarts;
+      return { rule, markedAt: starts ? starts[sid] : undefined, maxSpan: CD.maxSpanOf(rule) };
+    }
 
     // Vue compacte : ids des comptes dont la grille de services est repliée.
     // Une valeur absente/illisible retombe sur le défaut = tout déplié.
@@ -85,12 +96,12 @@
         // Résumé « N/14 » (services hors cooldown / total) de la carte repliée : même test que updateStats
         // (renderer/cooldowns.js) -> toujours synchro avec le tick des cooldowns.
         const now = Date.now();
-        const availCount = acc.services.filter(sid => CD.isAvailable(acc.cooldowns[sid], now)).length;
+        const availCount = acc.services.filter(sid => CD.isAvailable(acc.cooldowns[sid], now, cdInfo(acc, sid))).length;
 
         const servicesHtml = acc.services.map(sid => {
           const svc = SERVICES.find(s => s.id === sid);
           if (!svc) return '';
-          const v = CD.view(acc.cooldowns[sid], now);
+          const v = CD.view(acc.cooldowns[sid], now, cdInfo(acc, sid));
           const pending = isResetPending(acc.id, sid);
           const exhausted = v.state === 'active' || v.state === 'inconsistent';
           const btnClass = exhausted ? `${svc.cssClass} cooldown-active` : svc.cssClass;
@@ -143,7 +154,7 @@
       state.accounts.forEach(acc => {
         let hasAvailable = false;
         acc.services.forEach(sid => {
-          if (CD.isAvailable(acc.cooldowns[sid], now)) { availableIAs++; hasAvailable = true; }
+          if (CD.isAvailable(acc.cooldowns[sid], now, cdInfo(acc, sid))) { availableIAs++; hasAvailable = true; }
         });
         if (hasAvailable) activeAccounts++;
       });
@@ -307,7 +318,7 @@
       if (!ensureWritable()) return;
       const now = Date.now();
       const key = accId + '|' + svcId;
-      const v = CD.view(acc.cooldowns[svcId], now);
+      const v = CD.view(acc.cooldowns[svcId], now, cdInfo(acc, svcId));
       if (v.confirmToChange) {
         // Cooldown actif ou incohérent : 1er clic = demande de confirmation.
         if (!isResetPending(accId, svcId)) {
@@ -318,13 +329,52 @@
         }
         pendingResets.delete(key);
         acc.cooldowns[svcId] = 0; // annulé : de nouveau « non suivi »
+        setMark(acc, svcId, null);
         console.log('[cooldowns] annulé', v.state === 'inconsistent' ? '(échéance incohérente)' : '', 'compte', accId, 'service', svcId);
       } else {
-        // Non suivi ou terminé : marqué épuisé, rappel dans 24 h.
-        acc.cooldowns[svcId] = CD.newEnd(now);
+        // Non suivi ou terminé : marqué épuisé, échéance selon la règle du
+        // service (durée, ou prochaine remise à zéro à heure fixe).
+        acc.cooldowns[svcId] = CD.newEnd(now, CD.ruleFor(svcId, state.cooldownRules));
+        setMark(acc, svcId, now);
       }
       saveAccounts(state.accounts); // écrit + backup de la génération précédente (chantier C)
       renderAccounts();
+    }
+
+    // Moment du marquage (null : effacé). L'objet disparaît quand il est vide.
+    function setMark(acc, svcId, ts) {
+      if (ts) {
+        acc.cooldownStarts = acc.cooldownStarts || {};
+        acc.cooldownStarts[svcId] = ts;
+      } else if (acc.cooldownStarts) {
+        delete acc.cooldownStarts[svcId];
+        if (Object.keys(acc.cooldownStarts).length === 0) delete acc.cooldownStarts;
+      }
+    }
+
+    // Échéance saisie à la main (heure indiquée par le service), ou annulation
+    // (end = 0). Le moment du marquage reste celui d'origine s'il est
+    // compatible avec la nouvelle échéance, sinon c'est maintenant.
+    // Renvoie false si la saisie est refusée.
+    function setCooldownEnd(accId, svcId, end) {
+      const acc = state.accounts.find(a => a.id === accId);
+      if (!acc || !ensureWritable()) return false;
+      const now = Date.now();
+      pendingResets.delete(accId + '|' + svcId);
+      if (end === 0) {
+        acc.cooldowns[svcId] = 0;
+        setMark(acc, svcId, null);
+      } else {
+        if (!CD.isValidManualEnd(end, now)) return false;
+        const info = cdInfo(acc, svcId);
+        const s = CD.state(acc.cooldowns[svcId], now, info);
+        const keep = s === 'active' ? CD.validMark(info.markedAt, end) : null;
+        acc.cooldowns[svcId] = end;
+        setMark(acc, svcId, keep !== null && keep <= now ? keep : now);
+      }
+      saveAccounts(state.accounts);
+      renderAccounts();
+      return true;
     }
 
     // Rafraîchit UNIQUEMENT le texte des compteurs « ⏳ Xh YYm » en cours, par
@@ -337,14 +387,14 @@
         const accId = btn.getAttribute('data-acc'), svcId = btn.getAttribute('data-svc');
         const acc = state.accounts.find(a => a.id === accId);
         if (!acc || isResetPending(accId, svcId)) return;
-        const v = CD.view(acc.cooldowns[svcId], now);
+        const v = CD.view(acc.cooldowns[svcId], now, cdInfo(acc, svcId));
         if (v.state !== btn.getAttribute('data-cd-state')) return; // changement d'état : rendu complet au tick
         btn.textContent = v.text;
         btn.title = v.title;
       });
     }
 
-    return { renderAccounts, saveCollapsed, refreshCooldownLabels };
+    return { renderAccounts, saveCollapsed, refreshCooldownLabels, cdInfo, setCooldownEnd };
   }
 
   OVCR.accountsUi = { init };
