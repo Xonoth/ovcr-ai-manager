@@ -170,7 +170,7 @@ test('signtool fourni avec @electron/windows-sign présent ; aucun certificat da
 
 test('powershell.exe lancé sans PSModulePath (sinon, depuis PowerShell 7 comme sur la CI, plus de lecteur Cert:)', () => {
   const saved = process.env.PSModulePath;
-  process.env.PSModulePath = 'C:\Program Files\PowerShell\7\Modules';
+  process.env.PSModulePath = 'C:\\Program Files\\PowerShell\\7\\Modules';
   try {
     const env = sign.powershellEnv({ OVCR_X: '1' });
     assert.equal(Object.keys(env).some(k => k.toLowerCase() === 'psmodulepath'), false);
