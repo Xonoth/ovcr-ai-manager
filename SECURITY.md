@@ -1,6 +1,6 @@
 # Sécurité — [OVCR] AI Manager
 
-État après la **phase 1 « Sécurité et fondations »**, la **phase 2 « Fiabilité et robustesse »** et le début de la **phase 3** (Electron 45 en 1.3.0, fuses en 1.4.0, cookies chiffrés en 1.5.0, restes de l'audit en 1.6.0 ; novembre 2026). Ce document décrit le modèle de sécurité, ce qui est protégé, et surtout ce qui **ne l'est pas**. La phase 2 n'a assoupli **aucune** règle de la phase 1 : elle est vérifiée par des tests automatisés (`test/unit/security-policy.test.js`, `test/integration/smoke.js`).
+État après la **phase 1 « Sécurité et fondations »**, la **phase 2 « Fiabilité et robustesse »** et le début de la **phase 3** (Electron 45 en 1.3.0, fuses en 1.4.0, cookies chiffrés en 1.5.0, restes de l'audit en 1.6.0, interface en `app://` en 1.9.0, fuse `GrantFileProtocolExtraPrivileges` coupé en 1.10.0 ; novembre 2026). Ce document décrit le modèle de sécurité, ce qui est protégé, et surtout ce qui **ne l'est pas**. La phase 2 n'a assoupli **aucune** règle de la phase 1 : elle est vérifiée par des tests automatisés (`test/unit/security-policy.test.js`, `test/integration/smoke.js`).
 
 ## 1. Modèle : qui a le droit de faire quoi
 
@@ -8,7 +8,6 @@
 |---|---|---|---|---|
 | Processus principal (`main.js` + modules) | code de l'app | oui | — | oui, **seul** à y toucher |
 | Fenêtre hôte (`app://ovcr/index.html` + `renderer/*.js`) | interface locale | **non** | oui | uniquement via `window.ovcr` (preload), validé par le main |
-| Pont vers l'ancien localStorage (`legacy-bridge/legacy-storage.html`, `file://`, depuis la 1.9.0) | page vide, fenêtre cachée | non | oui | aucun (pas de preload, aucun script : seul le main y exécute la lecture / l'écriture de clés autorisées) |
 | `<webview>` des services IA | sites distants | non | oui | aucun |
 | Popups OAuth | sites distants | non | oui | aucun |
 
@@ -18,7 +17,7 @@
 
 - `nodeIntegration: false`, `contextIsolation: true`, `sandbox: true`, `webSecurity: true`.
 - **Preload `app-preload.js`** : expose `window.ovcr` avec une liste **fermée** de méthodes (une par opération). Jamais `ipcRenderer`, `require`, `process`, ni fonction « envoyer sur n'importe quel canal ».
-- **Chaque canal IPC vérifie l'expéditeur** (`isTrustedSender`, règle pure dans `security-policy.js`) : il faut être le cadre principal de la fenêtre hôte, chargé depuis **exactement** `app://ovcr/index.html` (depuis la 1.9.0). Une autre fenêtre, une webview, une popup, le pont ou la même page ouverte en `file://` — même avec un preload qui aurait `ipcRenderer` — est refusée.
+- **Chaque canal IPC vérifie l'expéditeur** (`isTrustedSender`, règle pure dans `security-policy.js`) : il faut être le cadre principal de la fenêtre hôte, chargé depuis **exactement** `app://ovcr/index.html` (depuis la 1.9.0). Une autre fenêtre, une webview, une popup ou la même page ouverte en `file://` — même avec un preload qui aurait `ipcRenderer` — est refusée.
 - **Protocole `app://`** (depuis la 1.9.0, `app-protocol.js`) : l'interface a son **origine propre** (`app://ovcr`) au lieu de `file://`, partagée jusque-là avec n'importe quel fichier local (même localStorage, et `'self'` de la CSP couvrant en pratique tout `file://`). Le gestionnaire n'existe que sur la session de la fenêtre principale (les webviews ne le voient pas), n'accepte que GET et ne sert que la liste `ALLOWED` (`index.html`, `renderer/*.js`, `assets/icons.js`, polices, Monaco `min/vs`) : `main.js`, les preloads, le stockage, `package.json` répondent 404. Chemins décodés vérifiés, en-têtes `nosniff` et `no-store`. Privilèges du schéma : `standard`, `secure`, `supportFetchAPI` (worker de Monaco) ; ni CORS, ni service workers, ni contournement de la CSP.
 - Canaux ajoutés en phase 2, avec la même vérification :
   - `services:open-in-browser(url)` : n'ouvre dans le navigateur système qu'une URL **https** d'un domaine de `ALLOWED_POPUP_HOSTS` (refus et trace sinon) ;
@@ -56,11 +55,11 @@ Les fuses sont des octets écrits dans le `.exe` lui-même, lus par Electron ava
 | `EnableNodeCliInspectArguments` | désactivé | `--inspect` / `--inspect-brk` ignorés : pas de débogueur attachable au `.exe`. |
 | `EnableEmbeddedAsarIntegrityValidation` | activé | Refus de démarrer si l'en-tête d'`app.asar` ne correspond plus à l'empreinte inscrite dans le `.exe` (ressource `ELECTRONASAR`, écrite par `@electron/packager`), refus de lire un fichier de l'archive dont le contenu a changé. |
 | `OnlyLoadAppFromAsar` | activé | Un dossier `resources/app` posé à côté n'est pas chargé. |
-| `GrantFileProtocolExtraPrivileges` | **activé** (défaut) | L'interface n'en a plus besoin depuis la 1.9.0 (`app://`), mais le **pont** vers l'ancien localStorage `file://` (§5) si : sans ce fuse, une page `file://` ne lit plus dans `app.asar` et n'a plus de localStorage (vérifié par `npm run test:fuses`). Le couper : voir §7. |
+| `GrantFileProtocolExtraPrivileges` | **désactivé** depuis la 1.10.0 | Une page `file://` ne lit plus rien dans `app.asar` et n'a plus de localStorage (`SecurityError`), de `fetch` en `file://`, de service workers ni d'accès universel entre cadres `file://`. L'interface est en `app://` depuis la 1.9.0 ; le pont vers l'ancien localStorage `file://` est retiré (§5). |
 | `EnableCookieEncryption` | **activé** depuis la 1.5.0 | Les cookies des sessions sont chiffrés sur le disque. Décision de l'utilisateur, **irréversible** : voir §5 « Cookies chiffrés ». |
 | `LoadBrowserProcessSpecificV8Snapshot`, `WasmTrapHandlers` | défauts d'Electron | Écrits explicitement : chaque fuse est décidé (une future version d'Electron qui en ajoute un fait échouer le build). |
 
-Vérifié par `npm run test:fuses` sur une app **jetable** construite comme la vraie, avec le même Electron et le même jeu de fuses : chaque contournement est d'abord constaté **sans** fuses (témoin), puis refusé **avec**. L'app jetable vérifie aussi qu'une page de l'archive charge toujours un script de `app.asar.unpacked`, comme l'interface charge Monaco. Le vrai `.exe` n'est jamais lancé par les tests (il utiliserait le vrai profil).
+Vérifié par `npm run test:fuses` sur une app **jetable** construite comme la vraie, avec le même Electron et le même jeu de fuses : chaque contournement est d'abord constaté **sans** fuses (témoin), puis refusé **avec**. L'app jetable vérifie aussi que l'interface `app://` charge toujours un worker et ses textes depuis `app.asar.unpacked`, comme Monaco, et qu'un vrai profil 1.0.4 écrit en `file://` (binaire témoin, fuse actif) est bien repéré par la 1.10.0. Le vrai `.exe` n'est jamais lancé par les tests (il utiliserait le vrai profil).
 
 ## 3. Webviews et popups
 
@@ -91,13 +90,13 @@ Pas de liste blanche d'extensions : l'éditeur sert à du code de toute sorte (`
 | Comptes (noms, e-mails, profils, cooldowns) | `%APPDATA%\ai-manager\accounts.json` (+ `.bak`) | **chiffré** `safeStorage` (DPAPI : lisible seulement par ce compte Windows). Profil **neuf** : en clair quelques secondes, le temps que Chromium écrive la clé sur le disque (voir ci-dessous) |
 | Sauvegardes (`pre-migration-*`, `pre-schema-*`, `bak-preserved-*`, `pre-import-*`) | `%APPDATA%\ai-manager\backups\` | copies d'enveloppes : chiffrées de même ; jamais supprimées par l'app |
 | Autorisations des sites | `%APPDATA%\ai-manager\site-permissions.json` | en clair (origines + oui/non : rien de personnel) |
-| Préférences d'affichage (largeurs, cartes repliées) | `localStorage` de `app://ovcr` (depuis la 1.9.0 ; l'ancienne copie de l'origine `file://` est laissée) | en clair (non sensibles) |
+| Préférences d'affichage (largeurs, cartes repliées) | `localStorage` de `app://ovcr` (depuis la 1.9.0 ; l'ancienne copie de l'origine `file://` est laissée sur le disque, plus lue depuis la 1.10.0) | en clair (non sensibles) |
 | Journal de diagnostic | `%APPDATA%\ai-manager\logs\ovcr*.log` (3 × 1 Mo max) | en clair, **expurgé** : e-mails masqués, URL réduites à l'hôte (pas de jeton OAuth), nom du compte Windows retiré des chemins ; ne contient que des identifiants techniques (id de compte, hôte, code d'erreur). Rien n'est envoyé : l'utilisateur copie le diagnostic s'il veut le partager. |
 | **Cookies / sessions des services IA** | `%APPDATA%\ai-manager\Partitions\<profil>\Network\Cookies` | **chiffrés** depuis la 1.5.0 (fuse `EnableCookieEncryption`, même DPAPI et même clé que `safeStorage`), **sauf** les cookies écrits en clair par une version antérieure et pas encore réécrits — voir ci-dessous |
 
 ### Premier enregistrement d'un profil neuf (depuis la 1.6.0)
 
-La clé de `safeStorage` est rangée dans `Local State`, que Chromium n'écrit qu'**environ 10 s** après l'avoir créée. Jusqu'à la 1.5.0, un arrêt brutal dans cet intervalle (plantage, coupure de courant, fin de tâche) rendait les premiers comptes **indéchiffrables**. Depuis la 1.6.0, l'app crée la clé dès le démarrage et, tant qu'elle n'est pas sur le disque, écrit les comptes **en clair** ; elle les rechiffre (avec `.bak` et `backups/`) dès que la clé y est. Ne concerne qu'un profil neuf : premier lancement, ou migration depuis la 1.0.4. Le contenu en clair a pu rester dans les secteurs libres du disque, comme pour toute réécriture de fichier.
+La clé de `safeStorage` est rangée dans `Local State`, que Chromium n'écrit qu'**environ 10 s** après l'avoir créée. Jusqu'à la 1.5.0, un arrêt brutal dans cet intervalle (plantage, coupure de courant, fin de tâche) rendait les premiers comptes **indéchiffrables**. Depuis la 1.6.0, l'app crée la clé dès le démarrage et, tant qu'elle n'est pas sur le disque, écrit les comptes **en clair** ; elle les rechiffre (avec `.bak` et `backups/`) dès que la clé y est. Ne concerne qu'un profil neuf : premier lancement (ou, jusqu'en 1.9.0, migration depuis la 1.0.4). Le contenu en clair a pu rester dans les secteurs libres du disque, comme pour toute réécriture de fichier.
 
 ### Cookies chiffrés (depuis la 1.5.0)
 
@@ -106,25 +105,21 @@ Mesuré avec Electron 45.3.2 sur une app jetable (`npm run test:cookies`, 17 vé
 - **Mise à jour sans perte** : la 1.5.0 relit tous les cookies écrits en clair par une version antérieure. Aucune reconnexion n'est nécessaire.
 - **Chiffrement au fil de l'eau** : un cookie nouveau ou réécrit par un service est enregistré chiffré (préfixe `v10`, AES-GCM, clé protégée par DPAPI dans `Local State`). L'ancienne valeur en clair disparaît des fichiers (`Cookies` et `Cookies-journal`).
 - **Ce qui reste en clair** : Chromium ne rechiffre **pas** les cookies existants. Un cookie de connexion longue durée (par exemple ceux de Google) peut donc rester en clair des mois, tant que le service ne le renouvelle pas. Pour protéger **tout de suite** un compte, il suffit de **se déconnecter du service puis de se reconnecter** : la nouvelle session est chiffrée et l'ancienne est effacée (vérifié par le test). Un rechiffrement automatique par l'API `cookies` d'Electron a été écarté : il perdrait des attributs qu'elle ne sait pas exprimer (partition CHIPS, priorité, date de création), avec un risque de déconnexion, Google surtout.
-- **Irréversible** : une version **sans** ce fuse (1.4.0 et antérieures, ou la 1.0.4 après `--revert-storage-migration`) **efface tous les cookies de toutes les partitions** au démarrage, y compris ceux qui étaient encore en clair : il faut se reconnecter partout. Revenir ensuite à la 1.5.0 ne les rend pas. Les comptes (`accounts.json`) ne sont pas concernés : ils restent lisibles dans les deux sens. Seule parade : une **copie du dossier** `%APPDATA%\ai-manager` faite **avant** le passage à la 1.5.0, remise en place avant de relancer l'ancienne version. Cette copie contient les anciens cookies en clair : la supprimer une fois la 1.5.0 adoptée.
+- **Irréversible** : une version **sans** ce fuse (1.4.0 et antérieures, ou la 1.0.4 après un retour arrière par la 1.9.0) **efface tous les cookies de toutes les partitions** au démarrage, y compris ceux qui étaient encore en clair : il faut se reconnecter partout. Revenir ensuite à la 1.5.0 ne les rend pas. Les comptes (`accounts.json`) ne sont pas concernés : ils restent lisibles dans les deux sens. Seule parade : une **copie du dossier** `%APPDATA%\ai-manager` faite **avant** le passage à la 1.5.0, remise en place avant de relancer l'ancienne version. Cette copie contient les anciens cookies en clair : la supprimer une fois la 1.5.0 adoptée.
 
-### Migration depuis la 1.0.4 (automatique, une fois)
+### Profils de la 1.0.4 (migration par la 1.9.0 seulement)
 
-Au premier lancement (aucun compte), l'interface demande au main les anciennes clés `localStorage` (`ai_accounts`, `ai_accounts_backup`) — depuis la 1.9.0, elles sont dans l'origine `file://` de l'ancienne interface et le main les lit par le **pont** (fenêtre cachée, page vide, clés autorisées seulement, `legacy-storage.js`) — puis les lui renvoie à migrer. Le main :
+Jusqu'en 1.0.4, les comptes vivaient **en clair** dans le `localStorage` de l'interface (`ai_accounts`, `ai_accounts_backup`). Les versions 1.1.0 à 1.9.0 les migraient au premier lancement : sauvegarde préalable chiffrée dans `backups/pre-migration-<date>.json`, écriture de `accounts.json(.bak)`, relecture et comparaison, puis effacement des anciennes clés. La 1.9.0 (interface en `app://`) les lisait par un **pont** `file://` caché.
 
-1. écrit une **sauvegarde préalable** chiffrée de l'état d'origine dans `backups/` ;
-2. écrit `accounts.json` / `accounts.json.bak` (chaînes reprises telles quelles, même corrompues : la récupération par la sauvegarde reste possible) ;
-3. relit et compare ; en cas d'écart, annule.
+**Depuis la 1.10.0** (fuse `GrantFileProtocolExtraPrivileges` coupé), plus aucune page ne peut lire ce localStorage : la migration directe et le pont sont retirés. Un profil 1.0.4 doit passer **d'abord par la 1.9.0**. S'il arrive directement en 1.10.0 :
 
-Les clés `localStorage` ne sont effacées (par le main, via le pont) qu'après ce succès. Les cookies (`Partitions/`) ne sont **pas touchés** : les sessions restent connectées.
+- le main repère, **en lecture seule**, le nom de clé `ai_accounts` dans les fichiers LevelDB du localStorage (`legacy-trace.js` ; recherche seulement si aucun fichier de comptes n'existe, fichiers de 32 Mo au plus) ;
+- `accounts:load` répond `legacy_pending` : liste vide, **bandeau** « lancez d'abord la 1.9.0 », écritures **refusées par l'interface et par le main** (`legacy_pending`), car un `accounts.json` créé ici empêcherait la 1.9.0 de migrer ces comptes ;
+- « Continuer sans eux… », confirmé une seconde fois, lève le blocage pour ce lancement (`accounts:skip-legacy`) ; dès le premier enregistrement, la question ne se pose plus.
 
-### Retour arrière (vers la 1.0.4)
+### Retour arrière vers la 1.0.4
 
-```powershell
-& ".\[OVCR] AI Manager.exe" --revert-storage-migration
-```
-
-Les comptes **actuels** sont réécrits par le main (pont, depuis la 1.9.0 : l'interface n'en reçoit plus le contenu) dans le `localStorage` de l'origine `file://` au format 1.0.4, puis, seulement si cette écriture a réussi, `accounts.json(.bak)` sont renommés en `*.reverted-<date>.json` (rien n'est supprimé), puis l'app se ferme : la 1.0.4 peut être relancée. Testé : la vraie 1.0.4 relit alors les comptes, y compris les modifications faites après la migration. **Depuis la 1.5.0**, la 1.0.4 ne relit plus les cookies chiffrés : les comptes reviennent, mais il faut se reconnecter à tous les services (voir « Cookies chiffrés »).
+Plus pris en charge depuis la 1.10.0 : l'option `--revert-storage-migration` est **ignorée** (message d'information, rien n'est modifié, trace dans le journal). Pour revenir à la 1.0.4, passer par la 1.9.0, qui l'accepte encore. Depuis la 1.5.0, la 1.0.4 ne relit de toute façon plus les cookies chiffrés (reconnexion partout, voir « Cookies chiffrés »).
 
 ### Export / import des comptes (depuis la 1.8.0)
 
@@ -143,10 +138,9 @@ Données écrites par une **version plus récente** de l'app (schéma ou contene
 
 - **Cookies écrits avant la 1.5.0** : restés en clair dans `Partitions/` tant que le service ne les a pas renouvelés (se déconnecter puis se reconnecter les remplace, §5). Les cookies sont gérés par Chromium, pas par l'app ; l'app ne les lit ni ne les exporte. Le chiffrement est **irréversible** : revenir à une version antérieure efface toutes les sessions.
 - `safeStorage`/DPAPI (comptes **et** cookies depuis la 1.5.0) protège contre les autres comptes Windows et la copie du disque à froid, **pas** contre un programme malveillant qui tourne sous votre compte (il peut demander le déchiffrement lui-même). Règle inchangée : **une session Windows = une personne**.
-- Les anciennes valeurs effacées du `localStorage` peuvent subsister quelque temps dans les fichiers internes de LevelDB (`Local Storage\leveldb\*.log`) jusqu'à leur compactage par Chromium.
+- Les anciennes valeurs effacées du `localStorage` peuvent subsister quelque temps dans les fichiers internes de LevelDB (`Local Storage\leveldb\*.log`) jusqu'à leur compactage par Chromium. Les préférences de l'ancienne origine `file://` (non sensibles) y restent : la 1.10.0 ne peut plus les effacer.
 - Un **fichier exporté** est en clair : qui y accède lit les noms, e-mails et profils des comptes (pas les sessions). C'est à l'utilisateur de le ranger.
 - `style-src 'unsafe-inline'` dans la CSP (nécessaire à Monaco et aux styles en ligne).
-- Fuse `GrantFileProtocolExtraPrivileges` encore actif (1.9.0) : une page `file://` garde ses privilèges historiques (`fetch` en `file://`, service workers, accès universel entre cadres `file://`). Aucune n'est chargée hormis le pont (vide, sans preload), et la navigation de la fenêtre hôte comme la liste des sites l'empêchent. Coupure prévue : §7.
 - Exécutable non signé (SmartScreen). La vérification d'intégrité (1.4.0) protège `app.asar` contre une modification **isolée**, mais : elle ne couvre ni `app.asar.unpacked` (Monaco, chargé par l'interface), ni le `.exe` et les DLL ; et sans signature, rien n'empêche de remplacer **ensemble** le `.exe` et `app.asar` (ou d'inscrire une nouvelle empreinte). Comme pour `safeStorage`, cela ne protège pas d'un programme malveillant qui écrit déjà dans le dossier de l'app : la signature (§7) est le complément.
 - La liste `ALLOWED_POPUP_HOSTS` fait confiance à tous les sous-domaines de ses entrées (ex. `*.google.com`).
 - Un site autorisé peut toujours ouvrir des liens dans le navigateur système, mais au plus 5 par minute et par page depuis la 1.6.0.
@@ -156,4 +150,4 @@ Données écrites par une **version plus récente** de l'app (schéma ou contene
 
 - Signature de l'exécutable.
 - ~~Protocole `app://` personnalisé à la place de `file://`~~ : **fait en 1.9.0** (§2).
-- Couper `GrantFileProtocolExtraPrivileges` (« P5 bis », `PHASE-3.md`) une fois la 1.9.0 lancée sur chaque profil : demande de retirer le pont, le retour arrière vers la 1.0.4 et la migration directe depuis la 1.0.4.
+- ~~Couper `GrantFileProtocolExtraPrivileges`~~ : **fait en 1.10.0** (« P5 bis », §2 « fuses » et §5).

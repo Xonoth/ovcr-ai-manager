@@ -9,6 +9,31 @@ vrai profil. Cette liste est à dérouler **à la main** avant une diffusion.
 > sessions). Cocher chaque case ; noter tout écart avec le diagnostic
 > (`?` → « Diagnostic » → « Copier le diagnostic »).
 
+## Version 1.10.0 (fuse GrantFileProtocolExtraPrivileges coupé, phase 3 P5 bis) — à valider
+
+La 1.10.0 coupe le fuse `GrantFileProtocolExtraPrivileges` : plus aucune page
+`file://` n'a de privilèges. Le pont vers l'ancien localStorage `file://`, la
+migration directe depuis la 1.0.4 et le retour arrière `--revert-storage-migration`
+sont retirés. Le format des comptes ne change pas (retour à la 1.9.0 possible
+sans perte). Le risque principal est que l'interface ou Monaco ne se chargent
+plus. `npm run test:fuses` le vérifie sur une app jetable, mais **pas** sur le
+vrai `.exe` ni sur le vrai profil. Un profil 1.0.4 jamais migré est couvert par
+`npm run test:electron` et `npm run test:fuses` : rien à faire à la main.
+
+- [ ] **Sauvegarde** : app fermée, copier `%APPDATA%\ai-manager` ailleurs.
+- [ ] **Démarrage** : lancer le `.exe` 1.10.0 sur le vrai profil (déjà passé par la 1.9.0) : tous les comptes sont là, **aucun** bandeau d'alerte. `?` → « Diagnostic » indique **1.10.0**. Clic droit sur le `.exe` → Propriétés → Détails : version **1.10.0**.
+- [ ] **Préférences** : mêmes largeurs d'éditeur et d'explorateur, mêmes cartes repliées qu'avec la 1.9.0.
+- [ ] **Sessions** : ouvrir deux services sur deux comptes différents : toujours connectés (aucune reconnexion).
+- [ ] **Éditeur** (le point le plus sensible) : ouvrir l'éditeur (Monaco, coloration), choisir un dossier, ouvrir un fichier texte, le modifier, Ctrl+S ; copier / coller dans l'éditeur.
+- [ ] **Polices et icônes** : l'interface a son aspect habituel (polices, icônes des boutons).
+- [ ] **Export / import** : un export puis l'import du même fichier (« rien à importer ») fonctionnent toujours ; supprimer le fichier exporté.
+- [ ] **Ancienne option** : fermer l'app, puis la lancer avec `--revert-storage-migration` (commande ci-dessous, depuis le dossier du `.exe`). Un message « n'est plus pris en charge » s'affiche, puis l'app démarre normalement, avec tous ses comptes.
+  ```powershell
+  & ".\[OVCR] AI Manager.exe" --revert-storage-migration
+  ```
+- [ ] **Diagnostic** : « Copier le diagnostic » fonctionne ; le journal (`logs\ovcr.log`) ne contient aucune ligne `[app://] refus` et ne mentionne aucun compte 1.0.4 détecté.
+- [ ] (Facultatif) **Retour à la 1.9.0** : fermer, lancer la 1.9.0 : comptes, sessions et préférences présents ; puis revenir à la 1.10.0.
+
 ## Version 1.9.0 (interface en app://, phase 3 P5) — validée le 28/11/2026
 
 La 1.9.0 ne charge plus l'interface en `file://` mais en `app://ovcr`. Son

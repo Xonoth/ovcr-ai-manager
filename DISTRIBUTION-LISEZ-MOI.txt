@@ -122,6 +122,30 @@ avant de la relancer. Une fois la 1.5.0 adoptee, SUPPRIME cette copie
 
 
 --------------------------------------------------------
+5. MISE A JOUR VERS LA 1.10.0 (SI TU SAUTES DES VERSIONS)
+--------------------------------------------------------
+
+Tu utilisais deja la 1.9.0 : rien a faire, tout est garde.
+
+Tu viens directement d'une version plus ancienne :
+
+  - De la 1.1.0 a la 1.8.0 : tes comptes et tes sessions sont gardes.
+    Seuls les reglages d'affichage (largeur des colonnes, cartes
+    repliees) reviennent a leur valeur par defaut.
+
+  - >>> De la 1.0.4 (ou avant) : passe d'abord par la 1.9.0. <<<
+    Lance UNE FOIS la version 1.9.0 : elle reprend tes comptes. Ferme-la,
+    puis lance la 1.10.0. Si tu lances la 1.10.0 directement, elle
+    affiche un bandeau et ne modifie rien : tes anciens comptes ne sont
+    pas perdus, la 1.9.0 pourra toujours les reprendre. N'utilise le
+    bouton "Continuer sans eux" que si tu ne veux PAS les recuperer :
+    des que tu ajoutes un compte, la 1.9.0 ne pourra plus les reprendre.
+
+  - Revenir a la 1.0.4 : l'option --revert-storage-migration n'existe
+    plus dans la 1.10.0. Passe par la 1.9.0, qui l'accepte encore.
+
+
+--------------------------------------------------------
 BON A SAVOIR
 --------------------------------------------------------
 

@@ -81,13 +81,12 @@ ai-manager/
 ├── app-preload.js          # Pont minimal interface -> processus principal (window.ovcr)
 ├── main.js                 # Process principal Electron : instance unique, fenêtre, IPC validés, durcissement navigation/popups/webviews
 ├── app-protocol.js         # Protocole app://ovcr de l'interface : fichiers servis (liste fermée), refus
-├── legacy-storage.js       # Pont vers l'ancien localStorage file:// (préférences, migration 1.0.4, retour arrière)
-├── legacy-bridge/          # Page vide du pont (aucun script)
+├── legacy-trace.js         # Repère un profil 1.0.4 jamais migré (lecture seule du localStorage) : garde-fou
 ├── security-policy.js      # Règles de sécurité pures (liste blanche, partitions, expéditeur IPC)
 ├── atomic-file.js          # Écriture atomique des fichiers de données
 ├── diagnostics.js          # Journal local expurgé + erreurs non interceptées
 ├── file-access.js          # Accès aux fichiers de l'explorateur/éditeur (validation des chemins)
-├── accounts-store.js       # Stockage chiffré des comptes (safeStorage), schéma versionné, migrations, récupération, retour arrière
+├── accounts-store.js       # Stockage chiffré des comptes (safeStorage), schéma versionné, migrations, récupération
 ├── accounts-transfer.js    # Export / import des comptes (format, validation, conflits ; fonctions pures)
 ├── browser-identity.js     # Identité navigateur (Firefox sur Google, Chrome ailleurs) pour la connexion Google
 ├── browser-identity-preload.js # Preload : aligne ce que voient les pages Google
@@ -110,12 +109,13 @@ Pas de framework, pas de bundler, pas de TypeScript : JS vanilla en scripts clas
 
 Transparence complète — ce qui est fait, et ce qui ne l'est pas :
 
-Le détail complet (modèle, migration, retour arrière, limites) est dans [SECURITY.md](SECURITY.md).
+Le détail complet (modèle, migrations, limites) est dans [SECURITY.md](SECURITY.md).
 
 **Limites assumées (à connaître avant d'utiliser) :**
 - Les comptes et, depuis la 1.5.0, les **sessions IA (cookies)** sont chiffrés (`safeStorage`/DPAPI), ce qui protège des autres comptes Windows et de la copie du dossier, mais pas d'un programme malveillant lancé sous le vôtre. Règle simple : **une session Windows = une personne** — n'utilisez pas l'app dans un compte Windows partagé.
 - Les sessions ouvertes **avant** la 1.5.0 restent en clair tant que le service ne les renouvelle pas : se déconnecter puis se reconnecter les chiffre tout de suite. Le chiffrement est **irréversible** : revenir à une version antérieure efface toutes les sessions (reconnexion partout). Détail : [SECURITY.md](SECURITY.md) §5.
 - L'exécutable distribué n'est **pas signé** (avertissement SmartScreen normal).
+- Depuis la 1.10.0, un profil de la **1.0.4** doit passer d'abord par la **1.9.0** (qui reprend ses comptes) : la 1.10.0 ne sait plus les lire, le signale et ne modifie rien. Plus de retour arrière `--revert-storage-migration` vers la 1.0.4 (passer par la 1.9.0). Détail : `DISTRIBUTION-LISEZ-MOI.txt` §5.
 
 **Mesures en place :**
 - **Interface sans accès à Node.js** : `nodeIntegration: false`, `contextIsolation: true`, sandbox Chromium pour tous les processus. L'interface ne parle au processus principal que par une API minimale (`window.ovcr`, une méthode par opération) ; chaque appel est validé côté processus principal et refusé s'il ne vient pas de la page locale de l'app.
@@ -137,7 +137,7 @@ Les issues de sécurité sont bienvenues — merci de les signaler de façon res
 Projet maintenu en solo, contributions bienvenues — en particulier :
 
 - **Ajouter un service IA** (le pattern est entièrement data-driven) : une entrée dans `SERVICES`, des variables de couleur `--<id>`/`--<id>-dim` + une classe `.svc-<id>`, une fiche `SERVICE_INFO` pour la page d'aide, et si besoin le domaine d'auth dans `ALLOWED_POPUP_HOSTS` (`main.js`). La migration attache automatiquement le nouveau service aux comptes existants.
-- Corrections de bugs, améliorations de performance mesurées, durcissement sécurité (pistes ouvertes dans [SECURITY.md](SECURITY.md) §7 : signature, coupure du fuse `GrantFileProtocolExtraPrivileges`).
+- Corrections de bugs, améliorations de performance mesurées, durcissement sécurité (pistes ouvertes dans [SECURITY.md](SECURITY.md) §7 : signature du `.exe`).
 
 Règles du projet : JS vanilla sans dépendance nouvelle, toute donnée utilisateur passe par `escapeHtml()`, aucun script ni `onclick` inline (CSP), tout accès disque passe par une méthode dédiée de `window.ovcr` validée dans le processus principal, les écritures de comptes passent par `saveAccounts()`, les listes cliquables utilisent la délégation d'événements. Lisez `PROJECT_CONTEXT.md` avant une contribution non triviale. Fork → branche → pull request : la CI doit être verte avant la fusion.
 
