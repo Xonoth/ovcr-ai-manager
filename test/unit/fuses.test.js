@@ -35,16 +35,15 @@ test('WANTED décide explicitement de chaque fuse connu de @electron/fuses', () 
   for (const v of Object.values(fuses.WANTED)) assert.equal(typeof v, 'boolean');
 });
 
-test('jeu de fuses de la phase 3 (P2 + P3 : cookies chiffrés)', () => {
+test('jeu de fuses de la phase 3 (P2 + P3 : cookies chiffrés + P5 bis : file:// sans privilèges)', () => {
   const w = fuses.WANTED;
   assert.equal(w.RunAsNode, false);
   assert.equal(w.EnableNodeOptionsEnvironmentVariable, false);
   assert.equal(w.EnableNodeCliInspectArguments, false);
   assert.equal(w.EnableEmbeddedAsarIntegrityValidation, true);
   assert.equal(w.OnlyLoadAppFromAsar, true);
-  // Interface en app:// depuis la 1.9.0, mais le pont vers l'ancien
-  // localStorage file:// (legacy-storage.js) en a besoin : P5 bis.
-  assert.equal(w.GrantFileProtocolExtraPrivileges, true);
+  // P5 bis (1.10.0) : interface en app:// depuis la 1.9.0, pont file:// retiré.
+  assert.equal(w.GrantFileProtocolExtraPrivileges, false);
   // P3 (1.5.0), décidé par l'utilisateur. IRRÉVERSIBLE : le repasser à false
   // ferait perdre toutes les sessions (voir npm run test:cookies).
   assert.equal(w.EnableCookieEncryption, true);
@@ -63,7 +62,7 @@ test('binaire aux valeurs par défaut : écarts listés, puis applyFuses les cor
   const before = await fuses.checkFuses(exe, lib);
   assert.deepEqual(before.map(p => p.split(' : ')[0]).sort(), [
     'EnableCookieEncryption', 'EnableEmbeddedAsarIntegrityValidation', 'EnableNodeCliInspectArguments',
-    'EnableNodeOptionsEnvironmentVariable', 'OnlyLoadAppFromAsar', 'RunAsNode'
+    'EnableNodeOptionsEnvironmentVariable', 'GrantFileProtocolExtraPrivileges', 'OnlyLoadAppFromAsar', 'RunAsNode'
   ]);
   assert.deepEqual(await fuses.applyFuses(exe, lib), []);
   assert.deepEqual(await fuses.checkFuses(exe, lib), []);

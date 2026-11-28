@@ -40,12 +40,13 @@ const WANTED = Object.freeze({
   OnlyLoadAppFromAsar: true,
   // Valeur par défaut d'Electron : aucun snapshot V8 propre au processus principal.
   LoadBrowserProcessSpecificV8Snapshot: false,
-  // Depuis la 1.9.0 (P5), l'interface est servie en app:// et n'en a plus
-  // besoin. MAIS le pont vers l'ancien localStorage file:// (legacy-storage.js :
-  // préférences des versions <= 1.8.0, migration 1.0.4, retour arrière) ne
-  // marche qu'avec ce fuse (vérifié par npm run test:fuses). Le couper =
-  // « P5 bis » : retirer d'abord le pont.
-  GrantFileProtocolExtraPrivileges: true,
+  // Coupé depuis la 1.10.0 (P5 bis) : l'interface est servie en app:// depuis
+  // la 1.9.0 (P5) et le pont vers l'ancien localStorage file:// est retiré.
+  // Une page file:// ne lit plus rien dans app.asar et n'a plus de
+  // localStorage, de fetch ni de service workers (vérifié par npm run
+  // test:fuses). Le réactiver ne rendrait pas la migration 1.0.4 : elle
+  // n'existe plus dans le code.
+  GrantFileProtocolExtraPrivileges: false,
   // Valeur par défaut d'Electron (sécurité et performance de WebAssembly).
   WasmTrapHandlers: true
 });

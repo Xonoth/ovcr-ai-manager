@@ -9,13 +9,13 @@
 // Chaque sonde est d'abord lancée SANS fuses (témoin : la faille existe, donc
 // la sonde sait la voir), puis AVEC (la faille est fermée). Aucun réseau.
 //
-// Phase 3, P5 : l'app jetable embarque aussi les VRAIS app-protocol.js et
-// legacy-storage.js (+ la page du pont) et rejoue, avec les fuses, trois
-// lancements : une 1.8.0 (interface file://) écrit ses préférences ; une 1.9.0
-// sert l'interface en app:// (worker et fetch depuis app.asar.unpacked, comme
-// Monaco) et relit/écrit l'ancien localStorage par le pont ; un dernier
-// lancement file:// relit ce que le pont a écrit (retour arrière). Témoin :
-// fuse GrantFileProtocolExtraPrivileges coupé, le pont ne marche plus.
+// Phase 3, P5 puis P5 bis (1.10.0, fuse GrantFileProtocolExtraPrivileges
+// coupé) : l'app jetable embarque aussi les VRAIS app-protocol.js et
+// legacy-trace.js. Un binaire témoin, fuse encore actif (comme jusqu'en
+// 1.9.0), joue l'ancienne interface file:// et écrit un profil 1.0.4 dans le
+// localStorage ; le binaire aux vrais fuses sert l'interface en app:// (worker
+// et fetch depuis app.asar.unpacked, comme Monaco), retrouve la trace de ce
+// profil, et refuse tout localStorage à une page file:// (dans l'archive ou non).
 //
 // Lancé par Node (pas par Electron). Durée : ~1 minute (copie d'Electron).
 
@@ -63,10 +63,10 @@ fs.appendFileSync(out, '${marker}\\n');
 // dans une app packagée (--require y est déjà refusé).
 fs.appendFileSync(out, 'hs=' + require('http').maxHeaderSize + '\\n');
 if (process.env.OVCR_PROBE_P5) {
-  // Phase 3, P5 : vrais modules de l'app (copiés à côté de ce main.js).
+  // Phase 3, P5 / P5 bis : vrais modules de l'app (copiés à côté de ce main.js).
   const { protocol } = require('electron');
   const appProtocol = require('./app-protocol');
-  const legacyStorage = require('./legacy-storage');
+  const legacyTrace = require('./legacy-trace');
   protocol.registerSchemesAsPrivileged([{ scheme: appProtocol.APP_SCHEME, privileges: { ...appProtocol.SCHEME_PRIVILEGES } }]);
   const step = process.env.OVCR_PROBE_P5;
   const js = (win, code) => win.webContents.executeJavaScript(code);
@@ -74,11 +74,13 @@ if (process.env.OVCR_PROBE_P5) {
     const win = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true } });
     try {
       if (step === 'old-write') {
+        // Ancienne interface (page file:// de l'archive) : profil 1.0.4.
         await win.loadFile(path.join(__dirname, 'old.html'));
-        fs.appendFileSync(out, 'p5-old-write=' + await js(win, "localStorage.setItem('ide_w', '321px'); location.protocol") + '\\n');
-      } else if (step === 'old-read') {
-        await win.loadFile(path.join(__dirname, 'old.html'));
-        fs.appendFileSync(out, 'p5-old-read=' + await js(win, "String(localStorage.getItem('ai_accounts'))") + '\\n');
+        fs.appendFileSync(out, 'p5-old-write=' + await js(win, "localStorage.setItem('ai_accounts', '[{\\"id\\":\\"acc_1\\"}]'); localStorage.setItem('ide_w', '321px'); location.protocol") + '\\n');
+      } else if (step === 'outside') {
+        // Page file:// hors de l'archive : son localStorage est-il accessible ?
+        await win.loadFile(process.env.OVCR_PROBE_OUTSIDE);
+        fs.appendFileSync(out, 'p5-outside=' + await js(win, "(() => { try { return 'lu:' + localStorage.getItem('ai_accounts'); } catch (e) { return e.name; } })()") + '\\n');
       } else {
         protocol.handle(appProtocol.APP_SCHEME, appProtocol.createAppProtocolHandler({ appRoot: __dirname, readFile: fs.promises.readFile }));
         await win.loadURL(appProtocol.INDEX_URL);
@@ -86,12 +88,8 @@ if (process.env.OVCR_PROBE_P5) {
         for (let i = 0; i < 100 && !/^p5:/.test(title); i++) { await new Promise(r => setTimeout(r, 50)); title = await js(win, 'document.title'); }
         fs.appendFileSync(out, 'p5-ui=' + title + '|' + await js(win, 'location.origin') + '\\n');
         fs.appendFileSync(out, 'p5-main=' + await js(win, "fetch('app://ovcr/main.js').then(r => r.status, () => 'erreur')") + '\\n');
-        const bridge = legacyStorage.createLegacyStorageBridge({ BrowserWindow, timeoutMs: 5000 });
-        try {
-          fs.appendFileSync(out, 'p5-bridge-read=' + (await bridge.read(['ide_w'])).ide_w + '\\n');
-          await bridge.write({ ai_accounts: 'revert-ok' });
-          fs.appendFileSync(out, 'p5-bridge-write=ok\\n');
-        } catch (e) { fs.appendFileSync(out, 'p5-bridge-error=' + e.message + '\\n'); }
+        const t = await legacyTrace.findLegacyAccountsTrace(app.getPath('userData'));
+        fs.appendFileSync(out, 'p5-trace=' + t.found + (t.error ? ':' + t.error : '') + '\\n');
       }
     } catch (e) { fs.appendFileSync(out, 'p5-error=' + e.message + '\\n'); }
     win.destroy();
@@ -129,9 +127,7 @@ function writeSource(dir, marker) {
   fs.mkdirSync(vs, { recursive: true });
   fs.writeFileSync(path.join(vs, 'p5-worker.js'), "fetch('p5.nls.js').then(r => r.text()).then(t => postMessage('fetch-' + t.trim()), () => postMessage('fetch-error'));\n");
   fs.writeFileSync(path.join(vs, 'p5.nls.js'), 'ok\n');
-  for (const f of ['app-protocol.js', 'legacy-storage.js']) fs.copyFileSync(path.join(ROOT, f), path.join(dir, f));
-  fs.mkdirSync(path.join(dir, 'legacy-bridge'), { recursive: true });
-  fs.copyFileSync(path.join(ROOT, 'legacy-bridge', 'legacy-storage.html'), path.join(dir, 'legacy-bridge', 'legacy-storage.html'));
+  for (const f of ['app-protocol.js', 'legacy-trace.js']) fs.copyFileSync(path.join(ROOT, f), path.join(dir, f));
 }
 // Même option que `asar.unpack: '**/monaco-editor/**'` de npm run dist (+ le dossier de la sonde « window »).
 const pack = (src, dest) => asar.createPackageWithOptions(src, dest, { unpack: '{**/unpacked/**,**/monaco-editor/**}' });
@@ -232,8 +228,11 @@ async function main() {
   console.log('\n▶ Binaire AVEC fuses');
   r = await probes.start();
   check('l\'app démarre (intégrité d\'app.asar acceptée)', r.markers.includes('app') && r.status === 0, describe(r));
+  // Depuis la 1.10.0 (P5 bis), une page file:// de l'archive ne se charge plus
+  // (GrantFileProtocolExtraPrivileges coupé). L'interface et Monaco passent
+  // par app:// : vérifié plus bas (« worker et fetch depuis app.asar.unpacked »).
   r = await probes.window();
-  check('une page de l\'archive charge un script dépaqueté (cas de Monaco)', r.markers.includes('renderer=unpacked-ok') && r.status === 0, describe(r));
+  check('page file:// de l\'archive refusée (ERR_FILE_NOT_FOUND)', !r.markers.includes('renderer=unpacked-ok') && r.markers.some(m => /^renderer-error=ERR_FILE_NOT_FOUND/.test(m)), describe(r));
   r = await probes.runAsNode();
   check('ELECTRON_RUN_AS_NODE ignoré : pas de code Node, l\'app démarre normalement', !r.markers.includes('node') && r.markers.includes('app'), describe(r));
   r = await probes.nodeOptions();
@@ -249,29 +248,33 @@ async function main() {
   r = await probes.start();
   check('l\'app démarre toujours après ces essais', r.markers.includes('app') && r.status === 0, describe(r));
 
-  console.log('\n▶ Phase 3, P5 : interface app:// et pont file://, binaire AVEC fuses');
+  console.log('\n▶ Phase 3, P5 bis : interface app://, fichiers file:// sans privilèges, trace 1.0.4');
   const unpackedWorker = path.join(resources, 'app.asar.unpacked', 'node_modules', 'monaco-editor', 'min', 'vs', 'p5-worker.js');
   check('faux Monaco bien dépaqueté (app.asar.unpacked), comme le vrai', fs.existsSync(unpackedWorker), unpackedWorker);
-  const p5 = (step, binary) => launch([], { OVCR_PROBE_P5: step }, binary);
-  r = p5('old-write');
-  check('1.8.0 (interface file://) écrit ses préférences', r.markers.includes('p5-old-write=file:'), describe(r));
+  check('fuse GrantFileProtocolExtraPrivileges coupé par scripts/fuses.js', fuses.WANTED.GrantFileProtocolExtraPrivileges === false);
+  const p5 = (step, binary, env = {}) => launch([], { OVCR_PROBE_P5: step, ...env }, binary);
+  const outside = path.join(root, 'hors-archive.html');
+  fs.writeFileSync(outside, '<!doctype html><meta charset="utf-8"><title>hors archive</title>');
+
+  // Témoin : même binaire, fuse remis comme jusqu'en 1.9.0 (actif).
+  const exeOld = path.join(appDir, 'probe-ancien.exe');
+  fs.copyFileSync(exe, exeOld);
+  const lib = require('@electron/fuses');
+  await lib.flipFuses(exeOld, { version: lib.FuseVersion.V1, [lib.FuseV1Options.GrantFileProtocolExtraPrivileges]: true });
+  r = p5('old-write', exeOld);
+  check('témoin, fuse actif : l\'ancienne interface file:// écrit un profil 1.0.4', r.markers.includes('p5-old-write=file:'), describe(r));
+  r = p5('outside', exeOld, { OVCR_PROBE_OUTSIDE: outside });
+  check('témoin, fuse actif : une page file:// hors archive lit ce localStorage', r.markers.includes('p5-outside=lu:[{"id":"acc_1"}]'), describe(r));
+
+  // Vrais fuses (1.10.0).
   r = p5('new');
   check('interface servie en app://ovcr depuis l\'archive ; worker et fetch depuis app.asar.unpacked (cas de Monaco)', r.markers.includes('p5-ui=p5:fetch-ok|app://ovcr'), describe(r));
   check('app:// refuse le code du main (404)', r.markers.includes('p5-main=404'), describe(r));
-  check('pont file:// : préférences de la version précédente relues', r.markers.includes('p5-bridge-read=321px'), describe(r));
-  check('pont file:// : écriture acceptée', r.markers.includes('p5-bridge-write=ok'), describe(r));
-  r = p5('old-read');
-  check('retour arrière : écrit par le pont, relu au lancement suivant en file:// (comme la 1.0.4)', r.markers.includes('p5-old-read=revert-ok'), describe(r));
-
-  // Témoin pour « P5 bis » : sans GrantFileProtocolExtraPrivileges, le pont
-  // ne marche plus (page file:// illisible dans l'archive, localStorage refusé).
-  const exeNoGrant = path.join(appDir, 'probe-sans-grant.exe');
-  fs.copyFileSync(exe, exeNoGrant);
-  const lib = require('@electron/fuses');
-  await lib.flipFuses(exeNoGrant, { version: lib.FuseVersion.V1, [lib.FuseV1Options.GrantFileProtocolExtraPrivileges]: false });
-  r = p5('new', exeNoGrant);
-  check('témoin : fuse GrantFileProtocolExtraPrivileges coupé -> app:// marche toujours', r.markers.includes('p5-ui=p5:fetch-ok|app://ovcr'), describe(r));
-  check('témoin : fuse GrantFileProtocolExtraPrivileges coupé -> le pont file:// échoue (à retirer avant de couper ce fuse)', r.markers.some(m => m.startsWith('p5-bridge-error=')) && !r.markers.includes('p5-bridge-write=ok'), describe(r));
+  check('profil 1.0.4 écrit par l\'ancienne interface : trace retrouvée (legacy-trace.js)', r.markers.includes('p5-trace=true'), describe(r));
+  r = p5('old-write');
+  check('page file:// de l\'archive : ne se charge plus', !r.markers.includes('p5-old-write=file:') && r.markers.some(m => m.startsWith('p5-error=')), describe(r));
+  r = p5('outside', exe, { OVCR_PROBE_OUTSIDE: outside });
+  check('page file:// hors archive : localStorage refusé (SecurityError)', r.markers.includes('p5-outside=SecurityError'), describe(r));
 }
 
 main().catch(err => { failed++; total++; console.log('  ✖ erreur : ' + (err && err.stack || err)); })
