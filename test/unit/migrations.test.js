@@ -198,17 +198,3 @@ test('restauration d\'une sauvegarde d\'un schéma plus ancien : migrée au pass
   assert.equal(env('accounts.json').schema, 2);
 });
 
-test('1.0.4 (localStorage) -> stockage chiffré -> schéma courant : rien de perdu', async () => {
-  store._test.setSchema(3, STEPS);
-  const m = await store.migrateLegacy({ current: fx.ai_accounts, backup: fx.ai_accounts_backup });
-  assert.equal(m.ok, true);
-  assert.equal(env('accounts.json').schema, 1, 'écrit au schéma 1 (forme 1.0.4)');
-  const l = await store.load();
-  assert.equal(l.status, 'ok');
-  assert.deepEqual(l.accounts.map(a => a.id), ['acc_1784230841031', 'acc_1700000000000', 'acc_1700000000001']);
-  assert.equal(l.accounts[2].profile, '', 'profil vide 1.0.4 conservé (la migration ne bloque pas)');
-  assert.equal(l.accounts[1].email, 'ancien@exemple.test');
-  assert.equal('quotas' in l.accounts[1], false);
-  assert.ok(backups().some(f => f.startsWith('pre-migration-')));
-  assert.ok(backups().some(f => f.startsWith('pre-schema-v1-v3-')));
-});

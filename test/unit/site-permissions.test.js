@@ -46,8 +46,8 @@ test('interface locale (app://ovcr) : uniquement presse-papiers et plein écran'
   assert.equal(fake.state.messageBoxCalls.length, 0, 'aucune question posée');
 });
 
-test('page file:// (pont vers l\'ancien localStorage, ancienne interface) : rien, sans question', async () => {
-  const page = 'file:///C:/app/legacy-bridge/legacy-storage.html';
+test('page file:// (aucune attendue depuis la 1.10.0) : rien, sans question', async () => {
+  const page = 'file:///C:/app/index.html';
   for (const perm of ['clipboard-sanitized-write', 'clipboard-read', 'fullscreen', 'mediaKeySystem', 'storage-access', 'geolocation', 'notifications']) {
     assert.equal(await request(page, perm), false, perm);
     assert.equal(handlers.check(null, perm, 'file:///'), false, perm);

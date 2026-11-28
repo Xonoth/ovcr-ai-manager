@@ -4,12 +4,12 @@
 // La liste des comptes est tenue par le processus principal (accounts-store.js,
 // chiffrée) ; l'interface en garde la copie de travail (OVCR.state.accounts).
 // Ici : enregistrement (saveAccounts), mode protégé (ensureWritable) et
-// bandeaux, chargement initial et migration depuis la 1.0.4, retour arrière
-// vers la 1.0.4, réparation des comptes (migrateOldAccounts), fenêtre de
+// bandeaux, chargement initial (dont profil 1.0.4 jamais migré, phase 3
+// P5 bis), réparation des comptes (migrateOldAccounts), fenêtre de
 // récupération d'une liste illisible (showRecoveryUI).
 //
 // Ne fait rien au chargement : app.js appelle OVCR.storageUi.init(), puis
-// handlePendingRevert() et loadInitial(), au même moment qu'auparavant.
+// loadInitial(), au même moment qu'auparavant.
 
 (function () {
   'use strict';
@@ -17,28 +17,19 @@
   // ctx.api : pont window.ovcr ; ctx.SERVICES : liste des services ;
   // ctx.renderAccounts : réaffiche la liste (renderer/accounts-ui.js).
   function init({ api, SERVICES, renderAccounts }) {
-    const { escapeHtml, showToast } = OVCR;
+    const { showToast } = OVCR;
     const state = OVCR.state;
 
     // === Stockage résilient des comptes (chantier C, puis phase 1 sécurité) ===
     // La liste des comptes est tenue par le processus principal (accounts-store.js),
     // chiffrée avec safeStorage, avec une génération de sauvegarde avant chaque
     // écrasement. Le renderer ne garde que la copie de travail en mémoire.
-    // Anciennes clés localStorage de la 1.0.4 (ai_accounts, ai_accounts_backup),
-    // migrées puis effacées au 1er lancement. Depuis la 1.9.0 (phase 3, P5),
-    // l'interface est en app://ovcr : ces clés restent dans le localStorage de
-    // l'ancienne origine file://, que seul le main sait lire (pont,
-    // legacy-storage.js). Illisible : comme s'il n'y avait rien (rien n'est
-    // effacé, la migration sera retentée au prochain lancement).
-    async function readLegacyAccounts() {
-      try {
-        const r = await api.storage.legacyAccounts();
-        return { current: r && typeof r.current === 'string' ? r.current : null, backup: r && typeof r.backup === 'string' ? r.backup : null };
-      } catch (e) {
-        console.warn('[storage] ancien localStorage file:// illisible :', e.message);
-        return { current: null, backup: null };
-      }
-    }
+    // Jusqu'en 1.9.0, les comptes d'une 1.0.4 (localStorage de l'origine
+    // file://) étaient migrés ici au premier lancement. Depuis la 1.10.0
+    // (P5 bis), plus aucune page ne peut les lire : un tel profil doit passer
+    // d'abord par la 1.9.0. Le main le détecte (load() : « legacy_pending ») et
+    // l'interface reste en mode protégé tant que l'utilisateur n'a pas choisi
+    // de continuer sans eux (voir applyLoadResult).
 
     // Enregistre la liste de comptes. L'envoi est IMMÉDIAT et porte un
     // instantané de la liste au moment de l'appel ; le processus principal
@@ -85,14 +76,17 @@
       if (state.storageWritable) return true;
       const why = {
         newer: 'comptes enregistrés par une version plus récente (lecture seule)',
-        migration_failed: 'mise à jour du format des comptes non aboutie (lecture seule)'
+        migration_failed: 'mise à jour du format des comptes non aboutie (lecture seule)',
+        legacy: 'comptes d\'une ancienne version 1.0.4 à reprendre d\'abord avec la 1.9.0',
+        'legacy-confirm': 'comptes d\'une ancienne version 1.0.4 à reprendre d\'abord avec la 1.9.0'
       }[state.bannerKind] || 'comptes non chargés, utilisez « Réessayer »';
       showToast('Modification impossible pour ne rien écraser : ' + why + '.', 'error');
       return false;
     }
 
     // Bandeau d'alerte persistant (un seul à la fois ; id = nature du problème).
-    function showStorageBanner(kind, message, actionLabel, action) {
+    // Un second bouton, facultatif (ex. « Annuler »), suit le premier.
+    function showStorageBanner(kind, message, actionLabel, action, secondLabel, secondAction) {
       let el = document.getElementById('storageBanner');
       if (!el) {
         el = document.createElement('div');
@@ -106,11 +100,12 @@
       const text = document.createElement('span');
       text.textContent = message; // textContent : aucune interprétation HTML
       el.appendChild(text);
-      if (actionLabel && action) {
+      for (const [label, fn] of [[actionLabel, action], [secondLabel, secondAction]]) {
+        if (!label || !fn) continue;
         const btn = document.createElement('button');
         btn.className = 'btn';
-        btn.textContent = actionLabel;
-        btn.addEventListener('click', action);
+        btn.textContent = label;
+        btn.addEventListener('click', fn);
         el.appendChild(btn);
       }
       el.hidden = false;
@@ -120,77 +115,14 @@
       if (el && (!kind || state.bannerKind === kind)) { el.hidden = true; state.bannerKind = null; }
     }
 
-    // Copie de secours lue directement (migration impossible) : jamais validée
-    // par le main -> on ne garde que des objets et on force des textes.
-    function normalizeLegacyList(parsed) {
-      if (!Array.isArray(parsed)) return null;
-      return parsed
-        .filter(a => a && typeof a === 'object' && !Array.isArray(a) && typeof a.id === 'string' && a.profile != null)
-        .map(a => ({
-          ...a,
-          name: String(a.name == null ? '' : a.name),
-          email: String(a.email == null ? '' : a.email),
-          profile: String(a.profile),
-          cooldowns: a.cooldowns && typeof a.cooldowns === 'object' && !Array.isArray(a.cooldowns) ? a.cooldowns : {}
-        }));
-    }
-
     // (Export / import : renderer/transfer-ui.js depuis la phase 3 P7 ; les
     // anciennes fondations exportAccountsJSON / importAccountsJSON sont retirées.)
-
-    // Renvoie true si le démarrage doit s'arrêter (retour arrière effectué).
-    async function handlePendingRevert() {
-      // Retour arrière demandé (lancement avec --revert-storage-migration) : le
-      // processus principal réécrit les comptes au format 1.0.4 dans le
-      // localStorage file:// (pont, depuis la 1.9.0), met ses fichiers de côté
-      // puis ferme l'app. L'interface n'affiche que le résultat.
-      const revert = await api.storage.pendingRevert().catch(e => {
-        console.error('[storage] vérification du retour arrière impossible :', e);
-        return null;
-      });
-      if (revert) {
-        if (revert.ok) {
-          try {
-            const done = await api.storage.confirmRevert();
-            document.body.innerHTML = '<div style="margin:auto; padding:32px; font-family:sans-serif; color:#ece6f4;">'
-              + (done && done.ok ? 'Comptes réécrits au format 1.0.4. Fermeture…' : 'Retour arrière impossible : ' + escapeHtml(done && done.error)) + '</div>';
-          } catch (e) {
-            console.error('[storage] retour arrière impossible :', e);
-          }
-          return true;
-        }
-        console.warn('[storage] retour arrière ignoré :', revert.error);
-      }
-      return false;
-    }
 
     async function loadInitial() {
       // Chargement initial tolérant : l'app ne plante JAMAIS au démarrage, même si
       // les comptes sont illisibles (le cas échéant on propose la restauration plus bas).
       try {
         state.loadResult = await api.accounts.load();
-        // Premier lancement après la 1.0.4 : migration depuis le localStorage.
-        if (state.loadResult.status === 'empty') {
-          const { current: legacy, backup: legacyBackup } = await readLegacyAccounts();
-          if (legacy != null || legacyBackup != null) {
-            const m = await api.accounts.migrateLegacy({ current: legacy, backup: legacyBackup });
-            if (m && m.ok) {
-              // Copie chiffrée vérifiée côté main (+ sauvegarde préalable dans
-              // backups/) : le main a effacé la copie en clair.
-              console.log('[storage] comptes migrés depuis localStorage (chiffrement : ' + m.encrypted + ')');
-              state.loadResult = await api.accounts.load();
-            } else {
-              // Migration impossible : on travaille sur l'ancienne copie (non
-              // effacée) ; la prochaine écriture créera le nouveau stockage.
-              console.error('[storage] migration impossible :', m && m.error);
-              showToast('Migration du stockage des comptes impossible : ancienne copie conservée.', 'warning');
-              let list = null;
-              try { list = normalizeLegacyList(JSON.parse(legacy)); }
-              catch (e) { console.warn('[storage] ancienne copie illisible, liste vide (rien n\'est écrasé) :', e.message); }
-              if (list) state.loadResult = { status: 'ok', accounts: list };
-            }
-          }
-        }
         applyLoadResult(state.loadResult);
       } catch (e) {
         console.error('[storage] lecture des comptes impossible :', e);
@@ -222,6 +154,14 @@
       } else if (status === 'empty') {
         state.accounts = [];
         state.storageWritable = true;
+      } else if (status === 'legacy_pending') {
+        // Profil 1.0.4 jamais passé par la 1.9.0 (P5 bis) : ses comptes sont
+        // encore dans l'ancien localStorage, que cette version ne sait plus
+        // lire. Rien n'est écrit (le main refuse aussi) : un accounts.json
+        // créé ici empêcherait la 1.9.0 de les migrer ensuite.
+        state.accounts = [];
+        state.storageWritable = false;
+        showLegacyBanner();
       } else if (status === 'corrupt' || status === 'undecryptable' || status === 'missing') {
         // État connu : l'utilisateur choisit (restaurer ou continuer). Les
         // écritures restent possibles : le main met de côté le fichier illisible
@@ -236,6 +176,27 @@
           'Les comptes n\'ont pas pu être chargés. Les modifications sont désactivées pour ne rien écraser.',
           'Réessayer', retryLoadAccounts);
       }
+    }
+
+    const LEGACY_TEXT = 'Ce profil contient des comptes d\'une ancienne version (1.0.4) que cette version ne sait plus reprendre. '
+      + 'Lancez une fois la version 1.9.0 : elle les migrera, puis revenez à celle-ci. '
+      + 'En attendant, les modifications sont désactivées pour ne pas empêcher cette migration.';
+    function showLegacyBanner() {
+      showStorageBanner('legacy', LEGACY_TEXT, 'Continuer sans eux…', () => {
+        showStorageBanner('legacy-confirm',
+          'Continuer sans les comptes 1.0.4 ? Dès que vous ajouterez ou importerez un compte ici, la 1.9.0 ne pourra plus les reprendre '
+            + '(ils resteront sur le disque, sans être affichés).',
+          'Oui, continuer sans eux', skipLegacyAccounts, 'Annuler', showLegacyBanner);
+      });
+    }
+    async function skipLegacyAccounts() {
+      let r = null;
+      try { r = await api.accounts.skipLegacy(); }
+      catch (e) { console.error('[storage] choix non transmis :', e); }
+      if (!r || !r.ok) { showToast('Choix non enregistré : les modifications restent désactivées.', 'error'); return; }
+      state.storageWritable = true;
+      hideStorageBanner('legacy-confirm');
+      showToast('Vous pouvez ajouter des comptes. Les comptes 1.0.4 n\'ont pas été repris.', 'warning');
     }
 
     async function retryLoadAccounts() {
@@ -364,7 +325,7 @@
       document.body.appendChild(overlay);
     }
 
-    return { saveAccounts, ensureWritable, handlePendingRevert, loadInitial, migrateOldAccounts, showRecoveryUI };
+    return { saveAccounts, ensureWritable, loadInitial, migrateOldAccounts, showRecoveryUI };
   }
 
   OVCR.storageUi = { init };

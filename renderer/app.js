@@ -77,25 +77,17 @@ async function initApp() {
   hydrateIcons(document);
 
   // Stockage des comptes (renderer/storage-ui.js) : enregistrement, mode
-  // protégé et bandeaux, chargement initial (et migration depuis la 1.0.4),
-  // retour arrière vers la 1.0.4, réparation des comptes, récupération d'une
-  // liste illisible. renderAccounts n'existe qu'un peu plus bas : passé par
+  // protégé et bandeaux (dont profil 1.0.4 jamais migré), chargement initial,
+  // réparation des comptes, récupération d'une liste illisible. renderAccounts n'existe qu'un peu plus bas : passé par
   // une fonction, appelée seulement après le démarrage (comme avant).
   const storage = OVCR.storageUi.init({ api, SERVICES, renderAccounts: () => renderAccounts() });
   const { saveAccounts, ensureWritable, migrateOldAccounts, showRecoveryUI } = storage;
-
-  // Retour arrière demandé (--revert-storage-migration) : comptes réécrits au
-  // format 1.0.4, l'application se ferme ; le démarrage s'arrête ici.
-  if (await storage.handlePendingRevert()) return;
 
   // Chargement initial tolérant : ne plante jamais (mode protégé au besoin).
   await storage.loadInitial();
 
   // Préférences d'affichage (renderer/layout.js) : largeurs des colonnes et
-  // repli des cartes, dans le localStorage, versionnées. Créées seulement
-  // ici, après le retour arrière éventuel (qui ne doit pas les écrire). Au
-  // premier lancement en app:// (1.9.0), reprises de l'ancien file://.
-  await OVCR.layout.importLegacyPrefs(api);
+  // repli des cartes, dans le localStorage, versionnées.
   const prefs = OVCR.layout.createPrefs();
 
   // Liste des comptes (renderer/accounts-ui.js) : cartes et repli, statistiques,

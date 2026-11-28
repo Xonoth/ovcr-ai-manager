@@ -23,15 +23,21 @@
 // Ce que ça ne protège PAS : les cookies de session des services IA
 // (Partitions/), gérés par Chromium — voir SECURITY.md.
 //
-// Retour arrière : lancer l'app avec --revert-storage-migration réécrit les
-// comptes dans le localStorage (format 1.0.4), met les fichiers de côté (sans
-// les supprimer) et quitte. La 1.0.4 peut alors être réinstallée.
+// Depuis la 1.10.0 (phase 3, P5 bis) : plus de migration directe depuis la
+// 1.0.4 ni de retour arrière vers elle (--revert-storage-migration), car plus
+// aucune page file:// ne peut lire ou écrire l'ancien localStorage (fuse
+// GrantFileProtocolExtraPrivileges coupé). Un profil 1.0.4 doit passer d'abord
+// par la 1.9.0. S'il arrive directement ici, sa liste paraît vide : load()
+// répond alors « legacy_pending » et aucune écriture n'est faite tant que
+// l'utilisateur n'a pas choisi de continuer sans ces comptes (skipLegacy()),
+// sinon la 1.9.0 ne pourrait plus les migrer ensuite (legacy-trace.js).
 
 const { app, safeStorage } = require('electron');
 const path = require('path');
 const fsp = require('fs').promises;
 const { writeAtomicText, copyAtomic, renameWithRetry, fileStamp } = require('./atomic-file');
 const transfer = require('./accounts-transfer');
+const legacyTrace = require('./legacy-trace');
 
 const FORMAT = 'ovcr-accounts';
 // Version du CONTENEUR (forme de l'enveloppe : format/encryption/payload).
@@ -59,6 +65,8 @@ const BACKUP_DIR = 'backups';
 const MAX_RAW_CHARS = 5 * 1024 * 1024;
 const MAX_ACCOUNTS = 1000;
 const MAX_SERVICES = 64;
+// Option de lancement des versions 1.1.0 à 1.9.0 (retour arrière vers la
+// 1.0.4), plus prise en charge : main.js le dit si elle est encore utilisée.
 const REVERT_FLAG = '--revert-storage-migration';
 
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
@@ -103,7 +111,7 @@ async function canEncrypt() {
 // indéchiffrables. Tant que la clé n'est pas sur le disque, on écrit donc en
 // clair (comme quand le chiffrement est indisponible), puis on rechiffre les
 // mêmes fichiers dès qu'elle y est. Ne concerne qu'un profil neuf : premier
-// lancement, ou migration depuis la 1.0.4 (qui n'avait pas de clé).
+// lancement (ou, jusqu'en 1.9.0, migration depuis la 1.0.4, qui n'avait pas de clé).
 // Hors Windows, la clé n'est pas rangée dans « Local State » : pas de contrôle.
 const LOCAL_STATE = 'Local State';
 const REENCRYPT_MAX_MS = 5 * 60 * 1000;
@@ -428,6 +436,10 @@ async function loadInner() {
     // (audit phase 2, E1).
     const backup = await backupInfo();
     if (backup.available) return { status: 'missing', backup };
+    // Aucun fichier de comptes : premier lancement… ou profil 1.0.4 jamais
+    // passé par la 1.9.0 (P5 bis). Dans ce cas, lecture seule : écrire ici
+    // empêcherait la 1.9.0 de migrer ces comptes ensuite.
+    if (await legacyPending()) return { status: 'legacy_pending', accounts: [] };
     return { status: 'empty', accounts: [] };
   }
   if (cur.status === 'ok') {
@@ -483,12 +495,42 @@ function writeBlocked(cur) {
   return null;
 }
 
+// ===== Profil 1.0.4 jamais migré (phase 3, P5 bis) =====
+// Vrai si aucun fichier de comptes n'existe (ni principal, ni .bak) et que le
+// localStorage garde la trace des comptes d'une 1.0.4 (legacy-trace.js), sauf
+// si l'utilisateur a choisi, pendant ce lancement, de continuer sans eux. À
+// appeler DANS serial(). Une migration réussie crée toujours accounts.json :
+// la trace d'une clé effacée ne compte donc plus ensuite.
+let legacySkipped = false;
+async function legacyPending() {
+  if (legacySkipped) return false;
+  if ((await decodeFile(file(MAIN_FILE))).status !== 'missing') return false;
+  if ((await decodeFile(file(BAK_FILE))).status !== 'missing') return false;
+  const t = await legacyTrace.findLegacyAccountsTrace(app.getPath('userData'));
+  if (t.error) console.warn('[accounts] recherche des comptes 1.0.4 impossible :', t.error);
+  if (t.found) console.warn('[accounts] comptes 1.0.4 non migrés détectés : écritures bloquées (passer par la 1.9.0)');
+  return t.found;
+}
+
+// Choix de l'utilisateur (après confirmation dans l'interface) : continuer
+// sans les comptes 1.0.4. Vaut pour ce lancement ; dès la première écriture,
+// accounts.json existe et la question ne se pose plus.
+function skipLegacy() {
+  return serial(async () => {
+    legacySkipped = true;
+    console.warn('[accounts] comptes 1.0.4 non migrés : choix de continuer sans eux');
+    return { ok: true };
+  });
+}
+
 // Écriture d'une liste déjà validée (raw = JSON), à appeler DANS serial().
 async function writeInner(raw, cur) {
   const mainPath = file(MAIN_FILE);
   if (!cur) cur = await decodeFile(mainPath);
   const blocked = writeBlocked(cur);
   if (blocked) return { ok: false, error: blocked };
+  // Défense en profondeur : l'interface bloque déjà ce cas (mode protégé).
+  if (cur.status === 'missing' && await legacyPending()) return { ok: false, error: 'legacy_pending' };
   if (cur.status === 'ok' && parseRaw(cur.raw) !== null) {
     // Génération précédente valide -> devient la sauvegarde (copie
     // atomique : .bak n'est jamais à moitié écrit).
@@ -602,87 +644,8 @@ function restoreBackup() {
   });
 }
 
-// Migration depuis le localStorage de la 1.0.4. Les chaînes brutes sont
-// reprises TELLES QUELLES (même corrompues : la récupération par la
-// sauvegarde reste possible exactement comme avant). Étapes :
-//   1. sauvegarde préalable chiffrée de l'état d'origine (backups/) ;
-//   2. écriture de accounts.json(.bak) ;
-//   3. relecture et comparaison octet à octet ; en cas d'écart, on annule.
-// Le renderer n'efface le localStorage qu'après un succès.
-function migrateLegacy(payload) {
-  const current = payload && payload.current;
-  const backup = payload && payload.backup;
-  const okStr = v => v == null || (typeof v === 'string' && v.length <= MAX_RAW_CHARS);
-  if (!isPlainObject(payload) || !okStr(current) || !okStr(backup)) return Promise.resolve({ ok: false, error: 'invalid' });
-  if (current == null && backup == null) return Promise.resolve({ ok: false, error: 'nothing' });
-
-  return serial(async () => {
-    if ((await decodeFile(file(MAIN_FILE))).status !== 'missing') return { ok: false, error: 'exists' };
-    // Un .bak orphelin (sans fichier principal) serait écrasé, voire effacé
-    // si la vérification échoue : on en garde d'abord une copie.
-    await preserveBackup('pre-migration');
-
-    await fsp.mkdir(file(BACKUP_DIR), { recursive: true });
-    const preFile = path.join(file(BACKUP_DIR), `pre-migration-${stamp()}.json`);
-    const preRaw = JSON.stringify({
-      source: 'localStorage (1.0.4)', createdAt: new Date().toISOString(),
-      keys: { ai_accounts: current == null ? null : current, ai_accounts_backup: backup == null ? null : backup }
-    });
-    await writeEnvelope(preFile, preRaw);
-
-    const written = [[preFile, preRaw]];
-    // Les listes de la 1.0.4 sont au schéma 1 : si l'app en est à un schéma
-    // plus récent, le chargement qui suit les migre (avec sa sauvegarde).
-    if (backup != null) { await writeEnvelope(file(BAK_FILE), backup, 1); written.push([file(BAK_FILE), backup]); }
-    if (current != null) { await writeEnvelope(file(MAIN_FILE), current, 1); written.push([file(MAIN_FILE), current]); }
-
-    for (const [p, expected] of written) {
-      const back = await decodeFile(p);
-      if (back.status !== 'ok' || back.raw !== expected) {
-        await fsp.rm(file(MAIN_FILE), { force: true });
-        await fsp.rm(file(BAK_FILE), { force: true });
-        return { ok: false, error: 'verify' };
-      }
-    }
-    return { ok: true, encrypted: await canEncrypt(), backupFile: path.basename(preFile) };
-  }).catch(err => {
-    console.error('[accounts] migration impossible :', err.code || err.message);
-    return { ok: false, error: 'write_failed' };
-  });
-}
-
-// ------------------------------------------------------ Retour arrière --
-
-const revertRequested = () => process.argv.includes(REVERT_FLAG);
-
-function pendingRevert() {
-  if (!revertRequested()) return Promise.resolve(null);
-  return serial(async () => {
-    const cur = await decodeFile(file(MAIN_FILE));
-    const bak = await decodeFile(file(BAK_FILE));
-    if (cur.status === 'missing' && bak.status === 'missing') return { ok: false, error: 'nothing' };
-    if (cur.status === 'undecryptable') return { ok: false, error: 'undecryptable' };
-    return {
-      ok: true,
-      current: cur.status === 'ok' ? cur.raw : null,
-      backup: bak.status === 'ok' ? bak.raw : null
-    };
-  });
-}
-
-function confirmRevert() {
-  if (!revertRequested()) return Promise.resolve({ ok: false, error: 'not_requested' });
-  return serial(async () => {
-    await moveAside(file(MAIN_FILE), 'reverted');
-    try {
-      await fsp.rename(file(BAK_FILE), file(`accounts.bak.reverted-${stamp()}.json`));
-    } catch (err) { if (err.code !== 'ENOENT') throw err; }
-    return { ok: true };
-  }).catch(err => ({ ok: false, error: err.code || err.message }));
-}
-
 module.exports = {
-  load, save, restoreBackup, migrateLegacy, pendingRevert, confirmRevert, revertRequested, REVERT_FLAG,
+  load, save, restoreBackup, skipLegacy, REVERT_FLAG,
   isIdle, whenIdle, prepareKey,
   currentList, importAccounts, importDeps,
   SCHEMA,

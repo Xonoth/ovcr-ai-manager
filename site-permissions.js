@@ -16,8 +16,8 @@
 // L'interface locale de l'app (app://ovcr depuis la 1.9.0, phase 3 P5) ne
 // reçoit que le strict nécessaire (presse-papiers de l'éditeur, plein écran) :
 // elle n'a besoin ni de la position, ni du micro, ni de la caméra, ni des
-// notifications. Une page file:// (le pont vers l'ancien localStorage,
-// legacy-storage.js) ne reçoit RIEN.
+// notifications. Une page file:// ne reçoit RIEN (l'app n'en charge plus
+// aucune depuis la 1.10.0 : défense en profondeur).
 
 const { BrowserWindow, dialog } = require('electron');
 const path = require('path');
@@ -195,7 +195,7 @@ async function ask(webContents, origin, keys) {
 async function decide(webContents, permission, details) {
   const origin = originOf((details && (details.securityOrigin || details.requestingUrl)) || webContents.getURL());
   if (origin === APP_ORIGIN) return APP_UI_ALLOW.has(permission); // interface locale de l'app
-  if (origin === 'file://') return false;                         // pont vers l'ancien localStorage
+  if (origin === 'file://') return false;                         // aucune page file:// attendue
   if (ALWAYS_ALLOW.has(permission)) return true;
   if (!origin) return false;
 

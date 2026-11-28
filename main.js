@@ -64,12 +64,11 @@ app.enableSandbox();
 const appProtocol = require('./app-protocol');
 protocol.registerSchemesAsPrivileged([{ scheme: appProtocol.APP_SCHEME, privileges: { ...appProtocol.SCHEME_PRIVILEGES } }]);
 
-// Pont vers le localStorage de l'ANCIENNE origine file:// (préférences des
-// versions <= 1.8.0, comptes d'une 1.0.4 non migrée, retour arrière vers la
-// 1.0.4). Fenêtre cachée, sans script ni preload : voir legacy-storage.js.
-// ⚠️ Exige le fuse GrantFileProtocolExtraPrivileges actif (scripts/fuses.js).
-const legacyStorage = require('./legacy-storage');
-const legacyBridge = legacyStorage.createLegacyStorageBridge({ BrowserWindow, log: (m) => console.warn(m) });
+// Depuis la 1.10.0 (phase 3, P5 bis), plus de pont vers l'ancien localStorage
+// file:// : le fuse GrantFileProtocolExtraPrivileges est coupé (scripts/fuses.js)
+// et une page file:// n'y a plus accès. Préférences des versions <= 1.8.0 et
+// comptes d'une 1.0.4 : repris par la 1.9.0 seulement (garde-fou :
+// accounts-store.js, legacy-trace.js).
 
 // ===== Identité navigateur des panneaux IA (connexion Google) =====
 // Sans ça, Google refuse la connexion (« Ce navigateur ou cette application ne
@@ -315,8 +314,8 @@ function describeNetError(code, desc) {
 // ===== IPC =====
 // Chaque canal est dédié à UNE opération et n'accepte que des appels venant
 // de la page principale de la fenêtre hôte, chargée depuis l'interface
-// (app://ovcr/index.html). Les webviews/popups (sites distants) et le pont
-// file:// ne peuvent rien appeler.
+// (app://ovcr/index.html). Les webviews/popups (sites distants) et toute
+// page file:// ne peuvent rien appeler.
 
 const isTrustedSender = (event) => policy.isTrustedSender(event, mainWindow);
 
@@ -430,26 +429,9 @@ handle('accounts:restore-backup', () => accountsStore.restoreBackup().then(res =
   if (res.ok) rememberStorageState(res.result);
   return res;
 }));
-// Migration depuis la 1.0.4 : l'interface lit l'ancienne copie en clair par
-// le pont (storage:legacy-accounts), la fait migrer ici, et seulement après un
-// succès vérifié (copie chiffrée + sauvegarde dans backups/) le main l'efface.
-handle('accounts:migrate-legacy', async (payload) => {
-  const res = await accountsStore.migrateLegacy(payload);
-  if (res && res.ok) {
-    await legacyBridge.remove([...legacyStorage.LEGACY_ACCOUNT_KEYS])
-      .then(() => console.log('[storage] ancienne copie en clair effacée (localStorage file://)'))
-      .catch(err => console.warn('[storage] ancienne copie en clair non effacée (sera ignorée) :', err.message));
-  }
-  return res;
-});
-
-// Lecture de l'ancien localStorage file:// (phase 3, P5) : seulement les clés
-// de legacy-storage.js, jamais d'écriture depuis l'interface.
-handle('storage:legacy-accounts', async () => {
-  const r = await legacyBridge.read([...legacyStorage.LEGACY_ACCOUNT_KEYS]);
-  return { current: r.ai_accounts, backup: r.ai_accounts_backup };
-});
-handle('storage:legacy-prefs', () => legacyBridge.read([...legacyStorage.LEGACY_PREF_KEYS]));
+// Profil 1.0.4 jamais migré (load() a répondu « legacy_pending ») :
+// l'utilisateur a confirmé, dans l'interface, continuer sans ces comptes.
+handle('accounts:skip-legacy', () => accountsStore.skipLegacy());
 
 // Export / import des comptes (phase 3, P7). L'interface ne choisit JAMAIS de
 // chemin : les boîtes « Enregistrer sous » / « Ouvrir » sont ouvertes ici, et
@@ -526,59 +508,31 @@ handle('accounts:import-apply', async (token, mode) => {
 });
 handle('accounts:import-cancel', () => { pendingImport = null; return true; });
 
-// Retour arrière de la migration (lancement avec --revert-storage-migration).
-// Depuis la 1.9.0, c'est le main qui réécrit les comptes au format 1.0.4 dans
-// le localStorage file:// (pont), là où la 1.0.4 les cherche ; l'interface
-// n'en reçoit plus le contenu. Fichiers chiffrés mis de côté seulement si
-// cette écriture a réussi.
-handle('storage:pending-revert', async () => {
-  const r = await accountsStore.pendingRevert();
-  return r && (r.ok ? { ok: true } : r);
-});
-handle('storage:confirm-revert', async () => {
-  const pending = await accountsStore.pendingRevert();
-  if (!pending) return { ok: false, error: 'not_requested' };
-  if (!pending.ok) return pending;
-  const entries = {};
-  if (pending.current != null) entries.ai_accounts = pending.current;
-  if (pending.backup != null) entries.ai_accounts_backup = pending.backup;
-  if (Object.keys(entries).length) {
-    try { await legacyBridge.write(entries); } catch (err) {
-      console.error('[storage] retour arrière : écriture au format 1.0.4 impossible :', err.message);
-      return { ok: false, error: 'legacy_write' };
-    }
-  }
-  const r = await accountsStore.confirmRevert();
-  if (r.ok) {
-    setTimeout(async () => {
-      await dialog.showMessageBox(mainWindow, {
-        type: 'info',
-        title: 'Retour au stockage 1.0.4',
-        message: 'Les comptes ont été réécrits au format de la version 1.0.4.',
-        detail: 'L\'application va se fermer. Vous pouvez maintenant réinstaller la 1.0.4. '
-          + 'Les fichiers chiffrés ont été mis de côté dans le dossier de données (rien n\'a été supprimé).'
-      }).catch(err => console.warn('[storage] boîte de dialogue impossible :', err.message));
-      app.quit();
-    }, 300); // laisse à l'interface le temps d'afficher son message
-  }
-  return r;
-});
+// Retour arrière vers la 1.0.4 (--revert-storage-migration) : plus pris en
+// charge depuis la 1.10.0 (P5 bis), plus aucune page file:// ne pouvant écrire
+// l'ancien localStorage. L'option est ignorée, on le dit, rien n'est modifié.
+// Pour revenir à la 1.0.4 : passer par la 1.9.0.
+const REVERT_RETIRED = {
+  type: 'info',
+  title: 'Retour au stockage 1.0.4',
+  message: 'Le retour arrière vers la version 1.0.4 n\'est plus pris en charge par cette version.',
+  detail: 'L\'option --revert-storage-migration est ignorée : vos comptes n\'ont pas été modifiés. '
+    + 'Pour revenir à la 1.0.4, installez d\'abord la version 1.9.0 et relancez-la avec cette option.'
+};
+function warnRevertRetired(argv) {
+  if (!Array.isArray(argv) || !argv.includes(accountsStore.REVERT_FLAG)) return;
+  console.warn('[storage] --revert-storage-migration ignoré (plus pris en charge depuis la 1.10.0)');
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  dialog.showMessageBox(mainWindow, REVERT_RETIRED)
+    .catch(err => console.warn('[storage] boîte de dialogue impossible :', err.message));
+}
 
 app.on('second-instance', (_event, argv) => {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   if (mainWindow.isMinimized()) mainWindow.restore();
   mainWindow.show();
   mainWindow.focus();
-  // Retour arrière demandé alors que l'app tourne déjà : il ne peut se faire
-  // qu'au démarrage (avant tout chargement des comptes).
-  if (Array.isArray(argv) && argv.includes(accountsStore.REVERT_FLAG)) {
-    dialog.showMessageBox(mainWindow, {
-      type: 'warning',
-      title: 'Retour au stockage 1.0.4',
-      message: 'Fermez d\'abord l\'application, puis relancez-la avec --revert-storage-migration.',
-      detail: 'Le retour arrière ne peut pas se faire pendant que l\'application est ouverte.'
-    }).catch(err => console.warn('[app] boîte de dialogue impossible :', err.message));
-  }
+  warnRevertRetired(argv);
 });
 
 app.whenReady().then(() => {
@@ -593,6 +547,9 @@ app.whenReady().then(() => {
     log: (m) => console.warn(m)
   }));
   createWindow();
+  if (process.argv.includes(accountsStore.REVERT_FLAG)) {
+    mainWindow.webContents.once('did-finish-load', () => warnRevertRetired(process.argv));
+  }
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });

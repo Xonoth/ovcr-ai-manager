@@ -172,31 +172,18 @@ test('profil neuf : clé pas encore sur le disque -> écriture provisoire en cla
   assert.equal(readEnvelope('accounts.json').encryption, 'safeStorage');
 });
 
-test('profil neuf + migration 1.0.4 : la sauvegarde pré-migration est rechiffrée elle aussi', async () => {
-  fake.removeLocalState();
-  store = fake.freshRequire(STORE);
-  store._test.setReencryptPollMs(20);
-  const r = await store.migrateLegacy({ current: JSON.stringify([acc(1)]), backup: JSON.stringify([acc(2)]) });
-  assert.equal(r.ok, true);
-  const pre = path.join('backups', r.backupFile);
-  assert.equal(readEnvelope(pre).encryption, 'none');
-  assert.equal(readEnvelope(pre).schema, undefined);
-  fake.writeLocalState();
-  await waitUntil(() => ['accounts.json', 'accounts.json.bak', pre].every(f => readEnvelope(f).encryption === 'safeStorage'));
-  assert.equal(readEnvelope(pre).schema, undefined, 'aucun champ ajouté');
-});
-
 test('arrêt avant l\'écriture de la clé : au lancement suivant, tout est relu puis rechiffré', async () => {
   fake.removeLocalState();
   store = fake.freshRequire(STORE);
-  await store.migrateLegacy({ current: JSON.stringify([acc(1)]), backup: JSON.stringify([acc(2)]) });
+  await store.save([acc(2)]);
+  await store.save([acc(1)]);
   // « Arrêt brutal » : nouveau processus ; entre-temps Chromium a écrit la clé.
   fake.writeLocalState();
   store = fake.freshRequire(STORE);
   const l = await store.load();
   assert.equal(l.status, 'ok');
   assert.deepEqual(ids(l.accounts), ['acc_1']);
-  const files = ['accounts.json', 'accounts.json.bak', ...fs.readdirSync(p('backups')).map(f => path.join('backups', f))];
+  const files = ['accounts.json', 'accounts.json.bak'];
   for (const f of files) assert.equal(readEnvelope(f).encryption, 'safeStorage', f);
 });
 
@@ -240,35 +227,6 @@ test('save sur un fichier illisible : il est mis de côté, la sauvegarde exista
   assert.deepEqual((await store.load()).backup, { available: true, count: 1 });
 });
 
-test('migrateLegacy : sauvegarde préalable, écriture, relecture vérifiée', async () => {
-  const current = JSON.stringify([acc(1), acc(2)]);
-  const backup = JSON.stringify([acc(1)]);
-  const r = await store.migrateLegacy({ current, backup });
-  assert.equal(r.ok, true);
-  const pre = fs.readdirSync(path.join(dir, 'backups'));
-  assert.equal(pre.length, 1);
-  assert.match(pre[0], /^pre-migration-.*\.json$/);
-  assert.deepEqual(ids((await store.load()).accounts), ['acc_1', 'acc_2']);
-  fs.writeFileSync(p('accounts.json'), '{corrompu');
-  assert.deepEqual((await store.load()).backup, { available: true, count: 1 });
-});
-
-test('migrateLegacy : refuse si le nouveau stockage existe déjà, ou si la charge est invalide', async () => {
-  assert.equal((await store.migrateLegacy(null)).ok, false);
-  assert.equal((await store.migrateLegacy({ current: 42 })).error, 'invalid');
-  assert.equal((await store.migrateLegacy({})).error, 'nothing');
-  await store.save([acc(1)]);
-  assert.equal((await store.migrateLegacy({ current: '[]' })).error, 'exists');
-});
-
-test('migrateLegacy : chaîne corrompue reprise telle quelle (récupération possible ensuite)', async () => {
-  const r = await store.migrateLegacy({ current: '{pas du json', backup: JSON.stringify([acc(1)]) });
-  assert.equal(r.ok, true);
-  const l = await store.load();
-  assert.equal(l.status, 'corrupt');
-  assert.deepEqual(l.backup, { available: true, count: 1 });
-});
-
 test('écritures concurrentes : traitées dans l\'ordre d\'arrivée, la dernière gagne', async () => {
   const all = [];
   for (let i = 1; i <= 20; i++) all.push(store.save(Array.from({ length: i }, (_, k) => acc(k))));
@@ -291,11 +249,6 @@ test('écriture interrompue (échec du renommage) : l\'ancienne version reste in
     fsp.rename = realRename;
   }
   assert.deepEqual(ids((await store.load()).accounts), ['acc_1']);
-});
-
-test('retour arrière : inactif sans le drapeau de lancement', async () => {
-  assert.equal(await store.pendingRevert(), null);
-  assert.equal((await store.confirmRevert()).ok, false);
 });
 
 // ---- Défauts relevés par l'audit de la phase 2, corrigés au lot 1 ----
@@ -389,18 +342,66 @@ test('rotation interrompue (échec de copie vers .bak) : principal et ancien .ba
   assert.equal(fs.existsSync(p('accounts.json.bak.tmp')), false, 'aucun .tmp orphelin');
 });
 
-test('migration avec un .bak orphelin : il est mis à l\'abri avant d\'être remplacé', async () => {
-  await store.save([acc(1)]);
-  await store.save([acc(1), acc(2)]);
-  fs.rmSync(p('accounts.json'));       // .bak = [1] orphelin
-  const r = await store.migrateLegacy({ current: JSON.stringify([acc(5)]), backup: JSON.stringify([acc(6)]) });
-  assert.equal(r.ok, true);
-  const preserved = fs.readdirSync(path.join(dir, 'backups')).filter(f => f.startsWith('bak-preserved-pre-migration-'));
-  assert.equal(preserved.length, 1);
-  assert.deepEqual(idsInEnvelopeFile(path.join(dir, 'backups', preserved[0])), ['acc_1']);
+// E4 (schéma plus récent) : voir migrations.test.js
+
+// ------------------------- Profil 1.0.4 jamais migré (phase 3, P5 bis) --
+// Trace factice dans le localStorage (forme réelle vérifiée par le scénario
+// d'intégration legacy-trace.js).
+function writeLegacyTrace() {
+  const db = path.join(dir, 'Local Storage', 'leveldb');
+  fs.mkdirSync(db, { recursive: true });
+  fs.writeFileSync(path.join(db, '000003.log'), Buffer.from('_file://\u0000\u0001ai_accounts[{"id":"acc_1"}]', 'latin1'));
+}
+
+test('1.0.4 non migrée : load « legacy_pending », aucune écriture (enregistrement, import)', async () => {
+  writeLegacyTrace();
+  assert.deepEqual(await store.load(), { status: 'legacy_pending', accounts: [] });
+  assert.deepEqual(await store.save([acc(1)]), { ok: false, error: 'legacy_pending' });
+  assert.deepEqual(await store.importAccounts([acc(1)], 'skip'), { ok: false, error: 'legacy_pending' });
+  assert.deepEqual(fs.readdirSync(dir).filter(n => n !== 'Local State').sort(), ['Local Storage'], 'aucun fichier créé (ni comptes, ni backups/)');
 });
 
-// E4 (schéma plus récent) : voir migrations.test.js
+test('1.0.4 non migrée : « continuer sans eux » débloque, puis la question ne se pose plus', async () => {
+  writeLegacyTrace();
+  assert.equal((await store.load()).status, 'legacy_pending');
+  assert.deepEqual(await store.skipLegacy(), { ok: true });
+  assert.deepEqual(await store.load(), { status: 'empty', accounts: [] }, 'pendant ce lancement : liste vide ordinaire');
+  assert.equal((await store.save([acc(1)])).ok, true);
+  // Lancement suivant (nouveau processus), trace toujours là : accounts.json existe.
+  store = fake.freshRequire(STORE);
+  const l = await store.load();
+  assert.equal(l.status, 'ok');
+  assert.deepEqual(ids(l.accounts), ['acc_1']);
+});
+
+test('1.0.4 non migrée : le choix ne vaut que pour ce lancement', async () => {
+  writeLegacyTrace();
+  await store.skipLegacy();
+  store = fake.freshRequire(STORE);
+  assert.equal((await store.load()).status, 'legacy_pending');
+});
+
+test('trace 1.0.4 mais fichiers de comptes présents : rien de bloqué', async () => {
+  await store.save([acc(1)]);
+  await store.save([acc(1), acc(2)]);
+  writeLegacyTrace();
+  assert.equal((await store.load()).status, 'ok', 'migration déjà faite (accounts.json)');
+  fs.rmSync(p('accounts.json'));
+  assert.equal((await store.load()).status, 'missing', '.bak seul : la sauvegarde est proposée, comme avant');
+  assert.equal((await store.save([acc(3)])).ok, true, 'continuer sans restaurer reste possible');
+});
+
+test('sans trace 1.0.4 : profil neuf ordinaire', async () => {
+  fs.mkdirSync(path.join(dir, 'Local Storage', 'leveldb'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'Local Storage', 'leveldb', '000003.log'), '_app://ovcr\u0000\u0001ide_w400px');
+  assert.deepEqual(await store.load(), { status: 'empty', accounts: [] });
+  assert.equal((await store.save([acc(1)])).ok, true);
+});
+
+test('option --revert-storage-migration : nom gardé (main.js la signale), plus de retour arrière', () => {
+  assert.equal(store.REVERT_FLAG, '--revert-storage-migration');
+  for (const gone of ['migrateLegacy', 'pendingRevert', 'confirmRevert', 'revertRequested']) assert.equal(store[gone], undefined, gone);
+});
 
 // ------------------------------------------- Export / import (phase 3, P7) --
 

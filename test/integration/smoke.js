@@ -14,8 +14,7 @@ scenario('Démarrage et sécurité (profil vide)', {}, async ({ win, js, check, 
   const api = await js(`JSON.stringify(Object.fromEntries(Object.entries(window.ovcr).map(([k, v]) => [k, Object.keys(v).sort()])))`);
   check('API window.ovcr exposée (liste fermée, une méthode par opération)', api === JSON.stringify({
     files: ['listDirectory', 'readFile', 'saveFile', 'selectFolder'],
-    accounts: ['exportToFile', 'importApply', 'importCancel', 'importPick', 'load', 'migrateLegacy', 'restoreBackup', 'save'],
-    storage: ['confirmRevert', 'legacyAccounts', 'legacyPrefs', 'pendingRevert'],
+    accounts: ['exportToFile', 'importApply', 'importCancel', 'importPick', 'load', 'restoreBackup', 'save', 'skipLegacy'],
     sitePermissions: ['reset'],
     services: ['openInBrowser'],
     diag: ['get', 'openLogs', 'report']
@@ -54,7 +53,7 @@ scenario('Démarrage et sécurité (profil vide)', {}, async ({ win, js, check, 
   check('origine propre app://ovcr, contexte sécurisé', await js('location.origin === "app://ovcr" && window.isSecureContext'));
   const served = await js(`Promise.all(['index.html', 'renderer/app.js', 'main.js', 'accounts-store.js', 'app-preload.js', 'package.json', 'legacy-bridge/legacy-storage.html', 'renderer/%2e%2e/main.js']
     .map(p => fetch('app://ovcr/' + p).then(r => r.status, e => 'erreur')))`);
-  check('app:// ne sert que les fichiers de l\'interface (code du main, preload, pont : 404)', JSON.stringify(served) === '[200,200,404,404,404,404,404,404]', served);
+  check('app:// ne sert que les fichiers de l\'interface (code du main, preload, ancien pont : 404)', JSON.stringify(served) === '[200,200,404,404,404,404,404,404]', served);
   const errorsBeforeFetch = consoleErrors.length;
   const outside = await js(`Promise.all(['https://example.com/', ${JSON.stringify(require('url').pathToFileURL(path.join(ROOT, 'main.js')).href)}].map(u => fetch(u).then(() => 'chargé', () => 'refusé')))`);
   check('fetch hors de app://ovcr refusé (CSP connect-src)', outside.every(x => x === 'refusé'), outside);

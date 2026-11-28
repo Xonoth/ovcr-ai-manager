@@ -26,7 +26,9 @@ contextBridge.exposeInMainWorld('ovcr', {
     load: invoke('accounts:load'),
     save: invoke('accounts:save'),
     restoreBackup: invoke('accounts:restore-backup'),
-    migrateLegacy: invoke('accounts:migrate-legacy'),
+    // Profil 1.0.4 jamais migré (load() : « legacy_pending ») : continuer
+    // sans ces comptes, après confirmation de l'utilisateur.
+    skipLegacy: invoke('accounts:skip-legacy'),
     // Export / import (boîtes de dialogue ouvertes par le main ; aucun chemin
     // ne transite par l'interface). importPick renvoie un résumé et un jeton,
     // importApply(jeton, 'skip' | 'replace' | 'copy') applique le choix.
@@ -34,14 +36,6 @@ contextBridge.exposeInMainWorld('ovcr', {
     importPick: invoke('accounts:import-pick'),
     importApply: invoke('accounts:import-apply'),
     importCancel: invoke('accounts:import-cancel')
-  },
-  storage: {
-    pendingRevert: invoke('storage:pending-revert'),
-    confirmRevert: invoke('storage:confirm-revert'),
-    // Ancien localStorage file:// (versions <= 1.8.0), lu par le main (pont) :
-    // comptes d'une 1.0.4 non migrée, préférences d'affichage.
-    legacyAccounts: invoke('storage:legacy-accounts'),
-    legacyPrefs: invoke('storage:legacy-prefs')
   },
   sitePermissions: {
     reset: invoke('site-permissions:reset')
