@@ -9,7 +9,7 @@ vrai profil. Cette liste est à dérouler **à la main** avant une diffusion.
 > sessions). Cocher chaque case ; noter tout écart avec le diagnostic
 > (`?` → « Diagnostic » → « Copier le diagnostic »).
 
-## Version 1.12.0 (cooldowns par service) — à valider
+## Version 1.12.0 (cooldowns par service) — validée le 28/11/2026
 
 Vérifié automatiquement : règles par défaut, durées différentes, heures fixes
 (UTC, heure du Pacifique, heure de l'ordinateur) et changements d'heure,
