@@ -189,10 +189,21 @@ const PS_READ = [
   'ConvertTo-Json -InputObject $res -Compress'
 ].join('\n');
 
+// Environnement d'un powershell.exe (Windows PowerShell 5.1) lancé par Node,
+// SANS PSModulePath. Lancé depuis PowerShell 7 (la CI de GitHub, ou un
+// terminal pwsh), il hériterait des modules de la 7 : le lecteur Cert: et
+// les commandes de sécurité ne se chargent plus (« Cannot find drive 'Cert' »).
+// Sans la variable, la 5.1 reprend ses propres chemins.
+function powershellEnv(extra = {}) {
+  const env = { ...process.env, ...extra };
+  for (const k of Object.keys(env)) if (k.toLowerCase() === 'psmodulepath') delete env[k];
+  return env;
+}
+
 function readSignatures(files) {
   if (!files.length) return [];
   const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', PS_READ], {
-    env: { ...process.env, OVCR_SIGN_READ_PATHS: JSON.stringify(files) },
+    env: powershellEnv({ OVCR_SIGN_READ_PATHS: JSON.stringify(files) }),
     encoding: 'utf8',
     windowsHide: true,
     timeout: 120000
@@ -312,7 +323,7 @@ function run(argv, env = process.env) {
 
 module.exports = {
   ENV, DEFAULT_APP_DIR, DEFAULT_TIMESTAMP_URL, DESCRIPTION, VENDORED_SIGNTOOL,
-  readConfig, signtoolPath, signtoolArgs, maskArgs, listTargets, readSignatures, planSigning, verifySigned, run
+  readConfig, signtoolPath, signtoolArgs, maskArgs, listTargets, powershellEnv, readSignatures, planSigning, verifySigned, run
 };
 
 if (require.main === module) {

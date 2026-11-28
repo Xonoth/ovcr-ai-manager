@@ -167,3 +167,17 @@ test('signtool fourni avec @electron/windows-sign présent ; aucun certificat da
   const ignore = fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8');
   for (const pat of ['*.pfx', '*.p12']) assert.ok(ignore.includes(pat), '.gitignore : ' + pat);
 });
+
+test('powershell.exe lancé sans PSModulePath (sinon, depuis PowerShell 7 comme sur la CI, plus de lecteur Cert:)', () => {
+  const saved = process.env.PSModulePath;
+  process.env.PSModulePath = 'C:\Program Files\PowerShell\7\Modules';
+  try {
+    const env = sign.powershellEnv({ OVCR_X: '1' });
+    assert.equal(Object.keys(env).some(k => k.toLowerCase() === 'psmodulepath'), false);
+    assert.equal(env.OVCR_X, '1');
+    assert.equal(env.PATH !== undefined || env.Path !== undefined, true, 'le reste de l\'environnement est gardé');
+    assert.equal(Object.keys(sign.powershellEnv({ psmodulepath: 'x' })).some(k => k.toLowerCase() === 'psmodulepath'), false);
+  } finally {
+    if (saved === undefined) delete process.env.PSModulePath; else process.env.PSModulePath = saved;
+  }
+});

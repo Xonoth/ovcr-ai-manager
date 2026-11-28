@@ -55,7 +55,7 @@ function check(name, ok, detail) {
 
 function powershell(script, env = {}) {
   const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', '$ErrorActionPreference = "Stop"\n' + script], {
-    env: { ...process.env, ...env }, encoding: 'utf8', windowsHide: true, timeout: 120000
+    env: sign.powershellEnv(env), encoding: 'utf8', windowsHide: true, timeout: 120000
   });
   if (r.status !== 0) throw new Error('PowerShell : ' + (r.stderr || r.error || r.status));
   return r.stdout.trim();
