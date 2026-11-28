@@ -18,6 +18,9 @@
 //                (page qui ne l'affiche jamais, ex. retour arrière) ;
 // t            : { win, js, check, userData, delay, waitFor, consoleErrors, tmp }.
 //
+// Les fenêtres ne prennent jamais le focus et vont sur le 2e écran s'il existe
+// (installQuietWindows, placeOnTestDisplay, plus bas).
+//
 // openOldFilePage(dir) : page file:// jetable, cachée, qui joue l'ANCIENNE
 // interface (versions <= 1.8.0, servies en file://) : toutes les pages file://
 // partagent le même localStorage. Renvoie { js(code), close() }.
@@ -98,6 +101,7 @@ function scenario(name, opts, body) {
   const timeout = setTimeout(() => { check('terminé avant le délai de 60 s', false); finish(); }, 60000);
 
   console.log(`\n▶ ${name}`);
+  installQuietWindows();
   require(path.join(ROOT, 'main.js'));
   if (opts.beforeWindow) opts.beforeWindow({ ipcMain });
 
@@ -117,6 +121,76 @@ function scenario(name, opts, body) {
     clearTimeout(timeout);
     finish();
   });
+}
+
+// Fenêtres des tests SANS prise de focus : l'utilisateur continue de
+// travailler (ou de jouer) pendant les ~3 min de test:electron. Une fenêtre
+// créée visible passe au premier plan dès sa création ; la déplacer ensuite
+// ne suffit pas. Pour les tests uniquement (main.js n'est pas modifié) :
+//   - main.js reçoit, à la place de BrowserWindow, une sous-classe qui crée
+//     la fenêtre cachée, la place, puis l'affiche par showInactive() ; ses
+//     show() et focus() n'activent jamais la fenêtre (2e instance comprise) ;
+//   - les popups autorisées par main.js (setWindowOpenHandler) sont créées
+//     cachées puis affichées de la même façon.
+// Les fenêtres restent visibles (pas show:false) : une fenêtre cachée verrait
+// ses minuteries et son rendu ralentis par Chromium, ce qui fausserait les
+// scénarios.
+function installQuietWindows() {
+  const Module = require('module');
+  const electron = require('electron');
+  const quiet = w => {
+    w.show = function () { this.showInactive(); };
+    w.focus = function () { /* tests : jamais d'activation */ };
+  };
+  // Même nom de classe : BrowserWindow.getAllWindows() d'Electron ne garde
+  // que les fenêtres dont constructor.name vaut « BrowserWindow ».
+  const QuietWindow = class BrowserWindow extends electron.BrowserWindow {
+    constructor(opts = {}) {
+      super({ ...opts, show: false });
+      quiet(this);
+      placeOnTestDisplay(this);
+      if (opts.show !== false) this.showInactive();
+    }
+  };
+  const proxy = new Proxy(electron, { get: (t, p) => (p === 'BrowserWindow' ? QuietWindow : Reflect.get(t, p)) });
+  const load = Module._load;
+  Module._load = function (request, parent, ...rest) {
+    // Seuls les modules de l'app (hors test/) reçoivent la sous-classe.
+    if (request === 'electron' && parent && parent.filename && !parent.filename.startsWith(path.join(ROOT, 'test'))) return proxy;
+    return load.call(this, request, parent, ...rest);
+  };
+  // Écouteur posé AVANT celui de main.js : il enveloppe setWindowOpenHandler
+  // de chaque page pour que les popups naissent cachées.
+  app.on('web-contents-created', (_e, contents) => {
+    const original = contents.setWindowOpenHandler.bind(contents);
+    contents.setWindowOpenHandler = handler => original(details => {
+      const r = handler(details);
+      if (!r || r.action !== 'allow') return r;
+      return { ...r, overrideBrowserWindowOptions: { ...(r.overrideBrowserWindowOptions || {}), show: false } };
+    });
+    contents.on('did-create-window', w => {
+      quiet(w);
+      placeOnTestDisplay(w);
+      w.showInactive();
+    });
+  });
+}
+
+// Fenêtres des tests (interface, popups) sur l'écran SECONDAIRE quand il y en
+// a un : l'écran principal reste libre. Même taille, centrée sur cet écran
+// (une fenêtre plus grande que lui est réduite par Windows, cas déjà géré par
+// ui-basics.js). Sans 2e écran (CI de GitHub), rien ne bouge.
+// OVCR_TEST_DISPLAY=primary : écran principal (toujours sans focus).
+function placeOnTestDisplay(w) {
+  if (process.env.OVCR_TEST_DISPLAY === 'primary' || w.isDestroyed()) return;
+  const { screen } = require('electron');
+  const primary = screen.getPrimaryDisplay();
+  const other = screen.getAllDisplays().find(d => d.id !== primary.id);
+  if (!other) return;
+  const { x, y, width, height } = other.workArea;
+  const b = w.getBounds();
+  w.setPosition(x + Math.max(0, Math.round((width - b.width) / 2)), y + Math.max(0, Math.round((height - b.height) / 2)));
+  if (process.env.OVCR_TEST_DEBUG) console.log(`[test] fenêtre placée sur l'écran secondaire (${JSON.stringify(w.getBounds())})`);
 }
 
 async function openOldFilePage(dir) {
