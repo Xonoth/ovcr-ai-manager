@@ -51,6 +51,32 @@
     meshy: {
       what: "Un générateur de modèles 3D : il transforme un texte ou une image en objet 3D texturé, avec rigging/animation automatique et export vers les formats standards (GLB, FBX, STL…).",
       when: "Plutôt pour créer des assets 3D (jeux, impression 3D, animation) sans savoir modéliser."
+    },
+    // Ajouts de la 1.11.0. « privacy » : une phrase factuelle, relevée dans
+    // les conditions ou la politique de confidentialité du service (date
+    // citée), affichée sous « Confidentialité ». À relire si elles changent.
+    aistudio: {
+      what: "L'atelier de Google pour essayer ses modèles Gemini les plus récents avec des réglages fins (instructions système, température, outils), et préparer leur usage par l'API.",
+      when: "Plutôt pour tester un nouveau modèle Gemini, comparer des réglages ou préparer un projet qui utilisera l'API.",
+      privacy: "Selon les conditions de Google (en vigueur le 23 mars 2026), la version gratuite peut servir à améliorer ses produits, avec des relecteurs humains, sauf dans l'Espace économique européen, en Suisse et au Royaume-Uni, où les règles des services payants s'appliquent."
+    },
+    qwen: {
+      what: "Le chat des modèles Qwen d'Alibaba : conversation, code, analyse de documents et d'images, traduction, génération d'images.",
+      when: "Une alternative gratuite pour le chat et le code, utile aussi pour les langues asiatiques.",
+      privacy: "Selon sa politique du 7 septembre 2026, Qwen est exploité par une société de Singapour, les données sont stockées et traitées à Singapour, et les contenus désidentifiés peuvent servir à entraîner les modèles."
+    },
+    deepseek: {
+      what: "L'assistant de DeepSeek, connu pour ses modèles de raisonnement : il détaille sa réflexion avant de répondre, avec recherche web et lecture de fichiers.",
+      when: "Plutôt pour des problèmes de maths, de logique ou de code qui demandent de raisonner étape par étape.",
+      privacy: "Selon sa politique du 10 février 2026, les données sont collectées, traitées et stockées en République populaire de Chine, et les invites peuvent servir à entraîner les modèles (opposition possible auprès de privacy@deepseek.com)."
+    },
+    ideogram: {
+      what: "Un générateur d'images réputé pour écrire du texte lisible dans les visuels (affiches, logos, typographie), avec retouche, détourage et agrandissement.",
+      when: "Plutôt pour des visuels qui contiennent du texte : affiches, logos, miniatures, cartes."
+    },
+    elevenlabs: {
+      what: "Une plateforme de voix par IA : synthèse vocale réaliste en de nombreuses langues, clonage de voix, doublage, effets sonores et transcription.",
+      when: "Plutôt pour donner une voix à un texte (narration, vidéo, jeu), doubler une vidéo ou créer des effets sonores."
     }
   };
 
@@ -77,7 +103,8 @@
             ${info ? `
               <div class="help-entry__line"><span class="help-entry__label">C'est quoi ?</span> ${escapeHtml(info.what)}</div>
               <div class="help-entry__line"><span class="help-entry__label">Quand l'utiliser ?</span> ${escapeHtml(info.when)}</div>
-            ` : `<div class="help-entry__line" style="color:var(--fg-muted)">Description à venir.</div>`}
+              ${info.privacy ? `<div class="help-entry__line"><span class="help-entry__label">Confidentialité</span> ${escapeHtml(info.privacy)}</div>` : ''}
+            ` :`<div class="help-entry__line" style="color:var(--fg-muted)">Description à venir.</div>`}
           </div>
         `;
       }).join('');

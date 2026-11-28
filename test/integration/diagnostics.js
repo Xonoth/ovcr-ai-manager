@@ -73,7 +73,12 @@ scenario('Diagnostics : journal expurgé, erreurs de l\'interface, section Diagn
   await js(`closeHelpModal(); openHelpModal(); true`);
   check('l\'aide se rouvre sur la liste des IA', await js('!document.getElementById("helpList").hidden && document.getElementById("diagPanel").hidden'));
   const entries = await js('[...document.querySelectorAll("#helpList .help-entry")].map(e => e.querySelector(".help-entry__name").textContent + "|" + e.querySelectorAll(".help-entry__line").length)');
-  check('aide : une fiche par service (nom, « C\'est quoi ? », « Quand l\'utiliser ? »)', entries.length === 9 && entries[0] === 'Claude|2' && entries.every(e => e.endsWith('|2')), entries);
+  // 14 fiches ; AI Studio, Qwen et DeepSeek ont une 3e ligne « Confidentialité ».
+  const WITH_PRIVACY = ['Google AI Studio', 'Qwen', 'DeepSeek'];
+  check('aide : une fiche par service (nom, « C\'est quoi ? », « Quand l\'utiliser ? »)', entries.length === 14 && entries[0] === 'Claude|2'
+    && entries.every(e => e.endsWith(WITH_PRIVACY.includes(e.split('|')[0]) ? '|3' : '|2')), entries);
+  const privacy = await js('[...document.querySelectorAll("#helpList .help-entry")].filter(e => /Confidentialité/.test(e.textContent)).map(e => e.querySelector(".help-entry__name").textContent)');
+  check('aide : mention de confidentialité pour AI Studio, Qwen et DeepSeek seulement', JSON.stringify(privacy) === JSON.stringify(WITH_PRIVACY), privacy);
   await clearToasts();
   await js('document.querySelector(\'[data-cmd="reset-permissions"]\').click(); true');
   await delay(300);

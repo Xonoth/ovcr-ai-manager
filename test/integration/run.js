@@ -35,6 +35,7 @@ const SCENARIOS = [
   ['browser-identity.js'],
   ['cooldowns.js'],
   ['ui-basics.js'],
+  ['services-1.11.js'],
   ['ui-editor.js'],
   ['ui-transfer.js', { OVCR_SCENARIO: 'normal' }],
   ['ui-transfer.js', { OVCR_SCENARIO: 'protected' }],

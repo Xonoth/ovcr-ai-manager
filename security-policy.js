@@ -6,7 +6,7 @@
 
 const appProtocol = require('./app-protocol');
 
-// Origines de confiance : les 9 services + les fournisseurs d'identité courants.
+// Origines de confiance : les 14 services + les fournisseurs d'identité courants.
 // Sert à deux choses :
 //   - une <webview> ne peut être créée QUE vers une de ces origines (https) ;
 //   - seules ces origines peuvent ouvrir une popup (connexions OAuth).
@@ -24,6 +24,13 @@ const ALLOWED_POPUP_HOSTS = Object.freeze([
   'suno.com',      // couvre clerk.suno.com (auth Clerk : Google/Apple/Microsoft/Discord/tél.)
   'discord.com',   // login Discord proposé par Suno
   'meshy.ai',      // login Google (accounts.google.com déjà couvert) ou e-mail
+  // 1.11.0 (relevé dans le code des pages de connexion, novembre 2026).
+  // Google AI Studio (aistudio.google.com) : déjà couvert par google.com.
+  'chat.qwen.ai',       // Qwen ; Google/GitHub/Apple passent par auth.qwen.ai en navigation dans le panneau (pas de popup)
+  'chat.deepseek.com',  // DeepSeek ; Google en navigation dans le panneau, Apple en popup (appleid.apple.com, déjà couvert)
+  'ideogram.ai',        // Ideogram ; connexion Firebase : Google par ideogram.ai/__/auth/handler
+  'ideogram-prod.firebaseapp.com', // popups Firebase d'Ideogram pour Apple, Microsoft et SSO (hôte exact, pas tout firebaseapp.com)
+  'elevenlabs.io',      // ElevenLabs ; connexion Firebase (authDomain elevenlabs.io) : popups Google/Apple/SSO
   // Fournisseurs d'identité fréquents pour les connexions tierces (OAuth/SSO).
   'googleusercontent.com', 'microsoftonline.com', 'live.com', 'appleid.apple.com', 'github.com'
 ]);

@@ -2,7 +2,8 @@
   [OVCR] AI Manager  -  Guide de demarrage
   Poste de travail multi-comptes pour les IA web
   (Claude, ChatGPT, Gemini, Perplexity, Z.ai, Grok,
-   Leonardo AI, Suno, Meshy AI)
+   Leonardo AI, Suno, Meshy AI, Google AI Studio,
+   Qwen, DeepSeek, Ideogram, ElevenLabs)
 ========================================================
 
 Merci d'utiliser [OVCR] AI Manager, un outil de la communaute OverCreep.

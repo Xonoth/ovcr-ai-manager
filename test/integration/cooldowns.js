@@ -37,8 +37,8 @@ scenario('Cooldowns : états, confirmation, persistance, réactivation automatiq
   const u = await btn('perplexity');
   check('non suivi : libellé historique « Épuiser (24h) »', u.text === 'Épuiser (24h)' && u.state === 'unknown', u);
   check('statistique renommée « Hors cooldown »', await js('[...document.querySelectorAll(".stat-card__label")].some(l => l.textContent === "Hors cooldown")'));
-  // 9 services (complétés au démarrage) dont claude, gemini et zeta épuisés -> 6.
-  check('statistique : services hors cooldown comptés', await js('document.getElementById("statAvailable").textContent') === '6');
+  // 14 services (complétés au démarrage) dont claude, gemini et zeta épuisés -> 11.
+  check('statistique : services hors cooldown comptés', await js('document.getElementById("statAvailable").textContent') === '11');
 
   // --- Annulation d'un cooldown actif : confirmation en deux clics
   await click('claude');

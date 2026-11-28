@@ -20,6 +20,38 @@ test('isAllowedHost : refuse les imitations et les schémas non web', () => {
   }
 });
 
+// 1.11.0 : Google AI Studio, Qwen, DeepSeek, Ideogram, ElevenLabs.
+test('isAllowedHost : domaines des services ajoutés en 1.11.0', () => {
+  for (const u of ['https://aistudio.google.com/', 'https://chat.qwen.ai/', 'https://chat.deepseek.com/',
+    'https://ideogram.ai/create', 'https://elevenlabs.io/app',
+    'https://ideogram.ai/__/auth/handler?x=1', 'https://elevenlabs.io/__/auth/handler',
+    'https://ideogram-prod.firebaseapp.com/__/auth/handler', 'https://eu.residency.elevenlabs.io/__/auth/handler']) {
+    assert.equal(policy.isAllowedHost(u), true, u);
+    assert.equal(policy.isAllowedWebviewSrc(u), true, u);
+  }
+});
+
+test('isAllowedHost : imitations des domaines ajoutés en 1.11.0 refusées', () => {
+  for (const u of [
+    // Suffixe ou préfixe ajouté, faux sous-domaine pointant ailleurs
+    'https://chat.qwen.ai.evil.com/', 'https://evilchat.qwen.ai/', 'https://fakechat.deepseek.com/',
+    'https://chat.deepseek.com.attacker.net/', 'https://myideogram.ai/', 'https://ideogram.ai.evil.com/',
+    'https://elevenlabs.io.evil.com/', 'https://evilelevenlabs.io/', 'https://elevenlabs.com/',
+    // Seuls les hôtes exacts sont admis, pas tout le domaine parent
+    'https://qwen.ai/', 'https://auth.qwen.ai/oauth/google/login', 'https://deepseek.com/', 'https://cdn.deepseek.com/',
+    // Firebase : seul le projet d'Ideogram, pas n'importe quelle application Firebase
+    'https://firebaseapp.com/', 'https://evil.firebaseapp.com/__/auth/handler',
+    'https://ideogram-prod-evil.firebaseapp.com/', 'https://xideogram-prod.firebaseapp.com/',
+    // Proches d'AI Studio sans être google.com
+    'https://aistudio.google.com.evil.com/', 'https://aistudio-google.com/'
+  ]) {
+    assert.equal(policy.isAllowedHost(u), false, u);
+  }
+  // http refusé pour une webview, même vers un hôte autorisé
+  assert.equal(policy.isAllowedWebviewSrc('http://chat.deepseek.com/'), false);
+  assert.equal(policy.isAllowedWebviewSrc('http://elevenlabs.io/app'), false);
+});
+
 test('isAllowedWebviewSrc : https obligatoire', () => {
   assert.equal(policy.isAllowedWebviewSrc('https://chatgpt.com/'), true);
   assert.equal(policy.isAllowedWebviewSrc('http://chatgpt.com/'), false);

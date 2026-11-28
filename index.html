@@ -100,6 +100,17 @@
        teinte encore libre parmi les services. Meshy : vert lime officiel. */
     --suno: #f8441b; --suno-dim: rgba(248, 68, 27, 0.15);
     --meshy: #c5f955; --meshy-dim: rgba(197, 249, 85, 0.12);
+    /* Ajouts de la 1.11.0. AI Studio : jaune de la palette Google (le bleu
+       est déjà celui de Gemini). DeepSeek : bleu de sa marque (#4d6bfe)
+       éclairci pour rester lisible sur fond sombre et se distinguer de
+       Gemini. Qwen, Ideogram et ElevenLabs ont des marques violettes ou
+       noir/blanc déjà prises (Z.ai, thème, Grok) : teintes libres du cercle
+       (vert menthe, corail, blanc chaud). */
+    --aistudio: #fbbc04; --aistudio-dim: rgba(251, 188, 4, 0.13);
+    --qwen: #4ade80; --qwen-dim: rgba(74, 222, 128, 0.12);
+    --deepseek: #7c8dfd; --deepseek-dim: rgba(124, 141, 253, 0.15);
+    --ideogram: #fb7185; --ideogram-dim: rgba(251, 113, 133, 0.14);
+    --elevenlabs: #f5f0e6; --elevenlabs-dim: rgba(245, 240, 230, 0.11);
     --radius: 14px; --radius-sm: 8px;
   }
 
@@ -203,6 +214,11 @@
   .svc-leonardo { background: var(--leonardo-dim); color: var(--leonardo); border-color: rgba(217,70,239,0.2); }
   .svc-suno { background: var(--suno-dim); color: var(--suno); border-color: rgba(248,68,27,0.2); }
   .svc-meshy { background: var(--meshy-dim); color: var(--meshy); border-color: rgba(197,249,85,0.2); }
+  .svc-aistudio { background: var(--aistudio-dim); color: var(--aistudio); border-color: rgba(251,188,4,0.2); }
+  .svc-qwen { background: var(--qwen-dim); color: var(--qwen); border-color: rgba(74,222,128,0.2); }
+  .svc-deepseek { background: var(--deepseek-dim); color: var(--deepseek); border-color: rgba(124,141,253,0.22); }
+  .svc-ideogram { background: var(--ideogram-dim); color: var(--ideogram); border-color: rgba(251,113,133,0.2); }
+  .svc-elevenlabs { background: var(--elevenlabs-dim); color: var(--elevenlabs); border-color: rgba(245,240,230,0.22); }
   .svc-btn.cooldown-active { opacity: 0.4; filter: grayscale(50%); }
   .cooldown-btn { width: 100%; padding: 5px 4px; font-size: 10.5px; font-weight: 500; text-align: center; cursor: pointer; transition: all 0.2s; border-radius: 6px; border: 1px solid var(--border); background: transparent; color: var(--fg-muted); font-family: 'JetBrains Mono', monospace; }
   .cooldown-btn.active { background: var(--danger-dim); border-color: rgba(255, 77, 106, 0.3); color: var(--danger); }
@@ -289,7 +305,7 @@
   .modal__actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 24px; }
   /* --- Modale d'aide « Comprendre les IA disponibles » ---
      Réutilise .modal-overlay/.modal ; hauteur bornée à la fenêtre (min 1000x600),
-     seule la LISTE scrolle -> lisible avec 9 services, et toujours correct si un
+     seule la LISTE scrolle -> lisible avec 14 services, et toujours correct si un
      10e est ajouté (aucune hauteur fixe). */
   .modal--help { width: 620px; max-width: calc(100vw - 48px); max-height: calc(100vh - 96px); display: flex; flex-direction: column; padding: 28px; }
   .help-list { overflow-y: auto; margin-top: 18px; display: flex; flex-direction: column; gap: 12px; padding-right: 6px; }

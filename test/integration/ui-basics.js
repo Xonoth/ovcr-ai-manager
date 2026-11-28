@@ -12,11 +12,11 @@ const fs = require('fs');
 const { session } = require('electron');
 const { scenario, plainEnvelope, sampleAccount } = require('./harness');
 
-const SERVICE_COUNT = 9;
+const SERVICE_COUNT = 14;
 
 scenario('Interface : palette, vue scindée, repli, comptes, préférences', {
   seed(dir) {
-    // services incomplets : complétés au démarrage (9 services par compte).
+    // services incomplets : complétés au démarrage (14 services par compte).
     fs.writeFileSync(path.join(dir, 'accounts.json'), plainEnvelope([sampleAccount(1), sampleAccount(2)]));
   }
 }, async ({ win, js, check, waitFor, delay, consoleErrors }) => {
@@ -42,7 +42,7 @@ scenario('Interface : palette, vue scindée, repli, comptes, préférences', {
   // ===== Démarrage =====
   check('deux comptes affichés', await js('document.querySelectorAll("#accountsList .account-card").length') === 2);
   check(`services complétés au démarrage (${SERVICE_COUNT} par compte)`, (await stored()).every(a => a.services.length === SERVICE_COUNT));
-  check('statistiques : 2 comptes actifs, 18 services hors cooldown', await js('document.getElementById("statActive").textContent + "/" + document.getElementById("statAvailable").textContent') === '2/18');
+  check(`statistiques : 2 comptes actifs, ${2 * SERVICE_COUNT} services hors cooldown`, await js('document.getElementById("statActive").textContent + "/" + document.getElementById("statAvailable").textContent') === `2/${2 * SERVICE_COUNT}`);
 
   // ===== Palette Ctrl+K =====
   await key('k', { ctrlKey: true });
@@ -105,7 +105,7 @@ scenario('Interface : palette, vue scindée, repli, comptes, préférences', {
   // ===== Repli des cartes =====
   await action('toggle-collapse', 'acc_1');
   check('clic sur l\'en-tête : carte repliée', JSON.stringify(await collapsed()) === '[true,false]');
-  check('carte repliée : résumé « 9/9 »', await js('document.querySelector("#accountsList .account-card.collapsed .svc-summary").textContent') === `${SERVICE_COUNT}/${SERVICE_COUNT}`);
+  check(`carte repliée : résumé « ${SERVICE_COUNT}/${SERVICE_COUNT} »`, await js('document.querySelector("#accountsList .account-card.collapsed .svc-summary").textContent') === `${SERVICE_COUNT}/${SERVICE_COUNT}`);
   await cmd('toggle-all-cards');
   check('« Tout replier » : il restait une carte dépliée -> tout replié', JSON.stringify(await collapsed()) === '[true,true]');
   check('bouton global orienté « tout déplier »', await js('document.getElementById("btnToggleAllCards").classList.contains("all-collapsed")'));

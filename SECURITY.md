@@ -1,6 +1,6 @@
 # Sécurité — [OVCR] AI Manager
 
-État après la **phase 1 « Sécurité et fondations »**, la **phase 2 « Fiabilité et robustesse »** et le début de la **phase 3** (Electron 45 en 1.3.0, fuses en 1.4.0, cookies chiffrés en 1.5.0, restes de l'audit en 1.6.0, interface en `app://` en 1.9.0, fuse `GrantFileProtocolExtraPrivileges` coupé en 1.10.0 ; novembre 2026). Ce document décrit le modèle de sécurité, ce qui est protégé, et surtout ce qui **ne l'est pas**. La phase 2 n'a assoupli **aucune** règle de la phase 1 : elle est vérifiée par des tests automatisés (`test/unit/security-policy.test.js`, `test/integration/smoke.js`).
+État après la **phase 1 « Sécurité et fondations »**, la **phase 2 « Fiabilité et robustesse »** et le début de la **phase 3** (Electron 45 en 1.3.0, fuses en 1.4.0, cookies chiffrés en 1.5.0, restes de l'audit en 1.6.0, interface en `app://` en 1.9.0, fuse `GrantFileProtocolExtraPrivileges` coupé en 1.10.0, 5 services ajoutés en 1.11.0 avec leurs domaines justifiés au §3 ; novembre 2026). Ce document décrit le modèle de sécurité, ce qui est protégé, et surtout ce qui **ne l'est pas**. La phase 2 n'a assoupli **aucune** règle de la phase 1 : elle est vérifiée par des tests automatisés (`test/unit/security-policy.test.js`, `test/integration/smoke.js`).
 
 ## 1. Modèle : qui a le droit de faire quoi
 
@@ -69,6 +69,23 @@ Vérifié par `npm run test:fuses` sur une app **jetable** construite comme la v
 - elle n'a pas de partition `persist:<profil>` (sinon elle partagerait la session de l'interface).
 
 Seul le preload d'identité navigateur (`browser-identity-preload.js`, enregistré sur la session) s'exécute dans les sites.
+
+### Liste blanche `ALLOWED_POPUP_HOSTS` (`security-policy.js`)
+
+Une entrée autorise le domaine **et tous ses sous-domaines**. Elle sert à trois choses : l'adresse de départ d'une webview, l'ouverture d'une popup dans l'app (sinon : navigateur système) et « Ouvrir dans le navigateur ». Les **navigations à l'intérieur** d'un panneau ou d'une popup déjà ouverts ne sont pas filtrées : une connexion qui redirige la page elle-même (Google OAuth de DeepSeek ou de Qwen) n'a besoin que du domaine de départ. Un domaine ne s'ajoute que si un besoin est constaté (adresse du service, ou popup de connexion), et chacun est testé (`test/unit/security-policy.test.js` : acceptés, imitations refusées).
+
+Domaines ajoutés en **1.11.0** (relevés le 28/11/2026 sur les pages publiques et dans le code des pages de connexion, sans se connecter) :
+
+| Entrée | Service | Pourquoi |
+|---|---|---|
+| *(aucune)* | Google AI Studio | `aistudio.google.com` et la connexion `accounts.google.com` sont déjà couverts par `google.com`. Comme Gemini, la page reçoit l'identité Firefox de `browser-identity.js`. |
+| `chat.qwen.ai` | Qwen | Adresse du chat (`qwen.ai` seul est la vitrine). Connexion par e-mail dans la page ; Google, GitHub et Apple passent par `auth.qwen.ai` en **navigation dans le panneau** (`window.location.href`), donc sans popup : ni `qwen.ai` ni `auth.qwen.ai` n'ont été ajoutés. |
+| `chat.deepseek.com` | DeepSeek | Adresse du chat. Google : navigation dans le panneau (`/oauth/google/authorize`) ; Apple : popup vers `appleid.apple.com` (déjà présent). Les pages de conditions (`cdn.deepseek.com`) s'ouvrent dans le navigateur système. |
+| `ideogram.ai` | Ideogram | Adresse de l'app (`/create`). Connexion Firebase : Google par `ideogram.ai/__/auth/handler`. |
+| `ideogram-prod.firebaseapp.com` | Ideogram | Popups Firebase pour Apple, Microsoft et SSO (`authDomain` de ce projet). **Hôte exact** : `firebaseapp.com` entier autoriserait toute application Firebase, que n'importe qui peut créer. |
+| `elevenlabs.io` | ElevenLabs | Adresse de l'app (`/app`) et domaine de connexion Firebase (`authDomain: elevenlabs.io`, y compris `*.residency.elevenlabs.io`) : popups Google, Apple et SSO. |
+
+Non ajoutés, faute de besoin constaté : `qwen.ai`, `auth.qwen.ai`, `deepseek.com`, `firebaseapp.com`, les domaines de mesure d'audience ou de CDN chargés par ces sites (sous-ressources, non concernées par la liste).
 
 Popups : seules les origines de `ALLOWED_POPUP_HOSTS` ouvrent une fenêtre (sandboxée, même session que la webview) ; un autre lien web part dans le navigateur système, **au plus 5 par minute et par page** depuis la 1.6.0 (au-delà, le lien est ignoré et une ligne est écrite dans le journal) ; les autres schémas sont refusés. Le filtre s'applique aussi aux popups ouvertes **depuis** une popup. Une popup est **fermée avec sa page d'origine** (panneau fermé ou changé de service, depuis la 1.6.0) : elle ne reste pas ouverte sans personne à qui répondre. Aucune webview ne peut en imbriquer une autre.
 
@@ -142,7 +159,7 @@ Données écrites par une **version plus récente** de l'app (schéma ou contene
 - Un **fichier exporté** est en clair : qui y accède lit les noms, e-mails et profils des comptes (pas les sessions). C'est à l'utilisateur de le ranger.
 - `style-src 'unsafe-inline'` dans la CSP (nécessaire à Monaco et aux styles en ligne).
 - Exécutable non signé (SmartScreen). La vérification d'intégrité (1.4.0) protège `app.asar` contre une modification **isolée**, mais : elle ne couvre ni `app.asar.unpacked` (Monaco, chargé par l'interface), ni le `.exe` et les DLL ; et sans signature, rien n'empêche de remplacer **ensemble** le `.exe` et `app.asar` (ou d'inscrire une nouvelle empreinte). Comme pour `safeStorage`, cela ne protège pas d'un programme malveillant qui écrit déjà dans le dossier de l'app : la signature (§7) est le complément. La mécanique est prête depuis P4 (`scripts/sign.js`, dernière étape de `npm run dist`) ; il manque le certificat.
-- La liste `ALLOWED_POPUP_HOSTS` fait confiance à tous les sous-domaines de ses entrées (ex. `*.google.com`).
+- La liste `ALLOWED_POPUP_HOSTS` fait confiance à tous les sous-domaines de ses entrées (ex. `*.google.com`), et pas aux navigations faites à l'intérieur d'un panneau ou d'une popup déjà ouverts (un site autorisé peut rediriger sa propre page ailleurs, comme le fait une connexion OAuth). Les services ajoutés en 1.11.0 sont, pour l'essentiel, des hôtes exacts (`chat.qwen.ai`, `chat.deepseek.com`, `ideogram-prod.firebaseapp.com`).
 - Un site autorisé peut toujours ouvrir des liens dans le navigateur système, mais au plus 5 par minute et par page depuis la 1.6.0.
 - **Electron** : passé de 43.7.1 à 43.8.10 en 1.2.0 (4 alertes `npm audit` d'Electron corrigées), puis à **45.3.2** en 1.3.0 (Chromium **156.0.8078.100**), avant la fin de support de la 43 (Electron ne corrige que les 3 dernières versions majeures). Version désormais **figée** dans `package.json`. Le changement de Chromium modifie la marque « GREASE » annoncée (`"Not:A-Brand"` v8 en 156) : un test d'intégration la compare à celle que Chromium calcule lui-même, et vérifie que FedCM reste désactivé. La connexion Google réelle reste à valider à la main à chaque montée de Chromium. Le chiffrement des comptes passe par l'**API asynchrone** de `safeStorage` (l'API synchrone disparaît en Electron 46) : même DPAPI, même clé, même format, donc même protection et retour arrière vers la 1.2.0 possible. Attention, `npm audit --omit=dev` ne voit pas Electron (déclaré en dépendance de développement alors qu'il est **embarqué dans le .exe**) : toujours lancer `npm audit` complet. Les alertes restantes concernent les **outils de développement** (packager, ESLint), pas le .exe : `undici` corrigé en 1.6.0 (7.30.2) ; `glob`, `minimatch`, `@electron/asar`, `eslint` (« moderate ») attendent eslint 10.16.0 et @electron/packager 20.3.1, publiés le 27/11/2026 (règle des deux semaines : pas avant le 11/12/2026).
 

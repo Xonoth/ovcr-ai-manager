@@ -82,7 +82,7 @@
         const id = escapeHtml(acc.id);
         const isActive = acc.id === state.activeAccountId;
         const isCollapsed = state.collapsedAccounts.has(acc.id);
-        // Résumé « N/9 » de la carte repliée : même test que updateStats
+        // Résumé « N/14 » (services hors cooldown / total) de la carte repliée : même test que updateStats
         // (renderer/cooldowns.js) -> toujours synchro avec le tick des cooldowns.
         const now = Date.now();
         const availCount = acc.services.filter(sid => CD.isAvailable(acc.cooldowns[sid], now)).length;
@@ -103,7 +103,7 @@
           // plus aucune donnée n'est injectée dans un attribut onclick.
           return `
             <div class="service-column">
-              <button class="svc-btn ${btnClass}" data-action="open-service" data-acc="${id}" data-svc="${svc.id}">${escapeHtml(svc.name)}</button>
+              <button class="svc-btn ${btnClass}" data-action="open-service" data-acc="${id}" data-svc="${svc.id}"${svc.shortName ? ` title="${escapeHtml(svc.name)}"` : ''}>${escapeHtml(svc.shortName || svc.name)}</button>
               <button class="${cdBtnClass}" data-action="toggle-cooldown" data-acc="${id}" data-svc="${svc.id}" data-cd-state="${v.state}" title="${escapeHtml(cdTitle)}">${escapeHtml(cdText)}</button>
             </div>
           `;

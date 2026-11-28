@@ -61,6 +61,9 @@ async function initApp() {
   const CD = window.OVCRCooldowns;
   if (!CD) throw new Error('module renderer/cooldowns.js non chargé');
 
+  // shortName (facultatif) : libellé du bouton de la carte quand le nom ne
+  // tient pas dans sa colonne (le nom complet reste dans l'infobulle, la
+  // palette, l'aide et les panneaux).
   const SERVICES = [
     { id: 'claude', name: 'Claude', url: 'https://claude.ai/new', cssClass: 'svc-claude' },
     { id: 'chatgpt', name: 'ChatGPT', url: 'https://chatgpt.com/', cssClass: 'svc-chatgpt' },
@@ -70,7 +73,12 @@ async function initApp() {
     { id: 'grok', name: 'Grok', url: 'https://grok.com/', cssClass: 'svc-grok' },
     { id: 'leonardo', name: 'Leonardo AI', url: 'https://app.leonardo.ai/', cssClass: 'svc-leonardo' },
     { id: 'suno', name: 'Suno', url: 'https://suno.com/create', cssClass: 'svc-suno' },
-    { id: 'meshy', name: 'Meshy AI', url: 'https://www.meshy.ai/workspace', cssClass: 'svc-meshy' }
+    { id: 'meshy', name: 'Meshy AI', url: 'https://www.meshy.ai/workspace', cssClass: 'svc-meshy' },
+    { id: 'aistudio', name: 'Google AI Studio', shortName: 'AI Studio', url: 'https://aistudio.google.com/', cssClass: 'svc-aistudio' },
+    { id: 'qwen', name: 'Qwen', url: 'https://chat.qwen.ai/', cssClass: 'svc-qwen' },
+    { id: 'deepseek', name: 'DeepSeek', url: 'https://chat.deepseek.com/', cssClass: 'svc-deepseek' },
+    { id: 'ideogram', name: 'Ideogram', url: 'https://ideogram.ai/create', cssClass: 'svc-ideogram' },
+    { id: 'elevenlabs', name: 'ElevenLabs', url: 'https://elevenlabs.io/app', cssClass: 'svc-elevenlabs' }
   ];
 
   // Icônes statiques du HTML (chantier D) : on remplit les <span class="ic">.

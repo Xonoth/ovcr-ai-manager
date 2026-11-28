@@ -9,6 +9,42 @@ vrai profil. Cette liste est à dérouler **à la main** avant une diffusion.
 > sessions). Cocher chaque case ; noter tout écart avec le diagnostic
 > (`?` → « Diagnostic » → « Copier le diagnostic »).
 
+## Version 1.11.0 (5 services de plus : Google AI Studio, Qwen, DeepSeek, Ideogram, ElevenLabs) — à valider
+
+Vérifié automatiquement : rattachement des 5 services aux anciens comptes sans
+toucher aux cooldowns, boutons, palette, ouverture dans un panneau avec la
+session du profil (`test/integration/services-1.11.js`, pages factices) ; liste
+blanche (`test/unit/security-policy.test.js`). Vérifié une fois dans la vraie
+app, sur un dossier de test et **sans se connecter** : les 5 sites se chargent
+dans leur panneau. Reste tout ce qui demande un vrai compte. Utiliser de
+préférence un **compte de test** ; Google se méfie des connexions enchaînées
+(voir PROJECT_CONTEXT §13 « Connexion Google bloquée »).
+
+- [ ] **Sauvegarde** : app fermée, copier `%APPDATA%\ai-manager` ailleurs.
+- [ ] **Anciens comptes** : lancer la 1.11.0 sur le vrai profil. Chaque carte a 14 boutons (les 9 d'avant dans le même ordre, puis AI Studio, Qwen, DeepSeek, Ideogram, ElevenLabs). Les cooldowns en cours sont **inchangés** (noter un décompte avant la mise à jour et le comparer). Carte repliée : « N/14 ». Sessions des 9 anciens services conservées.
+- [ ] **Affichage** : cartes lisibles, aucun libellé coupé ; couleurs des 5 nouveaux boutons distinctes de leurs voisins (ElevenLabs blanc / Grok gris, Ideogram corail / Suno orange).
+- [ ] **Aide** (`?`) : 14 fiches ; AI Studio, Qwen et DeepSeek ont une ligne « Confidentialité ».
+- [ ] **Palette** : Ctrl+K, taper un nom de compte : ses 14 services apparaissent, Entrée ou clic ouvre le bon.
+
+Pour **chacun** des 5 services, sur un compte dont le profil n'y est pas encore connecté :
+
+| Service | Connexion par e-mail | Connexion Google (et autres) | Popup attendue |
+|---|---|---|---|
+| Google AI Studio | (compte Google) | « Se connecter » → page Google **dans le panneau** (identité Firefox) | aucune |
+| Qwen | code reçu par e-mail ou mot de passe | Google / GitHub / Apple s'ils sont proposés : redirection **dans le panneau** par `auth.qwen.ai` | aucune |
+| DeepSeek | e-mail + mot de passe ou code | Google : redirection **dans le panneau** ; Apple : **popup** `appleid.apple.com` | Apple seulement |
+| Ideogram | lien de vérification par e-mail, ou mot de passe | Google (popup ou redirection `ideogram.ai`) ; Apple, Microsoft, SSO : **popup** `ideogram-prod.firebaseapp.com` | Apple, Microsoft, SSO, peut-être Google |
+| ElevenLabs | e-mail + mot de passe | Google, Apple, SSO : **popup** `elevenlabs.io` | Google, Apple, SSO |
+
+- [ ] **E-mail** : la connexion aboutit (le lien ou le code reçu par e-mail s'ouvre où il faut : un lien cliqué dans la messagerie ouvre le navigateur habituel, pas l'app ; si le service exige d'ouvrir le lien dans la même fenêtre, le noter).
+- [ ] **Google** : la page ou la popup Google s'affiche **sans** « Ce navigateur ou cette application ne sont peut-être pas sécurisés », et la connexion aboutit.
+- [ ] **Popup** : une popup de connexion s'ouvre **dans l'app** (fenêtre de l'application), pas dans le navigateur habituel. Si elle part dans le navigateur, noter le domaine (`?` → « Diagnostic » : ligne « popup hors liste -> navigateur système ») : il manque à la liste blanche.
+- [ ] **Session** : fermer l'app, la relancer, rouvrir le service : toujours connecté. Ouvrir le même service avec un **autre** compte : non connecté (sessions séparées).
+- [ ] **Micro** (ElevenLabs : saisie vocale ou clonage de voix ; Qwen : mode vocal ; AI Studio : conversation en direct, s'ils sont proposés) : la question « Autoriser / Refuser » de l'app apparaît ; « Refuser » est respecté ; « Autoriser » fait fonctionner le micro.
+- [ ] **Téléchargements** (Ideogram : télécharger une image ; ElevenLabs : télécharger un audio ; AI Studio : « Get code » ou export, s'il existe) : l'app n'a **pas** de gestion des téléchargements propre. Noter ce qui se passe : boîte « Enregistrer sous », fichier rangé directement dans Téléchargements, ou rien. Vérifier que le fichier obtenu est complet.
+- [ ] **Liens externes** : un lien vers les conditions d'utilisation ou l'aide d'un service s'ouvre dans le navigateur habituel.
+- [ ] **Cooldowns** : « Épuiser (24h) » sur un nouveau service, relancer : conservé ; deux clics pour l'annuler.
+
 ## Version 1.10.0 (fuse GrantFileProtocolExtraPrivileges coupé, phase 3 P5 bis) — validée le 28/11/2026
 
 La 1.10.0 coupe le fuse `GrantFileProtocolExtraPrivileges` : plus aucune page
@@ -169,9 +205,9 @@ comptes. Les tests automatiques couvrent le format et l'identité navigateur,
 - [ ] Modifier un compte, fermer, rouvrir : la modification est conservée.
 - [ ] Aucun bandeau rouge au démarrage.
 
-## 2. Connexions aux 9 services (vraies sessions)
+## 2. Connexions aux 14 services (vraies sessions)
 
-Pour chaque service — Claude, ChatGPT, Gemini, Z.ai, Perplexity, Grok, Leonardo AI, Suno, Meshy AI :
+Pour chaque service — Claude, ChatGPT, Gemini, Z.ai, Perplexity, Grok, Leonardo AI, Suno, Meshy AI, Google AI Studio, Qwen, DeepSeek, Ideogram, ElevenLabs (détail des 5 derniers : section « Version 1.11.0 ») :
 
 - [ ] Le service s'ouvre et s'affiche (le spinner disparaît).
 - [ ] Une connexion neuve fonctionne (compte de test), y compris « Continuer avec Google » (popup OAuth) là où elle existe.
