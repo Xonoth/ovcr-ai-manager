@@ -9,6 +9,35 @@ vrai profil. Cette liste est à dérouler **à la main** avant une diffusion.
 > sessions). Cocher chaque case ; noter tout écart avec le diagnostic
 > (`?` → « Diagnostic » → « Copier le diagnostic »).
 
+## Version 1.13.0 (refonte de l'interface) — à valider
+
+Vérifié automatiquement (pages factices, fenêtres sans focus) : liste compacte,
+dépliage au clavier, vue Services et tri hors cooldown d'abord, favoris,
+services masqués, pastilles, en-têtes de panneau, panneau cible, palette
+(services, comptes, actions, flèches, Ctrl+Entrée), menu « … », entrées du menu
+de l'application, garde-fous, préférences, comptes inchangés sur le disque
+(`ui-basics.js`, `ui-services.js`, `ui-keyboard.js`, `ui-menu.js`,
+`test/unit/app-menu.test.js`). **Pas** vérifiable automatiquement : les
+raccourcis du menu au **vrai clavier** (Windows ne les traite que pour une
+fenêtre active, et les fenêtres de test ne le sont jamais), les vrais sites,
+l'œil.
+
+- [ ] **Sauvegarde** : app fermée, copier `%APPDATA%\ai-manager` ailleurs.
+- [ ] **Premier lancement** sur le vrai profil : comptes, sessions et cooldowns en cours intacts. Les comptes sont **repliés** (une ligne chacun). Aucune barre de menu visible ; la touche **Alt** l'affiche (Comptes, Édition, Affichage, Aide), puis Alt ou Échap la cache.
+- [ ] **Liste des comptes** : un clic sur un compte affiche ses 14 services (pastille de couleur, nom, pastille « libre » / « ⏳ … » / « ✓ HH:MM ») ; « Tout déplier / Tout replier ». Pastille : un clic marque, deux clics annulent, clic droit = échéance. « Modifier », « Supprimer », « Services affichés… » sous le compte.
+- [ ] **Onglet « Services »** : choisir Claude ; les comptes hors cooldown sont en haut ; un clic ouvre Claude avec ce compte ; la ligne ouverte est surlignée.
+- [ ] **Favoris et masqués** : ★ sur deux services : ils passent en tête et en petits points sur chaque ligne de compte. Masquer un service (« Services affichés… ») : il disparaît des listes et du total « hors cooldown » ; le ré-afficher : il revient avec ses cooldowns.
+- [ ] **En-tête de panneau** : service, compte, e-mail, pastille. « Recharger » : la page se recharge, **toujours connecté**. « Ouvrir dans le navigateur » : le site s'ouvre dans le navigateur habituel. Croix : panneau vidé.
+- [ ] **Vue scindée** : le panneau qui recevra le prochain service a une ligne violette ; un clic sur l'en-tête de l'autre le choisit. En vue simple avec un panneau 2 caché, « Fermer le panneau 2 » apparaît dans la barre du haut.
+- [ ] **Palette** : Ctrl+K, taper « claude » (comptes hors cooldown d'abord), le nom d'un compte, « claude perso », « scindée » ; flèches, Entrée ; Ctrl+Entrée ouvre dans l'autre panneau.
+- [ ] **Raccourcis au vrai clavier, clavier dans l'interface** (cliquer d'abord sur la barre des comptes) : F1 (liste), Ctrl+1 / Ctrl+2, Ctrl+B, Ctrl+Maj+S, Ctrl+Tab, Alt+↓ / Alt+↑ (même service, compte suivant hors cooldown).
+- [ ] **Raccourcis au vrai clavier, clavier DANS un site** (cliquer dans la zone de saisie de ChatGPT ou Claude) : **F5** puis **Ctrl+R** rechargent **seulement ce panneau** (texte tapé dans l'autre panneau conservé, barre des comptes intacte) ; **Ctrl+Maj+K** ouvre la palette ; **Alt+↓** change de compte ; **Ctrl+Maj+S** change de vue. **Ctrl+K** et **Ctrl+B** restent au site (ChatGPT : recherche ; texte : gras ou rien).
+- [ ] **Recharger toute l'interface** : Affichage → « Recharger l'interface » (Ctrl+Maj+R) : tout se recharge, sessions conservées.
+- [ ] **Édition dans les sites** : copier, coller, couper, annuler, tout sélectionner (Ctrl+C / V / X / Z / A) fonctionnent dans un site et dans l'éditeur ; zoom Ctrl+plus / Ctrl+moins / Ctrl+0 de l'interface.
+- [ ] **Éditeur** (Monaco) : Alt+↑ / Alt+↓ déplacent la ligne, **sans** changer de compte ; Ctrl+S enregistre.
+- [ ] **Petite fenêtre** (1000 × 600) : rien ne déborde ; les libellés de la barre du haut deviennent des icônes quand l'éditeur est ouvert. **Grand écran** : lisible, rien d'étiré.
+- [ ] **Retour à la 1.12.0** (sur une **copie** du profil) : elle démarre, comptes et cooldowns intacts (ses cartes dépliées comme avant) ; revenir à la 1.13.0 : favoris, services masqués et onglet retrouvés.
+
 ## Version 1.12.0 (cooldowns par service) — validée le 28/11/2026
 
 Vérifié automatiquement : règles par défaut, durées différentes, heures fixes

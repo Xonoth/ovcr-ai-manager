@@ -20,16 +20,18 @@ Pensé à l'origine pour la communauté [OverCreep](https://overcreep.ovh), publ
 
 - **Multi-comptes isolés** : chaque compte utilise une partition Electron dédiée (`persist:<profil>`) — cookies et sessions strictement séparés. L'unicité du profil est imposée par l'app.
 - **14 services IA intégrés** : Claude, ChatGPT, Gemini, Perplexity, Z.ai, Grok, Leonardo AI (images), Suno (musique), Meshy AI (3D), Google AI Studio, Qwen, DeepSeek, Ideogram (images) et ElevenLabs (voix). En ajouter un est un pattern simple et documenté (voir [Contribuer](#contribuer)).
-- **Suivi de quota (« cooldown ») par service** et par compte : un clic sur « Épuiser » marque le service comme vidé, avec compte à rebours visible et réactivation automatique (« ✓ Fini 14:05 »). Le suivi est **manuel** : l'app ne lit pas le quota réel des services et ne prétend jamais le connaître. Depuis la 1.12.0, le rappel suit une **règle par service**, réglable dans « Durées de cooldown » (bouton horloge de l'en-tête des comptes) : une durée après le marquage (par défaut 5 h pour Claude et Gemini, 24 h pour la plupart), ou une remise à zéro à heure fixe (par défaut le samedi 00:00 UTC pour Ideogram, le 1er du mois 00:00 UTC pour Meshy, selon leurs pages d'aide). La fenêtre rappelle la règle publiée par chaque service, ou « non publié ». **Clic droit** sur un bouton de cooldown : saisir l'heure de remise à zéro affichée par le service lui-même. Annuler un cooldown en cours demande une confirmation ; une échéance incohérente (horloge de l'ordinateur modifiée) est signalée.
-- **1 ou 2 panneaux IA** côte à côte, colonnes redimensionnables, bouton « Fermer le panneau 2 » pour libérer la mémoire de la webview cachée.
-- **Export / import des comptes** (boutons de l'en-tête des comptes) : fichier JSON **en clair** (noms, e-mails, profils, cooldowns et durées de cooldown ; jamais de cookies ni de sessions), pour sauvegarder ou changer de PC. À l'import : résumé, un choix pour les comptes en conflit (ignorer, remplacer, ou importer comme nouveaux comptes) et, si le fichier en contient, la reprise des durées de cooldown ; copie de la liste actuelle (et des durées) faite avant.
-- **Palette rapide (Ctrl+K)** : ouvrir n'importe quel service avec n'importe quel compte au clavier.
-- **Page d'aide intégrée** (bouton `?`) : description et cas d'usage de chaque IA, pour les utilisateurs qui ne les connaissent pas toutes.
+- **« Quel compte a encore Claude ? » en deux clics** (1.13.0) : la barre des comptes a deux onglets. **Par compte** : une ligne par compte, ses services visibles quand on le déplie, favoris (★) en tête. **Par service** : on choisit un service et on voit tous les comptes, ceux hors cooldown en premier. Services inutilisés masquables (« Services affichés… »), sans rien supprimer.
+- **Suivi de quota (« cooldown ») par service** et par compte : un clic sur la pastille d'un service (« libre ») le marque comme vidé, avec compte à rebours visible (« ⏳ 4h 29m ») et réactivation automatique (« ✓ 14:05 »). Le suivi est **manuel** : l'app ne lit pas le quota réel des services et ne prétend jamais le connaître. Depuis la 1.12.0, le rappel suit une **règle par service**, réglable dans « Durées de cooldown » (menu « … » de la barre du haut) : une durée après le marquage (par défaut 5 h pour Claude et Gemini, 24 h pour la plupart), ou une remise à zéro à heure fixe (par défaut le samedi 00:00 UTC pour Ideogram, le 1er du mois 00:00 UTC pour Meshy, selon leurs pages d'aide). La fenêtre rappelle la règle publiée par chaque service, ou « non publié ». **Clic droit** sur une pastille de cooldown : saisir l'heure de remise à zéro affichée par le service lui-même. Annuler un cooldown en cours demande une confirmation (deux clics) ; une échéance incohérente (horloge de l'ordinateur modifiée) est signalée.
+- **1 ou 2 panneaux IA** côte à côte, colonnes redimensionnables. Chaque panneau a un en-tête : service, compte, état du cooldown, recharger, ouvrir dans le navigateur, fermer (libère la mémoire). En vue scindée, le panneau qui recevra le prochain service est surligné ; un clic sur l'autre le choisit.
+- **Export / import des comptes** (menu « … ») : fichier JSON **en clair** (noms, e-mails, profils, cooldowns et durées de cooldown ; jamais de cookies ni de sessions), pour sauvegarder ou changer de PC. À l'import : résumé, un choix pour les comptes en conflit (ignorer, remplacer, ou importer comme nouveaux comptes) et, si le fichier en contient, la reprise des durées de cooldown ; copie de la liste actuelle (et des durées) faite avant.
+- **Palette rapide (Ctrl+K, ou Ctrl+Maj+K depuis un site)** : taper « claude » liste les comptes qui ont Claude, hors cooldown d'abord ; « perso » les services du compte Perso ; « scindée » les actions. Flèches et Entrée ; Ctrl+Entrée ouvre dans l'autre panneau.
+- **Raccourcis clavier** (F1 pour la liste ; pensés pour un clavier AZERTY) : Ctrl+1 / Ctrl+2 (par compte / par service), Ctrl+Maj+S (vue simple / scindée), Ctrl+Tab (panneau cible), Alt+↓ / Alt+↑ (même service, compte suivant / précédent hors cooldown), F5 ou Ctrl+R (recharger le **panneau**, plus toute l'application). La barre de menu est masquée : la touche Alt l'affiche.
+- **Page d'aide intégrée** (bouton « Aide ») : description et cas d'usage de chaque IA, pour les utilisateurs qui ne les connaissent pas toutes.
 - **Éditeur de code intégré** (Monaco, celui de VS Code) avec explorateur de fichiers local — chargé paresseusement au premier clic, avec éditeur de secours si Monaco échoue.
 - **Interface 100 % locale** : polices et icônes embarquées, aucun CDN, aucune télémétrie — l'app n'envoie rien à aucun serveur ; seuls les sites des IA sont contactés, dans leurs panneaux.
 - **Stockage résilient** : écritures atomiques (jamais de fichier à moitié écrit, même en cas de coupure), sauvegarde automatique de la génération précédente, récupération proposée en cas de corruption ou de fichier manquant, aucune sauvegarde jamais écrasée sans copie, format de données versionné (une version plus ancienne relit toujours les comptes ; pour les cooldowns de plus de 24 h de la 1.12.0, elle affiche « échéance incohérente » sans rien perdre, voir [SECURITY.md](SECURITY.md) §6).
 - **Erreurs claires dans les panneaux IA** : service injoignable, pas de connexion, certificat refusé, panneau planté ou figé → message explicite et actions (Réessayer, Recharger le service, Ouvrir dans le navigateur, Fermer le panneau, informations de diagnostic). Jamais confondu avec un quota.
-- **Diagnostic local** (bouton `?` → « Diagnostic ») : versions, état du stockage, mémoire, derniers événements — expurgés (aucun e-mail ni URL complète), à copier pour signaler un problème. Journal dans `%APPDATA%\ai-manager\logs`. Rien n'est envoyé.
+- **Diagnostic local** (menu « … » → « Diagnostic ») : versions, état du stockage, mémoire, derniers événements — expurgés (aucun e-mail ni URL complète), à copier pour signaler un problème. Journal dans `%APPDATA%\ai-manager\logs`. Rien n'est envoyé.
 
 ## Installation
 
@@ -73,9 +75,12 @@ Produit `dist/[OVCR] AI Manager-win32-x64/` (l'exe a besoin du dossier complet �
 
 ```
 ai-manager/
-├── index.html              # Interface : HTML + CSS + CSP
+├── index.html              # Interface : HTML + CSP
+├── assets/app.css          # Styles de l'interface (variables du thème, échelles d'espacement)
 ├── renderer/core.js        # Socle de l'interface : espace de noms window.OVCR, état partagé, diagnostics
-├── renderer/*-ui.js, editor.js, layout.js, panes.js # Un script par zone de l'interface (comptes, stockage, éditeur, panneaux…)
+├── renderer/*-ui.js, editor.js, layout.js, panes.js # Un script par zone de l'interface (comptes, services, stockage, éditeur, panneaux…)
+├── renderer/palette.js, shortcuts.js # Palette Ctrl+K et raccourcis clavier (1.13.0)
+├── app-menu.js             # Menu de l'application (barre masquée) : commandes d'une liste fermée vers l'interface
 ├── renderer/app.js         # Démarrage de l'interface (JS vanilla, sans accès Node)
 ├── renderer/cooldowns.js   # Règles par service, états et libellés des cooldowns (fonctions pures)
 ├── renderer/cooldown-rules-ui.js # Fenêtres « Durées de cooldown » et « Échéance du cooldown » (1.12.0)
@@ -95,7 +100,7 @@ ai-manager/
 ├── browser-identity-preload.js # Preload : aligne ce que voient les pages Google
 ├── site-permissions.js     # Autorisations des sites : question à l'utilisateur au lieu d'un accord d'office
 ├── assets/
-│   ├── icons.js            # Icônes SVG inline (sous-ensemble Font Awesome + 2 dessinées) + hydrateIcons()
+│   ├── icons.js            # Icônes SVG inline (sous-ensemble Font Awesome + icônes dessinées pour le projet) + hydrateIcons()
 │   └── fonts/              # Polices WOFF2 locales (Space Grotesk, Inter, JetBrains Mono)
 ├── scripts/                # Outils de build (exclus du .exe) : purge des locales, fuses Electron
 ├── test/                   # Tests unitaires (node:test) et d'intégration (Electron) — exclus du .exe
