@@ -60,7 +60,8 @@ module.exports = [
           'resetSitePermissions', 'showDiagnostic', 'copyDiagnostic', 'openLogsFolder',
           'exportAccounts', 'importAccounts', 'openCooldownRules', 'openCooldownEnd',
           // 1.13.0
-          'openPalette', 'toggleMoreMenu'
+          'openPalette', 'toggleMoreMenu', 'setSidebarView', 'getSidebarView', 'toggleServiceGroup',
+          'openServicesDisplay', 'closeServicesDisplay'
         ].map(n => [n, 'writable']))
       }
     },

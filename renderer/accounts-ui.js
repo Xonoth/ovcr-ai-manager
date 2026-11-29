@@ -21,7 +21,8 @@
   // ctx.SERVICES : liste des services ; ctx.CD : renderer/cooldowns.js ;
   // ctx.prefs : préférences d'affichage ; ctx.saveAccounts, ctx.ensureWritable :
   // enregistrement des comptes et contrôle du mode protégé (app.js).
-  function init({ SERVICES, CD, prefs, saveAccounts, ensureWritable }) {
+  // ctx.display : services affichés (favoris, masqués ; services-ui.js, 1.13.0).
+  function init({ SERVICES, CD, prefs, saveAccounts, ensureWritable, display }) {
     const { escapeHtml, showToast } = OVCR;
     const state = OVCR.state;
 
@@ -95,26 +96,39 @@
       renderAccounts();
     }
 
-    // Ligne d'un service dans un compte déplié : nom (ouvre le service) et
-    // pastille de cooldown (marquer, annuler en 2 clics, clic droit =
-    // échéance). Classes et data-* gardés de la 1.12.0 (svc-btn, cooldown-btn,
-    // data-action, data-cd-state) : délégation et tests inchangés.
-    function serviceRow(acc, id, svc, now) {
-      const v = CD.view(acc.cooldowns[svc.id], now, cdInfo(acc, svc.id));
-      const p = pillFor(acc, svc.id);
+    // Bouton-pastille de cooldown (marquer, annuler en 2 clics, clic droit =
+    // échéance). Classes et data-* gardés de la 1.12.0 (cooldown-btn,
+    // data-action, data-cd-state) : délégation et tests inchangés. Partagé
+    // avec la vue Services (services-ui.js).
+    function pillButtonHtml(acc, sid, now) {
+      const v = CD.view(acc.cooldowns[sid], now, cdInfo(acc, sid));
+      const p = pillFor(acc, sid);
       const exhausted = v.state === 'active' || v.state === 'inconsistent';
-      const cdBtnClass = 'cooldown-btn cd-pill' + (exhausted ? ' active' : '') + (v.state === 'ended' ? ' ended' : '')
+      const cls = 'cooldown-btn cd-pill' + (exhausted ? ' active' : '') + (v.state === 'ended' ? ' ended' : '')
         + (v.state === 'inconsistent' ? ' inconsistent' : '') + (p.pending ? ' confirming' : '');
+      return `<button class="${cls}" data-action="toggle-cooldown" data-acc="${escapeHtml(acc.id)}" data-svc="${escapeHtml(sid)}" data-cd-state="${v.state}" title="${escapeHtml(p.title)}">${escapeHtml(p.text)}</button>`;
+    }
+
+    // Ligne d'un service dans un compte déplié : nom (ouvre le service), étoile
+    // (favori) et pastille de cooldown.
+    function serviceRow(acc, id, svc, now) {
+      const exhausted = !CD.isAvailable(acc.cooldowns[svc.id], now, cdInfo(acc, svc.id));
       const open = OVCR.panes && OVCR.panes.isOpen ? OVCR.panes.isOpen(acc.id, svc.id) : false;
+      const fav = display.isFav(svc.id);
       // svc.id vient de SERVICES (valeurs sûres codées en dur). Les actions
       // passent par des data-* lus par la délégation d'événements (chantier A) :
       // plus aucune donnée n'est injectée dans un attribut onclick.
       return `
         <div class="svc-row${open ? ' is-open' : ''}">
           <button class="svc-btn ${svc.cssClass}${exhausted ? ' cooldown-active' : ''}" data-action="open-service" data-acc="${id}" data-svc="${svc.id}" title="Ouvrir ${escapeHtml(svc.name)} avec ${escapeHtml(acc.name)}"><span class="svc-dot"></span><span class="svc-btn__name">${escapeHtml(svc.name)}</span></button>
-          <button class="${cdBtnClass}" data-action="toggle-cooldown" data-acc="${id}" data-svc="${svc.id}" data-cd-state="${v.state}" title="${escapeHtml(p.title)}">${escapeHtml(p.text)}</button>
+          <button class="star-btn${fav ? ' on' : ''}" data-action="toggle-fav" data-svc="${svc.id}" aria-pressed="${fav}" title="${fav ? 'Retirer des favoris' : 'Mettre en favori (en tête des listes)'}"><span class="ic" data-icon="star"></span></button>
+          ${pillButtonHtml(acc, svc.id, now)}
         </div>`;
     }
+
+    // Services affichés d'un compte, dans l'ordre (favoris d'abord, sans les
+    // services masqués : services-ui.js, createDisplay).
+    const visibleServices = (acc) => display.order(acc.services).map(sid => SERVICES.find(s => s.id === sid)).filter(Boolean);
 
     // Rendu
     function renderAccounts() {
@@ -143,6 +157,8 @@
         ? [focused.getAttribute('data-action'), focused.getAttribute('data-acc'), focused.getAttribute('data-svc')] : null;
 
       const now = Date.now();
+      const othersCollapsed = display.othersCollapsed();
+      const hiddenCount = display.hiddenCount();
       container.innerHTML = state.accounts.map((acc, idx) => {
         // Toute donnée issue du compte (nom, email, profil, couleur) est saisie
         // par l'utilisateur -> échappée avant injection (chantier A).
@@ -151,10 +167,22 @@
         const id = escapeHtml(acc.id);
         const isActive = acc.id === state.activeAccountId;
         const isCollapsed = !state.expandedAccounts.has(acc.id);
-        // Résumé « N/14 » (services hors cooldown / total) : même test que updateStats
-        // (renderer/cooldowns.js) -> toujours synchro avec le tick des cooldowns.
-        const availCount = acc.services.filter(sid => CD.isAvailable(acc.cooldowns[sid], now, cdInfo(acc, sid))).length;
-        const services = acc.services.map(sid => SERVICES.find(s => s.id === sid)).filter(Boolean);
+        const services = visibleServices(acc);
+        // Résumé « N/14 » (services affichés hors cooldown / services affichés) :
+        // même test que updateStats (renderer/cooldowns.js).
+        const availCount = services.filter(svc => CD.isAvailable(acc.cooldowns[svc.id], now, cdInfo(acc, svc.id))).length;
+        const favs = services.filter(svc => display.isFav(svc.id));
+        const others = services.filter(svc => !display.isFav(svc.id));
+        // Favoris : une pastille par service, pleine = hors cooldown, vide = en cooldown.
+        const dots = favs.slice(0, 8).map(svc => {
+          const free = CD.isAvailable(acc.cooldowns[svc.id], now, cdInfo(acc, svc.id));
+          return `<i class="${svc.cssClass}${free ? '' : ' off'}" title="${escapeHtml(svc.name)} : ${free ? 'hors cooldown' : 'en cooldown'}"></i>`;
+        }).join('');
+        const rows = favs.length
+          ? `<div class="svc-sep">Favoris</div>${favs.map(svc => serviceRow(acc, id, svc, now)).join('')}`
+            + (others.length ? `<button class="svc-sep svc-sep--btn" data-action="toggle-others" aria-expanded="${!othersCollapsed}" title="${othersCollapsed ? 'Afficher' : 'Masquer'} les autres services (tous les comptes)"><span class="ic collapse-chevron${othersCollapsed ? ' is-closed' : ''}" data-icon="chevron-down"></span>Autres services · ${others.length}</button>` : '')
+            + (othersCollapsed ? '' : others.map(svc => serviceRow(acc, id, svc, now)).join(''))
+          : others.map(svc => serviceRow(acc, id, svc, now)).join('');
 
         // L'en-tête entier bascule le dépliage (data-action="toggle-collapse").
         // Modifier / Supprimer sont dans la partie dépliée, avec des libellés.
@@ -167,19 +195,21 @@
                 <div class="account-name"><span class="account-name__text">${escapeHtml(acc.name)}</span>${isActive ? '<span class="active-dot" title="Compte du dernier service ouvert"></span>' : ''}</div>
                 <div class="account-email">${escapeHtml(acc.email)} • ${escapeHtml(acc.profile)}</div>
               </div>
-              <span class="svc-summary ${availCount < acc.services.length ? 'has-cd' : ''}" title="${availCount} service(s) hors cooldown sur ${acc.services.length}">${availCount}/${acc.services.length}</span>
+              ${dots ? `<span class="minidots">${dots}</span>` : ''}
+              <span class="svc-summary ${availCount < services.length ? 'has-cd' : ''}" title="${availCount} service(s) hors cooldown sur ${services.length}">${availCount}/${services.length}</span>
             </div>
             <div class="services-wrap"><div class="services-inner">
-              <div class="svc-list">${services.map(svc => serviceRow(acc, id, svc, now)).join('')}</div>
+              <div class="svc-list">${rows}</div>
               <div class="account-actions">
                 <button class="link-btn" data-action="edit" data-acc="${id}"><span class="ic" data-icon="pen"></span> Modifier</button>
                 <button class="link-btn link-btn--danger" data-action="delete" data-acc="${id}"><span class="ic" data-icon="trash"></span> Supprimer</button>
+                <button class="link-btn" data-cmd="manage-services" title="Favoris et services masqués">${hiddenCount ? `${hiddenCount} masqué(s) · ` : ''}Services affichés…</button>
               </div>
             </div></div>
           </div>
         `;
       }).join('');
-      hydrateIcons(container); // remplit les icônes SVG (chevrons, modifier, supprimer)
+      hydrateIcons(container); // remplit les icônes SVG (chevrons, étoiles, modifier, supprimer)
       if (focusKey) {
         const [act, acc, svc] = focusKey;
         const again = [...container.querySelectorAll('[data-action]')].find(el => el.getAttribute('data-action') === act
@@ -190,20 +220,23 @@
       notifyRender();
     }
 
+    // Statistiques du pied de barre : comptes ayant au moins un service affiché
+    // hors cooldown, et services affichés hors cooldown (les services masqués
+    // ne comptent pas).
     function updateStats() {
       let activeAccounts = 0, availableIAs = 0;
       const now = Date.now();
       state.accounts.forEach(acc => {
         let hasAvailable = false;
-        acc.services.forEach(sid => {
+        display.order(acc.services).forEach(sid => {
           if (CD.isAvailable(acc.cooldowns[sid], now, cdInfo(acc, sid))) { availableIAs++; hasAvailable = true; }
         });
         if (hasAvailable) activeAccounts++;
       });
       document.getElementById('statActive').textContent = activeAccounts;
       document.getElementById('statAvailable').textContent = availableIAs;
-      // Oriente le chevron du bouton « Tout replier / déplier » selon l'état
-      // global (appelé dans les deux branches de renderAccounts, y c. liste vide).
+      // Libellé du bouton « Tout replier / déplier » selon l'état global
+      // (appelé dans les deux branches de renderAccounts, y c. liste vide).
       const allBtn = document.getElementById('btnToggleAllCards');
       if (allBtn) {
         const allCollapsed = state.accounts.length > 0 && state.accounts.every(a => !state.expandedAccounts.has(a.id));
@@ -236,6 +269,7 @@
         document.getElementById('accountModal').classList.remove('open');
         document.getElementById('deleteModal').classList.remove('open');
         document.getElementById('helpModal').classList.remove('open');
+        document.getElementById('servicesModal').classList.remove('open');
       }
       if (e.key === 'Enter' && document.getElementById('paletteOverlay').classList.contains('open')) {
         e.preventDefault();
@@ -448,7 +482,7 @@
       notifyRender();
     }
 
-    return { renderAccounts, saveCollapsed, refreshCooldownLabels, cdInfo, setCooldownEnd, pillFor, onRender };
+    return { renderAccounts, saveCollapsed, refreshCooldownLabels, cdInfo, setCooldownEnd, pillFor, onRender, pillButtonHtml };
   }
 
   OVCR.accountsUi = { init };

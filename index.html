@@ -47,12 +47,18 @@
     <button class="tb tb--icon" data-cmd="toggle-dashboard" title="Replier la barre des comptes"><span class="ic" data-icon="chevron-left"></span></button>
   </header>
 
+  <!-- Onglets : par compte (services du compte déplié) ou par service (tous les
+       comptes d'un service, hors cooldown d'abord). -->
   <div class="side-tools">
-    <span class="side-tools__title">Comptes</span><span class="side-tools__count" id="accountsCount">0</span>
+    <div class="seg seg--tabs" role="tablist" aria-label="Affichage de la barre">
+      <button class="seg__btn active" id="tabAccounts" role="tab" aria-selected="true" aria-controls="accountsList" data-cmd="sidebar-view" data-view="accounts" title="Par compte">Comptes <span class="tab-count" id="accountsCount">0</span></button>
+      <button class="seg__btn" id="tabServices" role="tab" aria-selected="false" aria-controls="servicesList" data-cmd="sidebar-view" data-view="services" tabindex="-1" title="Par service : quel compte a encore ce service hors cooldown ?">Services <span class="tab-count" id="servicesCount">0</span></button>
+    </div>
     <span class="topbar-spacer"></span>
     <button class="link-btn" id="btnToggleAllCards" data-cmd="toggle-all-cards" title="Afficher ou masquer les services de tous les comptes">Tout déplier</button>
   </div>
-  <div class="accounts-list" id="accountsList"></div>
+  <div class="accounts-list" id="accountsList" role="tabpanel" aria-labelledby="tabAccounts"></div>
+  <div class="accounts-list" id="servicesList" role="tabpanel" aria-labelledby="tabServices" hidden></div>
 
   <!-- Statistiques (ex-cartes « Comptes actifs » / « Hors cooldown ») : comptes
        ayant au moins un service hors cooldown, et services hors cooldown. -->
@@ -90,6 +96,7 @@
          btnImportAccounts) sont gardés sur les entrées. -->
     <div class="menu" id="moreMenu" role="menu" aria-label="Plus d'actions" hidden>
       <button class="menu__item" role="menuitem" id="btnCooldownRules" data-cmd="cooldown-rules"><span class="ic" data-icon="clock"></span><span class="menu__txt">Durées de cooldown…<small>Règle de chaque service (rappels : l'app ne lit pas les quotas)</small></span></button>
+      <button class="menu__item" role="menuitem" id="btnManageServices" data-cmd="manage-services"><span class="ic" data-icon="sliders"></span><span class="menu__txt">Services affichés…<small>Favoris en tête, services inutilisés masqués</small></span></button>
       <div class="menu__sep" role="separator"></div>
       <button class="menu__item" role="menuitem" id="btnExportAccounts" data-cmd="export-accounts"><span class="ic" data-icon="tray-export"></span><span class="menu__txt">Exporter les comptes…<small>Fichier en clair, sans cookies ni sessions</small></span></button>
       <button class="menu__item" role="menuitem" id="btnImportAccounts" data-cmd="import-accounts"><span class="ic" data-icon="tray-import"></span><span class="menu__txt">Importer des comptes…</span></button>
@@ -152,6 +159,17 @@
   </div>
 </div>
 
+<!-- Services affichés (1.13.0, renderer/services-ui.js) : favoris et services
+     masqués, appliqués tout de suite (préférences d'affichage seulement). -->
+<div class="modal-overlay" id="servicesModal">
+  <div class="modal modal--services" role="dialog" aria-modal="true" aria-labelledby="servicesModalTitle">
+    <div class="modal__title" id="servicesModalTitle">Services affichés</div>
+    <div class="transfer__info">Les favoris (★) passent en tête des listes et sur la ligne de chaque compte. Un service masqué disparaît des listes et des statistiques ; ses cooldowns et vos sessions sont conservés.</div>
+    <div class="sd-list" id="servicesModalList"></div>
+    <div class="modal__actions"><button class="btn btn--primary" data-cmd="close-services-modal">Fermer</button></div>
+  </div>
+</div>
+
 <!-- Modal Suppression -->
 <div class="modal-overlay" id="deleteModal">
   <div class="modal">
@@ -201,6 +219,7 @@
 <script src="renderer/layout.js"></script>
 <script src="renderer/storage-ui.js"></script>
 <script src="renderer/transfer-ui.js"></script>
+<script src="renderer/services-ui.js"></script>
 <script src="renderer/accounts-ui.js"></script>
 <script src="renderer/cooldown-rules-ui.js"></script>
 <script src="renderer/panes.js"></script>

@@ -109,8 +109,11 @@ async function initApp() {
   // Liste des comptes (renderer/accounts-ui.js) : cartes et repli, statistiques,
   // cooldowns, palette Ctrl+K, fenêtres d'ajout / modification / suppression.
   // Définit les fonctions window.* correspondantes (boutons, délégation).
-  const accountsUi = OVCR.accountsUi.init({ SERVICES, CD, prefs, saveAccounts, ensureWritable });
-  const { renderAccounts, saveCollapsed, refreshCooldownLabels, cdInfo, setCooldownEnd, pillFor, onRender } = accountsUi;
+  // Services affichés (1.13.0, renderer/services-ui.js) : favoris et services
+  // masqués, préférences d'affichage seulement.
+  const display = OVCR.servicesUi.createDisplay({ prefs, SERVICES });
+  const accountsUi = OVCR.accountsUi.init({ SERVICES, CD, prefs, saveAccounts, ensureWritable, display });
+  const { renderAccounts, saveCollapsed, refreshCooldownLabels, cdInfo, setCooldownEnd, pillFor, onRender, pillButtonHtml } = accountsUi;
 
   migrateOldAccounts();
 
@@ -154,6 +157,10 @@ async function initApp() {
   // cooldown suit la liste des comptes (pillFor, onRender).
   OVCR.panes.init({ api, SERVICES, renderAccounts, saveCollapsed, pillFor, onAccountsRender: onRender });
 
+  // Onglets Comptes / Services de la barre latérale, vue « Services » et
+  // fenêtre « Services affichés… » (renderer/services-ui.js, 1.13.0).
+  OVCR.servicesUi.init({ SERVICES, CD, prefs, display, cdInfo, pillButtonHtml, onAccountsRender: onRender, renderAccounts });
+
   // Mise en page (renderer/layout.js) : définit toggleDashboard, toggleExplorer
   // et toggleIdePanel (boutons), et le redimensionnement des colonnes.
   const layout = OVCR.layout.init({ prefs });
@@ -174,36 +181,46 @@ async function initApp() {
   // d'attributs onclick. On écoute UN seul clic sur chaque conteneur STABLE et
   // on lit l'action + les identifiants dans les data-*. Le vecteur d'injection
   // (valeur utilisateur interpolée dans un onclick) disparaît complètement.
-  document.getElementById('accountsList').addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-action]');
-    if (!btn) return;
-    const accId = btn.getAttribute('data-acc');
-    const svcId = btn.getAttribute('data-svc');
-    switch (btn.getAttribute('data-action')) {
-      case 'add':             openModal(); break;
-      case 'open-service':    openService(accId, svcId); break;
-      case 'toggle-cooldown': toggleCooldown(accId, svcId); break;
-      case 'edit':            openModal(accId); break;
-      case 'delete':          openDeleteModal(accId); break;
-      case 'toggle-collapse': toggleCardCollapse(accId); break;
-    }
-  });
-  // En-tête d'un compte au clavier (1.13.0) : Entrée ou Espace le déplie / replie.
-  document.getElementById('accountsList').addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter' && e.key !== ' ') return;
-    const head = e.target.closest('[data-action="toggle-collapse"]');
-    if (!head || head !== e.target) return;
-    e.preventDefault();
-    toggleCardCollapse(head.getAttribute('data-acc')); // le focus est conservé par renderAccounts
-  });
-  // Clic droit sur un bouton de cooldown (ou touche Menu) : saisir l'échéance
-  // indiquée par le service (1.12.0).
-  document.getElementById('accountsList').addEventListener('contextmenu', (e) => {
-    const btn = e.target.closest('[data-action="toggle-cooldown"]');
-    if (!btn) return;
-    e.preventDefault();
-    openCooldownEnd(btn.getAttribute('data-acc'), btn.getAttribute('data-svc'));
-  });
+  // Liste des comptes et vue « Services » (1.13.0) : mêmes actions.
+  for (const listId of ['accountsList', 'servicesList']) {
+    const list = document.getElementById(listId);
+    list.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      const accId = btn.getAttribute('data-acc');
+      const svcId = btn.getAttribute('data-svc');
+      switch (btn.getAttribute('data-action')) {
+        case 'add':             openModal(); break;
+        case 'open-service':    openService(accId, svcId); break;
+        case 'toggle-cooldown': toggleCooldown(accId, svcId); break;
+        case 'edit':            openModal(accId); break;
+        case 'delete':          openDeleteModal(accId); break;
+        case 'toggle-collapse': toggleCardCollapse(accId); break;
+        // 1.13.0 : favoris, groupe « Autres services », service déplié (vue Services)
+        case 'toggle-fav':      display.toggleFav(svcId); break;
+        case 'toggle-others':   display.toggleOthers(); break;
+        case 'toggle-service':  toggleServiceGroup(svcId); break;
+      }
+    });
+    // En-tête d'un compte ou d'un service au clavier (1.13.0) : Entrée ou
+    // Espace le déplie / replie (le focus est conservé par le rendu).
+    list.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const head = e.target.closest('[data-action="toggle-collapse"], [data-action="toggle-service"]');
+      if (!head || head !== e.target) return;
+      e.preventDefault();
+      if (head.getAttribute('data-action') === 'toggle-service') toggleServiceGroup(head.getAttribute('data-svc'));
+      else toggleCardCollapse(head.getAttribute('data-acc'));
+    });
+    // Clic droit sur un bouton de cooldown (ou touche Menu) : saisir l'échéance
+    // indiquée par le service (1.12.0).
+    list.addEventListener('contextmenu', (e) => {
+      const btn = e.target.closest('[data-action="toggle-cooldown"]');
+      if (!btn) return;
+      e.preventDefault();
+      openCooldownEnd(btn.getAttribute('data-acc'), btn.getAttribute('data-svc'));
+    });
+  }
 
   document.getElementById('paletteResults').addEventListener('click', (e) => {
     const item = e.target.closest('[data-acc]');
@@ -245,7 +262,10 @@ async function initApp() {
     // 1.13.0 : barre du haut et menu « … »
     'open-palette':     () => openPalette(),
     'toggle-menu':      () => toggleMoreMenu(),
-    'open-diagnostic':  () => { openHelpModal(); showDiagnostic(); }
+    'open-diagnostic':  () => { openHelpModal(); showDiagnostic(); },
+    'sidebar-view':     (el) => setSidebarView(el.getAttribute('data-view')),
+    'manage-services':  () => openServicesDisplay(),
+    'close-services-modal': () => closeServicesDisplay()
   };
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-cmd]');

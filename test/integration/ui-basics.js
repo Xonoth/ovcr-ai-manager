@@ -238,9 +238,9 @@ scenario('Interface : palette, vue scindée, repli, comptes, préférences', {
   await cmd('toggle-menu');
   check('menu « … » ouvert, focus sur la 1re entrée', await menuOpen() && await js('document.activeElement === document.querySelector("#moreMenu .menu__item")'));
   const entries = await js('[...document.querySelectorAll("#moreMenu .menu__item")].map(b => b.getAttribute("data-cmd") + "|" + b.querySelector(".menu__txt").firstChild.textContent.trim())');
-  check('menu : durées, export, import, diagnostic, autorisations, avec libellés', JSON.stringify(entries.map(e => e.split('|')[0])) === JSON.stringify(['cooldown-rules', 'export-accounts', 'import-accounts', 'open-diagnostic', 'reset-permissions']) && entries.every(e => e.split('|')[1].length > 5), entries);
+  check('menu : durées, services affichés, export, import, diagnostic, autorisations, avec libellés', JSON.stringify(entries.map(e => e.split('|')[0])) === JSON.stringify(['cooldown-rules', 'manage-services', 'export-accounts', 'import-accounts', 'open-diagnostic', 'reset-permissions']) && entries.every(e => e.split('|')[1].length > 5), entries);
   await js('document.querySelector("#moreMenu").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })); true');
-  check('menu : flèche bas -> entrée suivante', await js('document.activeElement && document.activeElement.id === "btnExportAccounts"'));
+  check('menu : flèche bas -> entrée suivante', await js('document.activeElement && document.activeElement.id === "btnManageServices"'));
   await js('document.querySelector("#moreMenu").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true })); document.querySelector("#moreMenu").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true })); true');
   check('menu : flèche haut depuis la 1re entrée -> dernière', await js('document.activeElement && document.activeElement.getAttribute("data-cmd") === "reset-permissions"'));
   await key('Escape');
