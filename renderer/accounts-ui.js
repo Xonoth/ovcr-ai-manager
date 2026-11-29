@@ -58,49 +58,75 @@
       }
     }
 
-    // Vue compacte : ids des comptes dont la grille de services est repliée.
-    // Une valeur absente/illisible retombe sur le défaut = tout déplié.
-    const COLLAPSED_KEY = 'collapsed_accounts';
+    // Comptes dépliés (1.13.0) : la liste est COMPACTE par défaut, une ligne
+    // par compte ; seuls les comptes dépliés montrent leurs services. Clé
+    // `expanded_accounts` (ids). L'ancienne clé `collapsed_accounts` (≤ 1.12.0,
+    // tout déplié par défaut) n'est ni lue ni effacée : un retour en 1.12.0
+    // retrouve son propre état.
+    const EXPANDED_KEY = 'expanded_accounts';
     try {
-      const saved = JSON.parse(prefs.get(COLLAPSED_KEY) || '[]');
-      if (Array.isArray(saved)) state.collapsedAccounts = new Set(saved.filter(x => typeof x === 'string'));
-    } catch (e) { console.warn('[prefs] états de repli ignorés :', e.message); }
+      const saved = JSON.parse(prefs.get(EXPANDED_KEY) || '[]');
+      if (Array.isArray(saved)) state.expandedAccounts = new Set(saved.filter(x => typeof x === 'string'));
+    } catch (e) { console.warn('[prefs] comptes dépliés ignorés :', e.message); }
 
-    // Écrit l'état de repli en purgeant les ids de comptes supprimés
+    // Écrit l'état de dépliage en purgeant les ids de comptes supprimés
     // (la clé ne grossit pas indéfiniment au fil des suppressions).
     function saveCollapsed() {
-      state.collapsedAccounts = new Set([...state.collapsedAccounts].filter(id => state.accounts.some(a => a.id === id)));
-      prefs.set(COLLAPSED_KEY, JSON.stringify([...state.collapsedAccounts]));
+      state.expandedAccounts = new Set([...state.expandedAccounts].filter(id => state.accounts.some(a => a.id === id)));
+      prefs.set(EXPANDED_KEY, JSON.stringify([...state.expandedAccounts]));
     }
 
     window.toggleCardCollapse = function(accId) {
       if (!state.accounts.some(a => a.id === accId)) return; // garde : id obsolète
-      if (state.collapsedAccounts.has(accId)) state.collapsedAccounts.delete(accId);
-      else state.collapsedAccounts.add(accId);
+      if (state.expandedAccounts.has(accId)) state.expandedAccounts.delete(accId);
+      else state.expandedAccounts.add(accId);
       saveCollapsed();
       renderAccounts();
     }
 
-    // Bascule globale : s'il reste au moins une carte dépliée on replie tout,
-    // sinon on déplie tout. Idempotent sur les cartes déjà dans l'état cible.
+    // Bascule globale : s'il reste au moins un compte déplié on replie tout,
+    // sinon on déplie tout. Idempotent sur les comptes déjà dans l'état cible.
     window.toggleAllCards = function() {
       if (state.accounts.length === 0) return;
-      const anyExpanded = state.accounts.some(a => !state.collapsedAccounts.has(a.id));
-      if (anyExpanded) state.accounts.forEach(a => state.collapsedAccounts.add(a.id));
-      else state.collapsedAccounts.clear();
+      const anyExpanded = state.accounts.some(a => state.expandedAccounts.has(a.id));
+      if (anyExpanded) state.expandedAccounts.clear();
+      else state.accounts.forEach(a => state.expandedAccounts.add(a.id));
       saveCollapsed();
       renderAccounts();
+    }
+
+    // Ligne d'un service dans un compte déplié : nom (ouvre le service) et
+    // pastille de cooldown (marquer, annuler en 2 clics, clic droit =
+    // échéance). Classes et data-* gardés de la 1.12.0 (svc-btn, cooldown-btn,
+    // data-action, data-cd-state) : délégation et tests inchangés.
+    function serviceRow(acc, id, svc, now) {
+      const v = CD.view(acc.cooldowns[svc.id], now, cdInfo(acc, svc.id));
+      const p = pillFor(acc, svc.id);
+      const exhausted = v.state === 'active' || v.state === 'inconsistent';
+      const cdBtnClass = 'cooldown-btn cd-pill' + (exhausted ? ' active' : '') + (v.state === 'ended' ? ' ended' : '')
+        + (v.state === 'inconsistent' ? ' inconsistent' : '') + (p.pending ? ' confirming' : '');
+      const open = OVCR.panes && OVCR.panes.isOpen ? OVCR.panes.isOpen(acc.id, svc.id) : false;
+      // svc.id vient de SERVICES (valeurs sûres codées en dur). Les actions
+      // passent par des data-* lus par la délégation d'événements (chantier A) :
+      // plus aucune donnée n'est injectée dans un attribut onclick.
+      return `
+        <div class="svc-row${open ? ' is-open' : ''}">
+          <button class="svc-btn ${svc.cssClass}${exhausted ? ' cooldown-active' : ''}" data-action="open-service" data-acc="${id}" data-svc="${svc.id}" title="Ouvrir ${escapeHtml(svc.name)} avec ${escapeHtml(acc.name)}"><span class="svc-dot"></span><span class="svc-btn__name">${escapeHtml(svc.name)}</span></button>
+          <button class="${cdBtnClass}" data-action="toggle-cooldown" data-acc="${id}" data-svc="${svc.id}" data-cd-state="${v.state}" title="${escapeHtml(p.title)}">${escapeHtml(p.text)}</button>
+        </div>`;
     }
 
     // Rendu
     function renderAccounts() {
       const container = document.getElementById('accountsList');
+      const count = document.getElementById('accountsCount');
+      if (count) count.textContent = state.accounts.length;
       if (state.accounts.length === 0) {
         // État vide : appel à l'action pour créer un premier compte. Le bouton
         // porte data-action="add" -> géré par la délégation (aucun onclick, aucune
         // donnée utilisateur ici de toute façon).
         container.innerHTML = `
-          <div style="text-align:center; padding:40px 20px; color:var(--fg-dim); display:flex; flex-direction:column; align-items:center; gap:16px;">
+          <div class="accounts-empty">
             <div>Aucun compte pour l'instant.</div>
             <button class="btn btn--primary" data-action="add"><span class="ic" data-icon="plus"></span> Créer mon premier compte</button>
           </div>`;
@@ -110,6 +136,13 @@
         return;
       }
 
+      // Focus clavier conservé à travers le rendu (le HTML est recréé) : même
+      // action, même compte, même service.
+      const focused = container.contains(document.activeElement) ? document.activeElement : null;
+      const focusKey = focused && focused.getAttribute('data-action')
+        ? [focused.getAttribute('data-action'), focused.getAttribute('data-acc'), focused.getAttribute('data-svc')] : null;
+
+      const now = Date.now();
       container.innerHTML = state.accounts.map((acc, idx) => {
         // Toute donnée issue du compte (nom, email, profil, couleur) est saisie
         // par l'utilisateur -> échappée avant injection (chantier A).
@@ -117,59 +150,42 @@
         const color = escapeHtml(acc.color || COLORS[idx % COLORS.length]);
         const id = escapeHtml(acc.id);
         const isActive = acc.id === state.activeAccountId;
-        const isCollapsed = state.collapsedAccounts.has(acc.id);
-        // Résumé « N/14 » (services hors cooldown / total) de la carte repliée : même test que updateStats
+        const isCollapsed = !state.expandedAccounts.has(acc.id);
+        // Résumé « N/14 » (services hors cooldown / total) : même test que updateStats
         // (renderer/cooldowns.js) -> toujours synchro avec le tick des cooldowns.
-        const now = Date.now();
         const availCount = acc.services.filter(sid => CD.isAvailable(acc.cooldowns[sid], now, cdInfo(acc, sid))).length;
+        const services = acc.services.map(sid => SERVICES.find(s => s.id === sid)).filter(Boolean);
 
-        const servicesHtml = acc.services.map(sid => {
-          const svc = SERVICES.find(s => s.id === sid);
-          if (!svc) return '';
-          const v = CD.view(acc.cooldowns[sid], now, cdInfo(acc, sid));
-          const pending = isResetPending(acc.id, sid);
-          const exhausted = v.state === 'active' || v.state === 'inconsistent';
-          const btnClass = exhausted ? `${svc.cssClass} cooldown-active` : svc.cssClass;
-          const cdBtnClass = 'cooldown-btn' + (exhausted ? ' active' : '') + (v.state === 'ended' ? ' ended' : '')
-            + (v.state === 'inconsistent' ? ' inconsistent' : '') + (pending ? ' confirming' : '');
-          const cdText = pending ? 'Confirmer ?' : v.text;
-          const cdTitle = pending ? 'Cliquer de nouveau pour annuler ce cooldown (sinon rien ne change).' : v.title;
-          // svc.id vient de SERVICES (valeurs sûres codées en dur). Les actions
-          // passent par des data-* lus par la délégation d'événements (chantier A) :
-          // plus aucune donnée n'est injectée dans un attribut onclick.
-          return `
-            <div class="service-column">
-              <button class="svc-btn ${btnClass}" data-action="open-service" data-acc="${id}" data-svc="${svc.id}"${svc.shortName ? ` title="${escapeHtml(svc.name)}"` : ''}>${escapeHtml(svc.shortName || svc.name)}</button>
-              <button class="${cdBtnClass}" data-action="toggle-cooldown" data-acc="${id}" data-svc="${svc.id}" data-cd-state="${v.state}" title="${escapeHtml(cdTitle)}">${escapeHtml(cdText)}</button>
-            </div>
-          `;
-        }).join('');
-
-        // Le header entier bascule le repli (data-action="toggle-collapse") :
-        // les boutons éditer/supprimer imbriqués portent leur propre data-action,
-        // que closest() résout en priorité -> aucun conflit de clic.
+        // L'en-tête entier bascule le dépliage (data-action="toggle-collapse").
+        // Modifier / Supprimer sont dans la partie dépliée, avec des libellés.
         return `
           <div class="account-card ${isActive ? 'active' : ''} ${isCollapsed ? 'collapsed' : ''}">
-            <div class="account-header" data-action="toggle-collapse" data-acc="${id}">
+            <div class="account-header" data-action="toggle-collapse" data-acc="${id}" role="button" tabindex="0" aria-expanded="${!isCollapsed}" title="${isCollapsed ? 'Afficher' : 'Masquer'} les services de ce compte">
+              <span class="ic collapse-chevron" data-icon="chevron-down"></span>
               <div class="account-avatar" style="background:${color}">${initials}</div>
               <div class="account-info">
-                <div class="account-name">${escapeHtml(acc.name)} ${isActive ? '<span class="active-dot"></span>' : ''}</div>
+                <div class="account-name"><span class="account-name__text">${escapeHtml(acc.name)}</span>${isActive ? '<span class="active-dot" title="Compte du dernier service ouvert"></span>' : ''}</div>
                 <div class="account-email">${escapeHtml(acc.email)} • ${escapeHtml(acc.profile)}</div>
               </div>
-              <div class="account-actions">
-                <button class="btn btn--icon" data-action="edit" data-acc="${id}"><span class="ic" data-icon="pen"></span></button>
-                <button class="btn btn--icon" data-action="delete" data-acc="${id}"><span class="ic" data-icon="trash" style="color:var(--danger)"></span></button>
-              </div>
               <span class="svc-summary ${availCount < acc.services.length ? 'has-cd' : ''}" title="${availCount} service(s) hors cooldown sur ${acc.services.length}">${availCount}/${acc.services.length}</span>
-              <span class="ic collapse-chevron" data-icon="chevron-down" title="Replier / déplier"></span>
             </div>
             <div class="services-wrap"><div class="services-inner">
-              <div class="services-grid">${servicesHtml}</div>
+              <div class="svc-list">${services.map(svc => serviceRow(acc, id, svc, now)).join('')}</div>
+              <div class="account-actions">
+                <button class="link-btn" data-action="edit" data-acc="${id}"><span class="ic" data-icon="pen"></span> Modifier</button>
+                <button class="link-btn link-btn--danger" data-action="delete" data-acc="${id}"><span class="ic" data-icon="trash"></span> Supprimer</button>
+              </div>
             </div></div>
           </div>
         `;
       }).join('');
-      hydrateIcons(container); // remplit les icônes SVG des boutons éditer/supprimer
+      hydrateIcons(container); // remplit les icônes SVG (chevrons, modifier, supprimer)
+      if (focusKey) {
+        const [act, acc, svc] = focusKey;
+        const again = [...container.querySelectorAll('[data-action]')].find(el => el.getAttribute('data-action') === act
+          && el.getAttribute('data-acc') === acc && el.getAttribute('data-svc') === svc);
+        if (again) again.focus({ preventScroll: true });
+      }
       updateStats();
       notifyRender();
     }
@@ -189,7 +205,12 @@
       // Oriente le chevron du bouton « Tout replier / déplier » selon l'état
       // global (appelé dans les deux branches de renderAccounts, y c. liste vide).
       const allBtn = document.getElementById('btnToggleAllCards');
-      if (allBtn) allBtn.classList.toggle('all-collapsed', state.accounts.length > 0 && state.accounts.every(a => state.collapsedAccounts.has(a.id)));
+      if (allBtn) {
+        const allCollapsed = state.accounts.length > 0 && state.accounts.every(a => !state.expandedAccounts.has(a.id));
+        allBtn.classList.toggle('all-collapsed', allCollapsed);
+        allBtn.textContent = allCollapsed ? 'Tout déplier' : 'Tout replier';
+        allBtn.hidden = state.accounts.length === 0;
+      }
     }
 
     // Annulation d'un cooldown actif (ou incohérent) en DEUX clics : le 1er arme
@@ -328,12 +349,15 @@
         Object.assign(acc, { name, email, profile });
         showToast('Compte mis à jour');
       } else {
+        const newId = 'acc_' + Date.now();
         state.accounts.push({
-          id: 'acc_' + Date.now(), name, email, profile,
+          id: newId, name, email, profile,
           color: COLORS[state.accounts.length % COLORS.length],
           services: SERVICES.map(s => s.id),
           cooldowns: Object.fromEntries(SERVICES.map(s => [s.id, 0]))
         });
+        state.expandedAccounts.add(newId); // le nouveau compte s'affiche déplié
+        saveCollapsed();
         showToast('Compte ajouté');
       }
       saveAccounts(state.accounts); // écrit + backup de la génération précédente (chantier C)

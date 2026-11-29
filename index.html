@@ -37,32 +37,28 @@
   </div>
 </div>
 
-<!-- Dashboard -->
-<aside class="dashboard" id="dashboard">
-  <header class="header">
-    <div class="header__brand">
-      <div class="header__icon"><span class="ic" data-icon="bolt"></span></div>
-      <div>
-        <div class="header__title">[OVCR] AI Manager</div>
-        <div class="header__subtitle">Ctrl+K</div>
-      </div>
-    </div>
-    <div class="collapse-arrow" data-cmd="toggle-dashboard" title="Réduire"><span class="ic" data-icon="chevron-left"></span></div>
+<!-- Barre des comptes (1.13.0) : en-tête court, une ligne par compte (services
+     visibles quand le compte est déplié), statistiques en pied de barre. -->
+<aside class="dashboard" id="dashboard" aria-label="Comptes">
+  <header class="side-head">
+    <span class="side-head__logo" aria-hidden="true"><span class="ic" data-icon="bolt"></span></span>
+    <span class="side-head__brand">AI Manager <b>OVCR</b></span>
+    <button class="btn-sm" data-cmd="add-account" title="Ajouter un compte"><span class="ic" data-icon="plus"></span>Compte</button>
+    <button class="tb tb--icon" data-cmd="toggle-dashboard" title="Replier la barre des comptes"><span class="ic" data-icon="chevron-left"></span></button>
   </header>
 
-  <div class="stats">
-    <div class="stat-card"><div class="stat-card__label">Comptes actifs</div><div class="stat-card__value" style="color: var(--accent)" id="statActive">0</div></div>
-    <div class="stat-card"><div class="stat-card__label" title="Services sans cooldown marqué. L'app ne connaît pas l'état réel des quotas.">Hors cooldown</div><div class="stat-card__value" style="color: var(--rose)" id="statAvailable">0</div></div>
-  </div>
-
-  <div class="section-title section-title--accounts">
-    <span>Comptes enregistrés</span>
-    <div style="display:flex; gap:6px;">
-      <button class="btn btn--icon" id="btnToggleAllCards" data-cmd="toggle-all-cards" title="Tout replier / Tout déplier"><span class="ic" data-icon="chevron-down"></span></button>
-      <button class="btn btn--icon" data-cmd="add-account" title="Ajouter un compte"><span class="ic" data-icon="plus"></span></button>
-    </div>
+  <div class="side-tools">
+    <span class="side-tools__title">Comptes</span><span class="side-tools__count" id="accountsCount">0</span>
+    <span class="topbar-spacer"></span>
+    <button class="link-btn" id="btnToggleAllCards" data-cmd="toggle-all-cards" title="Afficher ou masquer les services de tous les comptes">Tout déplier</button>
   </div>
   <div class="accounts-list" id="accountsList"></div>
+
+  <!-- Statistiques (ex-cartes « Comptes actifs » / « Hors cooldown ») : comptes
+       ayant au moins un service hors cooldown, et services hors cooldown. -->
+  <footer class="side-foot" id="sideStats" title="Services sans cooldown marqué. L'app ne connaît pas l'état réel des quotas.">
+    <span><b id="statActive">0</b> comptes actifs</span><span aria-hidden="true">·</span><span><b id="statAvailable">0</b> hors cooldown</span>
+  </footer>
 </aside>
 
 <!-- Workspace -->

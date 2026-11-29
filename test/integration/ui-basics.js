@@ -41,6 +41,8 @@ scenario('Interface : palette, vue scindée, repli, comptes, préférences', {
 
   // ===== Démarrage =====
   check('deux comptes affichés', await js('document.querySelectorAll("#accountsList .account-card").length') === 2);
+  check('liste compacte : comptes repliés par défaut, une ligne chacun (1.13.0)', JSON.stringify(await collapsed()) === '[true,true]' && await js('[...document.querySelectorAll("#accountsList .account-card")].every(c => c.getBoundingClientRect().height <= 44)'));
+  check('bouton global « Tout déplier »', await js('document.getElementById("btnToggleAllCards").textContent') === 'Tout déplier');
   check(`services complétés au démarrage (${SERVICE_COUNT} par compte)`, (await stored()).every(a => a.services.length === SERVICE_COUNT));
   check(`statistiques : 2 comptes actifs, ${2 * SERVICE_COUNT} services hors cooldown`, await js('document.getElementById("statActive").textContent + "/" + document.getElementById("statAvailable").textContent') === `2/${2 * SERVICE_COUNT}`);
 
@@ -166,7 +168,13 @@ scenario('Interface : palette, vue scindée, repli, comptes, préférences', {
   await cmd('toggle-all-cards');
   await cmd('toggle-all-cards');
   check('« Tout replier » puis « Tout déplier »', JSON.stringify(await collapsed()) === '[false,false]' && !(await js('document.getElementById("btnToggleAllCards").classList.contains("all-collapsed")')));
-  await action('toggle-collapse', 'acc_2');
+  check('bouton global « Tout replier » quand un compte est déplié', await js('document.getElementById("btnToggleAllCards").textContent') === 'Tout replier');
+  // Au clavier : Entrée sur l'en-tête d'un compte le replie, le focus reste dessus.
+  await js(`document.querySelector('#accountsList [data-action="toggle-collapse"][data-acc="acc_2"]').focus(); true`);
+  await js('document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); true');
+  check('Entrée sur l\'en-tête : compte replié, focus conservé, aria-expanded à jour', JSON.stringify(await collapsed()) === '[false,true]'
+    && await js('document.activeElement && document.activeElement.getAttribute("data-acc") === "acc_2" && document.activeElement.getAttribute("aria-expanded") === "false"'));
+  check('ancienne clé « collapsed_accounts » jamais écrite (retour en 1.12.0 possible)', await js('localStorage.getItem("collapsed_accounts")') === null);
 
   // ===== Ajout d'un compte =====
   await cmd('add-account');
@@ -194,6 +202,7 @@ scenario('Interface : palette, vue scindée, repli, comptes, préférences', {
   check('fenêtre refermée, toast « Compte ajouté »', !(await js('document.getElementById("accountModal").classList.contains("open")')) && (await toasts()).some(t => /Compte ajouté/.test(t)));
   check('nom affiché tel quel (HTML échappé)', await js('[...document.querySelectorAll(".account-name")].some(n => n.textContent.includes("Nouveau <b>")) && !document.querySelector(".account-name b")'));
   check('statistiques mises à jour (3 comptes)', await js('document.getElementById("statActive").textContent') === '3');
+  check('nouveau compte affiché déplié', JSON.stringify(await collapsed()) === '[false,true,false]' && JSON.parse(await js('localStorage.getItem("expanded_accounts")')).includes(added.id));
 
   // ===== Modification =====
   await action('edit', 'acc_2');
@@ -210,7 +219,6 @@ scenario('Interface : palette, vue scindée, repli, comptes, préférences', {
   await cmd('close-modal');
 
   // ===== Suppression =====
-  await action('toggle-collapse', added.id);
   await action('delete', added.id);
   check('« Supprimer » : confirmation avec nom et e-mail',
     await js('document.getElementById("deleteModal").classList.contains("open") && /Nouveau <b>/.test(document.getElementById("deleteDesc").textContent) && /n@exemple\\.test/.test(document.getElementById("deleteDesc").textContent)'));
@@ -222,7 +230,7 @@ scenario('Interface : palette, vue scindée, repli, comptes, préférences', {
   await delay(300);
   check('suppression enregistrée', (await stored()).map(a => a.id).join() === 'acc_1,acc_2');
   check('fenêtre refermée, toast « Compte supprimé »', !(await js('document.getElementById("deleteModal").classList.contains("open")')) && (await toasts()).some(t => /Compte supprimé/.test(t)));
-  check('état de repli purgé du compte supprimé', JSON.parse(await js('localStorage.getItem("collapsed_accounts")')).join() === 'acc_2', await js('localStorage.getItem("collapsed_accounts")'));
+  check('comptes dépliés : le compte supprimé est purgé', JSON.parse(await js('localStorage.getItem("expanded_accounts")')).join() === 'acc_1', await js('localStorage.getItem("expanded_accounts")'));
 
   // ===== Menu « … » (1.13.0) =====
   const menuOpen = () => js('!document.getElementById("moreMenu").hidden && document.getElementById("btnMore").getAttribute("aria-expanded") === "true"');

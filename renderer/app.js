@@ -62,9 +62,9 @@ async function initApp() {
   const CD = window.OVCRCooldowns;
   if (!CD) throw new Error('module renderer/cooldowns.js non chargé');
 
-  // shortName (facultatif) : libellé du bouton de la carte quand le nom ne
-  // tient pas dans sa colonne (le nom complet reste dans l'infobulle, la
-  // palette, l'aide et les panneaux).
+  // shortName (facultatif) : libellé là où la place manque. Depuis la 1.13.0,
+  // l'en-tête d'un panneau (le nom complet reste dans son infobulle) ; la
+  // liste des comptes, la palette et l'aide affichent le nom complet.
   const SERVICES = [
     { id: 'claude', name: 'Claude', url: 'https://claude.ai/new', cssClass: 'svc-claude' },
     { id: 'chatgpt', name: 'ChatGPT', url: 'https://chatgpt.com/', cssClass: 'svc-chatgpt' },
@@ -187,6 +187,14 @@ async function initApp() {
       case 'delete':          openDeleteModal(accId); break;
       case 'toggle-collapse': toggleCardCollapse(accId); break;
     }
+  });
+  // En-tête d'un compte au clavier (1.13.0) : Entrée ou Espace le déplie / replie.
+  document.getElementById('accountsList').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const head = e.target.closest('[data-action="toggle-collapse"]');
+    if (!head || head !== e.target) return;
+    e.preventDefault();
+    toggleCardCollapse(head.getAttribute('data-acc')); // le focus est conservé par renderAccounts
   });
   // Clic droit sur un bouton de cooldown (ou touche Menu) : saisir l'échéance
   // indiquée par le service (1.12.0).

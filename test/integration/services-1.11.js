@@ -72,14 +72,18 @@ scenario('Services 1.11.0 : rattachement aux comptes 1.10.0, boutons, palette, p
   check('relancement : aucun service doublé, mêmes cooldowns', JSON.stringify(again) === JSON.stringify(accs), { avant: accs, après: again });
 
   // ===== Boutons des cartes =====
+  // 1.13.0 : une ligne par service dans le compte déplié, nom complet (la
+  // ligne a la place), couleur du service sur sa pastille.
+  await js('document.querySelector(\'[data-cmd="toggle-all-cards"]\').click(); true'); // tout déplier
+  check('comptes dépliés', await js('document.querySelectorAll("#accountsList .account-card.collapsed").length === 0'));
   for (const s of NEW) {
-    const b = await js(`(() => { const b = document.querySelector('#accountsList [data-action="open-service"][data-acc="acc_1"][data-svc="${s.id}"]'); return b && { text: b.textContent, title: b.title, cls: b.className, color: getComputedStyle(b).color }; })()`);
-    check(`${s.name} : bouton « ${s.label || s.name} » sur la carte, classe svc-${s.id}, couleur ${s.color}`, b && b.text === (s.label || s.name) && b.title === (s.label ? s.name : '') && b.cls.includes('svc-' + s.id) && b.color === s.color, b);
+    const b = await js(`(() => { const b = document.querySelector('#accountsList [data-action="open-service"][data-acc="acc_1"][data-svc="${s.id}"]'); return b && { text: b.textContent, title: b.title, cls: b.className, color: getComputedStyle(b.querySelector('.svc-dot')).backgroundColor, visible: b.getBoundingClientRect().height > 0 }; })()`);
+    check(`${s.name} : ligne « ${s.name} » dans le compte, classe svc-${s.id}, pastille ${s.color}`, b && b.text === s.name && b.title === `Ouvrir ${s.name} avec Compte 1` && b.cls.includes('svc-' + s.id) && b.color === s.color && b.visible, b);
   }
-  const overflow = await js('[...document.querySelectorAll("#accountsList .svc-btn, #accountsList .cooldown-btn")].filter(b => b.scrollWidth > b.clientWidth + 1).map(b => b.textContent)');
-  check('aucun libellé de bouton tronqué (14 services)', overflow.length === 0, overflow);
+  const overflow = await js('[...document.querySelectorAll("#accountsList .svc-btn__name, #accountsList .cooldown-btn")].filter(b => b.scrollWidth > b.clientWidth + 1).map(b => b.textContent)');
+  check('aucun libellé tronqué (14 services, pastilles comprises)', overflow.length === 0, overflow);
   const counts = await js('[...document.querySelectorAll("#accountsList .account-card")].map(c => c.querySelectorAll(".svc-btn").length)');
-  check('14 boutons de service par carte', counts.length === 2 && counts.every(n => n === 14), counts);
+  check('14 lignes de service par compte', counts.length === 2 && counts.every(n => n === 14), counts);
 
   // ===== Palette Ctrl+K =====
   // La palette filtre par nom ou e-mail de compte (pas par service) : les

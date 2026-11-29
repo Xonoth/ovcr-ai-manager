@@ -31,12 +31,14 @@ scenario('Cooldowns : états, confirmation, persistance, réactivation automatiq
   check('actif : décompte « ⏳ 1h 5xm » / 2h, service grisé', /^⏳ (1h 5\dm|2h 00m)$/.test(a.text) && a.state === 'active' && a.svcExhausted, a);
   check('actif : infobulle « marqué manuellement » avec heure de fin', /manuellement/.test(a.title) && /fin prévue/.test(a.title), a.title);
   const e = await btn('chatgpt');
-  check('terminé : « ✓ Fini HH:MM », service réactivé', /^✓ Fini (hier )?\d\d:\d\d$/.test(e.text) && e.state === 'ended' && !e.svcExhausted, e);
+  check('terminé : pastille « ✓ HH:MM », infobulle « Cooldown terminé », service réactivé', /^✓ (hier )?\d\d:\d\d$/.test(e.text) && /^Cooldown terminé/.test(e.title) && e.state === 'ended' && !e.svcExhausted, e);
   const i = await btn('gemini');
-  check('incohérent : signalé sur le bouton', i.text === '⚠ Échéance incohérente' && i.state === 'inconsistent', i);
+  check('incohérent : signalé sur la pastille', i.text === '⚠ Incohérent' && i.state === 'inconsistent' && /horloge/.test(i.title), i);
   const u = await btn('perplexity');
-  check('non suivi : libellé historique « Épuiser (24h) »', u.text === 'Épuiser (24h)' && u.state === 'unknown', u);
-  check('statistique renommée « Hors cooldown »', await js('[...document.querySelectorAll(".stat-card__label")].some(l => l.textContent === "Hors cooldown")'));
+  check('non suivi : pastille « libre », règle et absence de lecture du quota dans l\'infobulle', u.text === 'libre' && u.state === 'unknown'
+    && /rappel dans 24 h/.test(u.title) && /ne connaît pas l'état réel du quota/.test(u.title), u);
+  check('statistique « hors cooldown » (pied de la barre), avec l\'avertissement en infobulle',
+    await js('/hors cooldown/.test(document.getElementById("sideStats").textContent) && /ne connaît pas l\'état réel des quotas/.test(document.getElementById("sideStats").title)'));
   // 14 services (complétés au démarrage) dont claude, gemini et zeta épuisés -> 11.
   check('statistique : services hors cooldown comptés', await js('document.getElementById("statAvailable").textContent') === '11');
 

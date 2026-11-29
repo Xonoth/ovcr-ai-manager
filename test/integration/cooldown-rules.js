@@ -86,14 +86,18 @@ scenario('Cooldowns par service : règles, échéance saisie, mise à jour, expo
   const m1 = await btn('acc_1', 'meshy');
   check('Meshy dans 2 jours sans moment connu : actif (règle mensuelle), pas « incohérent »', m1.state === 'active' && /heure du marquage non enregistrée/.test(m1.title), m1);
   const g3 = await btn('acc_3', 'gemini');
-  check('horloge reculée (marquage dans le futur) : « échéance incohérente »', g3.state === 'inconsistent' && g3.text === '⚠ Échéance incohérente' && /plus tard que l'heure actuelle/.test(g3.title), g3);
+  check('horloge reculée (marquage dans le futur) : « échéance incohérente »', g3.state === 'inconsistent' && g3.text === '⚠ Incohérent' && /plus tard que l'heure actuelle/.test(g3.title), g3);
 
   // ===== Règles par défaut =====
+  // 1.13.0 : la pastille d'un service non suivi dit « libre » ; la règle
+  // appliquée au prochain marquage est dans son infobulle.
   const labels = {};
-  for (const sid of ['claude', 'gemini', 'chatgpt', 'ideogram', 'meshy', 'aistudio']) labels[sid] = (await btn('acc_2', sid)).text;
-  check('libellés : Claude et Gemini 5 h, ChatGPT 24 h, Ideogram semaine, Meshy mois',
-    labels.claude === 'Épuiser (5h)' && labels.gemini === 'Épuiser (5h)' && labels.chatgpt === 'Épuiser (24h)'
-    && labels.ideogram === 'Épuiser (sem.)' && labels.meshy === 'Épuiser (mois)' && labels.aistudio === 'Épuiser (24h)', labels);
+  for (const sid of ['claude', 'gemini', 'chatgpt', 'ideogram', 'meshy', 'aistudio']) labels[sid] = await btn('acc_2', sid);
+  check('règles dans les infobulles : Claude et Gemini 5 h, ChatGPT 24 h, Ideogram le samedi, Meshy le 1er du mois',
+    Object.values(labels).every(l => l.text === 'libre' && l.state === 'unknown')
+    && /rappel dans 5 h\)/.test(labels.claude.title) && /rappel dans 5 h\)/.test(labels.gemini.title) && /rappel dans 24 h\)/.test(labels.chatgpt.title)
+    && /rappel chaque samedi à 00:00 UTC/.test(labels.ideogram.title) && /rappel le 1er de chaque mois à 00:00 UTC/.test(labels.meshy.title)
+    && /rappel dans 24 h\)/.test(labels.aistudio.title), labels);
   check('infobulle : rappel, sans prétendre connaître le quota', /ne connaît pas l'état réel du quota/.test((await btn('acc_2', 'ideogram')).title) && /chaque samedi à 00:00 UTC/.test((await btn('acc_2', 'ideogram')).title));
 
   let t0 = Date.now();
@@ -128,7 +132,7 @@ scenario('Cooldowns par service : règles, échéance saisie, mise à jour, expo
   check('fichier de règles : seules les règles remplacées', JSON.stringify(saved) === JSON.stringify({
     chatgpt: { kind: 'duration', minutes: 120 }, aistudio: { kind: 'daily', time: '00:00', tz: 'America/Los_Angeles' }
   }), saved);
-  check('libellés mis à jour', (await btn('acc_2', 'chatgpt')).text === 'Épuiser (2h)' && (await btn('acc_2', 'aistudio')).text === 'Épuiser (jour)');
+  check('infobulles mises à jour', /rappel dans 2 h\)/.test((await btn('acc_2', 'chatgpt')).title) && /rappel chaque jour à 00:00/.test((await btn('acc_2', 'aistudio')).title));
   check('cooldowns en cours non déplacés par le changement de règle', (await stored('acc_2')).cooldowns.claude === a2.cooldowns.claude && (await stored('acc_1')).cooldowns.claude === seededAt + 20 * H);
   t0 = Date.now();
   await click('acc_2', 'aistudio');
@@ -148,7 +152,7 @@ scenario('Cooldowns par service : règles, échéance saisie, mise à jour, expo
   await js('document.querySelector(\'#cooldownRulesModal .cdr-row[data-svc="chatgpt"] .cdr-reset\').click(); true');
   await dlg('cooldownRulesModal', 'save');
   await waitToast(/Durées de cooldown enregistrées/, 'toast');
-  check('« Défaut » : ChatGPT revient à 24 h (retiré du fichier)', JSON.stringify(readRules()) === JSON.stringify({ aistudio: saved.aistudio }) && (await btn('acc_2', 'chatgpt')).text === 'Épuiser (24h)', readRules());
+  check('« Défaut » : ChatGPT revient à 24 h (retiré du fichier)', JSON.stringify(readRules()) === JSON.stringify({ aistudio: saved.aistudio }) && /rappel dans 24 h\)/.test((await btn('acc_2', 'chatgpt')).title), readRules());
   await js('document.getElementById("btnCooldownRules").click(); true');
   await js('document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); true');
   check('Échap ferme la fenêtre', !(await js('!!document.getElementById("cooldownRulesModal")')));
@@ -217,7 +221,7 @@ scenario('Cooldowns par service : règles, échéance saisie, mise à jour, expo
   check('après une 1.11.0 : moments non devinés (fichier de règles déjà là)', after.cooldownStarts === undefined, after.cooldownStarts);
   const ib = await btn('acc_2', 'ideogram');
   check('après une 1.11.0 : Ideogram reste actif, « heure du marquage non enregistrée »', ib.state === 'active' && /heure du marquage non enregistrée/.test(ib.title), ib);
-  check('après rechargement : règles toujours appliquées', (await btn('acc_1', 'aistudio')).text === 'Épuiser (jour)');
+  check('après rechargement : règles toujours appliquées', /rappel chaque jour à 00:00/.test((await btn('acc_1', 'aistudio')).title));
   await capture('comptes');
   check('aucune erreur dans la console de l\'interface', consoleErrors.length === 0, consoleErrors);
 });

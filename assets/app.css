@@ -128,17 +128,11 @@
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
 body {
-  font-family: 'Inter', sans-serif;
-  /* Fond "aurora" OverCreep : halos radiaux violet + rose (+ cyan discret)
-     superposés au fond sombre, reproduisant le hero de overcreep.ovh.
-     Fond CSS pur (aucune image) -> fonctionne en dev ET en .exe packagé.
-     Les webviews IA sont opaques : l'aurora ne déborde pas dans leur contenu. */
+  font-family: var(--f-text);
+  font-size: 13px;
+  /* 1.13.0 : fond uni (outil dense). Le halo OverCreep ne reste que derrière
+     les panneaux vides (.webviews-panel). */
   background-color: var(--bg);
-  background-image:
-    radial-gradient(80% 50% at 50% -10%, var(--aurora-1), transparent 70%),
-    radial-gradient(60% 45% at 92% 8%, var(--aurora-2), transparent 70%),
-    radial-gradient(55% 45% at 8% 25%, var(--aurora-3), transparent 70%);
-  background-attachment: fixed;
   color: var(--fg);
   height: 100vh;
   overflow: hidden;
@@ -147,12 +141,12 @@ body {
 
 /* Layout Principal */
 .dashboard {
-  width: 380px; min-width: 380px; height: 100vh;
-  border-right: 1px solid var(--border);
+  width: 288px; min-width: 288px; height: 100vh;
+  border-right: 1px solid var(--line);
   display: flex; flex-direction: column;
-  background: rgba(11, 8, 23, 0.72);
-  backdrop-filter: blur(16px); z-index: 2;
-  transition: width 0.3s ease, min-width 0.3s ease;
+  background: var(--surface);
+  z-index: 2;
+  transition: width 0.2s ease, min-width 0.2s ease;
 }
 .dashboard.collapsed { width: 0; min-width: 0; border: none; overflow: hidden; }
 
@@ -163,97 +157,83 @@ body {
 
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 4px; }
 
-/* Header */
-.header { padding: 24px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
-.header__brand { display: flex; align-items: center; gap: 14px; }
-.header__icon { width: 42px; height: 42px; border-radius: 12px; background: linear-gradient(135deg, var(--rose), var(--accent)); display: flex; align-items: center; justify-content: center; font-size: 18px; color: #fff; box-shadow: 0 0 24px var(--accent-glow); animation: logoGlow 4.5s ease-in-out infinite; }
-/* Pulsation douce du halo du logo (CSS pur, léger) — ambiance communauté */
-@keyframes logoGlow {
-  0%, 100% { box-shadow: 0 0 22px var(--accent-glow); }
-  50%      { box-shadow: 0 0 34px var(--accent-glow), 0 0 12px var(--rose-dim); }
-}
-.header__title { font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 700; }
-.header__subtitle { font-size: 12px; color: var(--fg-muted); margin-top: 2px; }
+/* En-tête de la barre des comptes */
+.side-head { height: var(--h-bar); flex-shrink: 0; display: flex; align-items: center; gap: var(--sp-2); padding: 0 var(--sp-2) 0 var(--sp-3); border-bottom: 1px solid var(--line); }
+.side-head__logo { width: 22px; height: 22px; flex-shrink: 0; border-radius: var(--r-2); display: grid; place-items: center; font-size: 11px; color: #fff; background: linear-gradient(135deg, var(--rose), var(--accent)); }
+.side-head__brand { flex: 1; min-width: 0; font-family: var(--f-display); font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.side-head__brand b { color: var(--fg-dim); font-weight: 500; font-size: 12px; }
+.btn-sm { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; flex-shrink: 0; border: 1px solid var(--line-2); border-radius: var(--r-2); background: var(--surface-2); color: var(--fg); font-family: inherit; font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+.btn-sm:hover { border-color: var(--accent); }
+.btn-sm .ic { font-size: 10px; }
 
-/* Boutons */
-.btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-elevated); color: var(--fg); font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.2s; }
-.btn:hover { background: var(--bg-card-hover); border-color: var(--border-active); }
-.btn--primary { background: var(--accent); color: var(--bg); border-color: var(--accent); }
-.btn--icon { padding: 8px; width: 32px; height: 32px; justify-content: center; }
+/* Outils de la liste (titre, nombre, tout déplier) */
+.side-tools { height: 34px; flex-shrink: 0; display: flex; align-items: center; gap: 6px; padding: 0 var(--sp-3); border-bottom: 1px solid var(--line); }
+.side-tools__title { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--fg-dim); }
+.side-tools__count { font-family: var(--f-mono); font-size: 11px; color: var(--fg-muted); }
+.link-btn { display: inline-flex; align-items: center; gap: 5px; padding: 2px 4px; border: 0; border-radius: var(--r-1); background: transparent; color: var(--fg-muted); font-family: inherit; font-size: 11.5px; cursor: pointer; white-space: nowrap; }
+.link-btn:hover { color: var(--fg); text-decoration: underline; }
+.link-btn .ic { font-size: 10px; }
+.link-btn--danger:hover { color: var(--danger); }
+.link-btn[hidden] { display: none; }
 
-/* Stats */
-.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 20px 24px; flex-shrink: 0; }
-.stat-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 16px; }
-.stat-card__label { font-size: 10px; color: var(--fg-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; font-weight: 600; }
-.stat-card__value { font-family: 'Space Grotesk', sans-serif; font-size: 24px; font-weight: 700; }
+/* Pied de barre : statistiques */
+.side-foot { height: 28px; flex-shrink: 0; display: flex; align-items: center; gap: 6px; padding: 0 var(--sp-3); border-top: 1px solid var(--line); color: var(--fg-dim); font-size: 11.5px; white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; }
+.side-foot b { color: var(--fg-muted); font-weight: 600; }
 
-/* Comptes */
-.section-title { font-family: 'Space Grotesk', sans-serif; font-size: 12px; font-weight: 600; padding: 0 24px 16px; color: var(--fg-muted); text-transform: uppercase; letter-spacing: 1.5px; }
-/* Ligne titre + bouton « Ajouter un compte » alignés (le bouton ne subit pas
-   l'uppercase/letter-spacing du titre). */
-.section-title--accounts { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.section-title--accounts .btn--icon { width: 28px; height: 28px; letter-spacing: normal; }
-.accounts-list { padding: 0 24px 24px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
-.account-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); backdrop-filter: blur(8px); position: relative; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
-.account-card:hover { border-color: var(--border-active); transform: translateY(-4px); box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5); }
-.account-card.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 25px 50px -12px rgba(139, 92, 246, 0.30); background: rgba(139, 92, 246, 0.05); }
-.account-card.active .account-avatar { box-shadow: 0 0 14px var(--accent-glow); } /* halo sur l'avatar du compte actif */
-.account-header { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; cursor: pointer; transition: margin-bottom 0.25s ease; }
-.account-avatar { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: 'Space Grotesk', sans-serif; font-size: 14px; font-weight: 700; color: var(--bg); flex-shrink: 0; }
-.account-info { flex: 1; min-width: 0; }
-.account-name { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 8px; }
-.active-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); animation: pulse 1.5s infinite; }
-@keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
-.account-email { font-size: 11px; color: var(--fg-muted); font-family: 'JetBrains Mono', monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
-.account-actions { display: flex; gap: 6px; }
+/* Boutons (fenêtres et écrans) */
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid var(--line-2); border-radius: var(--r-2); background: var(--surface-2); color: var(--fg); font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer; transition: background 0.15s, border-color 0.15s; }
+.btn:hover { background: var(--surface-3); border-color: var(--border-active); }
+.btn--primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.btn--primary:hover { background: #7c4ef0; border-color: #7c4ef0; }
+.btn--icon { padding: 6px; width: 30px; height: 30px; justify-content: center; }
 
-/* Grille de Services */
-/* Grille auto-adaptative : autant de colonnes de ≥85px que la carte peut en
-   contenir, étirées pour occuper toute la largeur. Un 8e/9e service ajouté à
-   SERVICES se placera tout seul (nouvelle ligne au besoin), sans retoucher ce CSS. */
-.services-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(85px, 1fr)); gap: 10px; border-top: 1px solid var(--border); padding-top: 16px; }
-.service-column { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
-.svc-btn { width: 100%; padding: 8px 6px; border-radius: 20px; font-size: 12px; font-weight: 600; text-align: center; cursor: pointer; transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); border: 1px solid transparent; white-space: nowrap; }
-.svc-claude { background: var(--claude-dim); color: var(--claude); border-color: rgba(212,165,116,0.2); }
-.svc-gemini { background: var(--gemini-dim); color: var(--gemini); border-color: rgba(66,133,244,0.2); }
-.svc-chatgpt { background: var(--chatgpt-dim); color: var(--chatgpt); border-color: rgba(16,163,127,0.2); }
-.svc-perplexity { background: var(--perplexity-dim); color: var(--perplexity); border-color: rgba(32,184,205,0.2); }
-.svc-zeta { background: var(--zeta-dim); color: var(--zeta); border-color: rgba(184,57,249,0.2); }
-.svc-grok { background: var(--grok-dim); color: var(--grok); border-color: rgba(200,204,212,0.25); }
-.svc-leonardo { background: var(--leonardo-dim); color: var(--leonardo); border-color: rgba(217,70,239,0.2); }
-.svc-suno { background: var(--suno-dim); color: var(--suno); border-color: rgba(248,68,27,0.2); }
-.svc-meshy { background: var(--meshy-dim); color: var(--meshy); border-color: rgba(197,249,85,0.2); }
-.svc-aistudio { background: var(--aistudio-dim); color: var(--aistudio); border-color: rgba(251,188,4,0.2); }
-.svc-qwen { background: var(--qwen-dim); color: var(--qwen); border-color: rgba(74,222,128,0.2); }
-.svc-deepseek { background: var(--deepseek-dim); color: var(--deepseek); border-color: rgba(124,141,253,0.22); }
-.svc-ideogram { background: var(--ideogram-dim); color: var(--ideogram); border-color: rgba(251,113,133,0.2); }
-.svc-elevenlabs { background: var(--elevenlabs-dim); color: var(--elevenlabs); border-color: rgba(245,240,230,0.22); }
-.svc-btn.cooldown-active { opacity: 0.4; filter: grayscale(50%); }
-.cooldown-btn { width: 100%; padding: 5px 4px; font-size: 10.5px; font-weight: 500; text-align: center; cursor: pointer; transition: all 0.2s; border-radius: 6px; border: 1px solid var(--border); background: transparent; color: var(--fg-muted); font-family: 'JetBrains Mono', monospace; }
-.cooldown-btn.active { background: var(--danger-dim); border-color: rgba(255, 77, 106, 0.3); color: var(--danger); }
-/* États ajoutés en phase 2 : terminé (info), incohérent et confirmation (avertissement) */
-.cooldown-btn.ended { color: var(--fg); border-color: var(--border-active); }
-.cooldown-btn.inconsistent, .cooldown-btn.confirming { background: rgba(255,179,71,0.12); border-color: rgba(255,179,71,0.45); color: var(--warning); }
+/* Liste des comptes : une ligne par compte, services visibles une fois déplié */
+.accounts-list { flex: 1; min-height: 0; overflow-y: auto; padding: var(--sp-1) 0; display: flex; flex-direction: column; }
+.accounts-empty { display: flex; flex-direction: column; align-items: center; gap: var(--sp-4); padding: 40px 20px; text-align: center; color: var(--fg-dim); }
+.account-card { border-bottom: 1px solid transparent; }
+.account-card:not(.collapsed) { background: var(--bg); border-bottom-color: var(--line); }
+.account-card:not(.collapsed) + .account-card { border-top: 1px solid var(--line); }
+.account-header { height: var(--h-row); display: flex; align-items: center; gap: 10px; padding: 0 var(--sp-3) 0 6px; cursor: pointer; border-left: 2px solid transparent; }
+.account-header:hover { background: var(--surface-2); }
+.account-card.active .account-header { border-left-color: var(--accent); }
+.collapse-chevron { color: var(--fg-dim); font-size: 9px; transition: transform 0.15s ease; }
+.account-header:hover .collapse-chevron { color: var(--fg); }
+.account-card.collapsed .collapse-chevron { transform: rotate(-90deg); }
+.account-avatar { width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: var(--f-display); font-size: 10.5px; font-weight: 700; color: var(--bg); flex-shrink: 0; }
+.account-info { flex: 1; min-width: 0; line-height: 1.25; }
+.account-name { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.account-name__text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.active-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+.account-email { font-size: 10.5px; color: var(--fg-dim); font-family: var(--f-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Résumé « N/14 » : services hors cooldown / total. Ambre si un cooldown est actif. */
+.svc-summary { flex-shrink: 0; font-family: var(--f-mono); font-size: 10.5px; color: var(--ok); font-variant-numeric: tabular-nums; }
+.svc-summary.has-cd { color: var(--warning); }
 
-/* --- Vue compacte : repli/dépli de la grille de services par carte --- */
-/* Animation de hauteur sans max-height arbitraire : la rangée de grille passe
-   de 1fr à 0fr et l'enfant (overflow hidden + min-height 0) se clippe à 0. */
-.services-wrap { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 0.25s ease; }
+/* Dépliage : la rangée de grille passe de 1fr à 0fr (sans hauteur arbitraire). */
+.services-wrap { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 0.15s ease; }
 .services-inner { overflow: hidden; min-height: 0; }
 .account-card.collapsed .services-wrap { grid-template-rows: 0fr; }
-.account-card.collapsed .account-header { margin-bottom: 0; }
-.collapse-chevron { color: var(--fg-dim); font-size: 12px; transition: transform 0.25s ease; }
-.account-header:hover .collapse-chevron { color: var(--accent); }
-.account-card.collapsed .collapse-chevron { transform: rotate(-90deg); }
-/* Badge « N/7 disponibles » : visible uniquement carte repliée. Ambre dès
-   qu'au moins un service est en cooldown, pour rester repérable replié. */
-.svc-summary { display: none; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: var(--fg-muted); border: 1px solid var(--border); border-radius: 999px; padding: 3px 8px; flex-shrink: 0; }
-.account-card.collapsed .svc-summary { display: inline-block; }
-.svc-summary.has-cd { color: var(--warning); border-color: rgba(255, 179, 71, 0.35); }
-#btnToggleAllCards .ic { transition: transform 0.25s ease; }
-#btnToggleAllCards.all-collapsed .ic { transform: rotate(-90deg); }
+.account-card.collapsed .services-inner { visibility: hidden; } /* rien de focusable au clavier quand replié */
+.svc-list { padding: 2px 0 var(--sp-1); }
+
+/* Ligne de service : nom (ouvre le service) + pastille de cooldown */
+.svc-row { display: flex; align-items: center; gap: var(--sp-2); height: var(--h-srow); padding: 0 var(--sp-3) 0 0; }
+.svc-row:hover { background: var(--surface-2); }
+.svc-row.is-open { background: var(--accent-dim); }
+.svc-btn { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 9px; padding: 0 0 0 30px; border: 0; background: transparent; color: var(--fg); font-family: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
+.svc-btn__name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.svc-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex-shrink: 0; }
+.svc-btn.cooldown-active { color: var(--fg-dim); }
+.svc-btn.cooldown-active .svc-dot { opacity: 0.45; }
+/* Couleur de chaque service : une touche (pastille), le texte reste lisible. */
+.svc-claude { --c: var(--claude); } .svc-chatgpt { --c: var(--chatgpt); } .svc-gemini { --c: var(--gemini); }
+.svc-perplexity { --c: var(--perplexity); } .svc-zeta { --c: var(--zeta); } .svc-grok { --c: var(--grok); }
+.svc-leonardo { --c: var(--leonardo); } .svc-suno { --c: var(--suno); } .svc-meshy { --c: var(--meshy); }
+.svc-aistudio { --c: var(--aistudio); } .svc-qwen { --c: var(--qwen); } .svc-deepseek { --c: var(--deepseek); }
+.svc-ideogram { --c: var(--ideogram); } .svc-elevenlabs { --c: var(--elevenlabs); }
+.account-actions { display: flex; gap: var(--sp-3); padding: var(--sp-1) var(--sp-3) var(--sp-2) 26px; }
 
 /* Workspace */
 .workspace-header { position: relative; height: var(--h-bar); border-bottom: 1px solid var(--line); display: flex; align-items: center; padding: 0 var(--sp-2) 0 var(--sp-3); gap: var(--sp-2); background: var(--surface); z-index: 10; flex-shrink: 0; container-type: inline-size; }
@@ -272,7 +252,7 @@ body {
 #monacoContainer { flex: 1; min-width: 0; overflow: hidden; }
 
 /* Webviews */
-.webviews-panel { flex: 1; display: flex; overflow: hidden; position: relative; min-width: 0; }
+.webviews-panel { flex: 1; display: flex; overflow: hidden; position: relative; min-width: 0; background-image: radial-gradient(70% 45% at 50% -10%, var(--aurora-1), transparent 70%), radial-gradient(50% 40% at 95% 5%, var(--aurora-2), transparent 70%); }
 .pane-wrapper { flex: 1; position: relative; border-right: 1px solid var(--border); display: none; min-width: 0; overflow: hidden; }
 .pane-wrapper.active { display: flex; flex-direction: column; } /* Corrigé pour le flex */
 .pane-wrapper:last-child { border-right: none; }
@@ -444,7 +424,7 @@ webview { width: 100%; height: 100%; border: none; display: inline-flex; flex: 1
 
 /* Pastille de cooldown (en-tête de panneau, puis lignes de service) */
 .cd-pill { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; flex-shrink: 0; border: 1px solid transparent; border-radius: var(--r-pill); background: transparent; font-family: var(--f-mono); font-size: 10.5px; font-weight: 500; white-space: nowrap; cursor: pointer; font-variant-numeric: tabular-nums; }
-.cd-pill[data-cd-state="unknown"] { color: var(--ok); border-color: rgba(52, 211, 153, 0.35); }
+.cd-pill[data-cd-state="unknown"] { color: var(--ok); opacity: 0.8; padding-left: 4px; }
 .cd-pill[data-cd-state="unknown"]::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
 .cd-pill[data-cd-state="ended"] { color: var(--ok); background: var(--ok-dim); }
 .cd-pill[data-cd-state="active"] { color: var(--cd); background: var(--cd-dim); }

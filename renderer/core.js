@@ -128,7 +128,7 @@
     activePaneId: 1,           // panneau qui recevra le prochain service
     targetChosen: false,       // (1.13.0) panneau choisi d'un clic : prioritaire sur « panneau vide d'abord »
     layoutMode: 1,             // 1 = vue simple, 2 = vue scindée
-    collapsedAccounts: new Set(), // ids des comptes dont la carte est repliée
+    expandedAccounts: new Set(), // (1.13.0) ids des comptes dépliés (services visibles) ; les autres sont repliés
     cooldownRules: {},         // règles de cooldown remplacées par l'utilisateur { sid: règle } (1.12.0)
     cooldownRulesStatus: null  // réponse de api.cooldownRules.load() : 'ok', 'missing', 'newer'…
   };

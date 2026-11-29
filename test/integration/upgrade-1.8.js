@@ -37,7 +37,8 @@ scenario('Profil 1.8.0 sans passage par la 1.9.0 : préférences par défaut, an
   check('préférences par défaut : seule leur version est écrite', await js('JSON.stringify(Object.keys(localStorage))') === '["prefs_schema"]', await js('JSON.stringify(Object.keys(localStorage))'));
   check('largeur de l\'éditeur non reprise', await js('document.getElementById("idePanel").style.flex') !== '0 0 345px', await js('document.getElementById("idePanel").style.flex'));
   check('largeur de l\'explorateur non reprise', await js('document.getElementById("fileExplorer").style.flex') !== '0 0 150px', await js('document.getElementById("fileExplorer").style.flex'));
-  check('repli des cartes non repris', JSON.stringify(await collapsed(js)) === '[false,false]', await collapsed(js));
+  // Défaut depuis la 1.13.0 : comptes repliés (liste compacte), quel que soit l'ancien repli.
+  check('repli des cartes non repris (défaut : tout replié)', JSON.stringify(await collapsed(js)) === '[true,true]', await collapsed(js));
   check('comptes affichés, écritures possibles', await js('document.querySelectorAll(".account-card").length === 2 && OVCR.state.storageWritable === true && !document.querySelector("#storageBanner:not([hidden])")'));
   check('ancienne copie file:// intacte (rien lu ni effacé)', await old.js('localStorage.getItem("ide_w") === "345px" && localStorage.getItem("collapsed_accounts") === \'["acc_1"]\''));
   old.close();

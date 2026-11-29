@@ -47,6 +47,7 @@
       state.targetChosen = false;
       updateClosePane2Btn();
       updateTarget();
+      renderAccounts(); // surlignage des services ouverts (le panneau 2 apparaît ou disparaît)
     }
 
     // Panneau qui recevra le prochain service. Vue scindée : un panneau VIDE
@@ -82,13 +83,13 @@
       state.activeAccountId = accId;
       // Ouvrir un service (carte OU palette Ctrl+K) déplie la carte concernée :
       // confirmation visuelle du compte utilisé même si elle était repliée.
-      if (state.collapsedAccounts.has(accId)) { state.collapsedAccounts.delete(accId); saveCollapsed(); }
-      renderAccounts();
+      if (!state.expandedAccounts.has(accId)) { state.expandedAccounts.add(accId); saveCollapsed(); }
 
       state.activePaneId = nextPaneId();
       state.targetChosen = false;
       const pane = document.getElementById(`pane${state.activePaneId}`);
       mountService(pane, acc, svc);
+      renderAccounts(); // après le montage : la ligne du service ouvert est surlignée
 
       if (state.layoutMode === 2) {
         state.activePaneId = state.activePaneId === 1 ? 2 : 1;
@@ -122,7 +123,8 @@
       dot.style.setProperty('--c', `var(--${svc.id})`); // svc.id vient de SERVICES (valeurs sûres)
       const name = document.createElement('span');
       name.className = 'pane-head__svc';
-      name.textContent = svc.name;
+      name.textContent = svc.shortName || svc.name;
+      if (svc.shortName) name.title = svc.name;
       const sep = document.createElement('span');
       sep.className = 'pane-head__sep';
       sep.textContent = '·';
@@ -373,6 +375,7 @@
       // (openService re-ciblera de lui-même un panneau vide en vue scindée.)
       updateClosePane2Btn();
       updateTarget();
+      renderAccounts(); // retire le surlignage de la ligne du service fermé
       return true;
     }
 
@@ -393,6 +396,15 @@
     window.closePane2 = function() {
       if (closePane(2)) showToast('Panneau 2 fermé (mémoire libérée)');
     }
+
+    // Service ouvert dans un panneau VISIBLE (surlignage de sa ligne).
+    OVCR.panes.isOpen = function(accId, svcId) {
+      return [1, 2].some(n => {
+        if (n === 2 && state.layoutMode !== 2) return false;
+        const pane = document.getElementById('pane' + n);
+        return !!pane && pane.dataset.acc === accId && pane.dataset.svc === svcId && !!pane.querySelector('webview');
+      });
+    };
 
     updateTarget();
     return { refreshHeads };
