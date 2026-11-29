@@ -3,8 +3,10 @@
 // Phase 3, P6 lot 5 : code déplacé tel quel depuis renderer/app.js.
 // Cartes des comptes (repli mémorisé), statistiques, boutons de cooldown
 // (règle du service, confirmation en deux clics, échéance saisie à la main
-// depuis la 1.12.0), palette Ctrl+K (et Échap pour fermer les
-// fenêtres), fenêtres d'ajout, de modification et de suppression d'un compte.
+// depuis la 1.12.0), Échap pour fermer les fenêtres, fenêtres d'ajout, de
+// modification et de suppression d'un compte. Depuis la 1.13.0 : une ligne
+// par compte (services du compte déplié, favoris en tête) ; la palette Ctrl+K
+// est dans renderer/palette.js.
 // Les comptes eux-mêmes sont dans OVCR.state ; leur enregistrement passe par
 // saveAccounts (fourni par app.js), qui respecte le mode protégé.
 //
@@ -253,50 +255,18 @@
     const pendingResets = new Map(); // "accId|svcId" -> échéance de la confirmation
     const isResetPending = (accId, svcId) => (pendingResets.get(accId + '|' + svcId) || 0) > Date.now();
 
-    // Palette (Ctrl+K, ou la recherche de la barre du haut depuis la 1.13.0)
-    window.openPalette = function() {
-      document.getElementById('paletteOverlay').classList.add('open');
-      document.getElementById('paletteInput').focus();
-      filterPalette();
-    }
+    // Échap referme les fenêtres (la palette Ctrl+K est dans renderer/palette.js
+    // depuis la 1.13.0, qui gère aussi Échap pour elle-même).
     document.addEventListener('keydown', (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
-        e.preventDefault();
-        openPalette();
-      }
       if (e.key === 'Escape') {
         document.getElementById('paletteOverlay').classList.remove('open');
         document.getElementById('accountModal').classList.remove('open');
         document.getElementById('deleteModal').classList.remove('open');
         document.getElementById('helpModal').classList.remove('open');
         document.getElementById('servicesModal').classList.remove('open');
-      }
-      if (e.key === 'Enter' && document.getElementById('paletteOverlay').classList.contains('open')) {
-        e.preventDefault();
-        const sel = document.querySelector('.palette-item.selected');
-        if (sel) sel.click();
+        document.getElementById('shortcutsModal').classList.remove('open');
       }
     });
-
-    window.filterPalette = function() {
-      const query = document.getElementById('paletteInput').value.toLowerCase();
-      const results = document.getElementById('paletteResults');
-      let items = [];
-      state.accounts.forEach(acc => {
-        if (acc.name.toLowerCase().includes(query) || acc.email.toLowerCase().includes(query)) {
-          acc.services.forEach(sid => {
-            const svc = SERVICES.find(s => s.id === sid);
-            if (svc) items.push({ acc, svc });
-          });
-        }
-      });
-      results.innerHTML = items.map((item, idx) => `
-        <div class="palette-item ${idx === 0 ? 'selected' : ''}" data-acc="${escapeHtml(item.acc.id)}" data-svc="${escapeHtml(item.svc.id)}">
-          <div class="account-avatar" style="background:${escapeHtml(item.acc.color)}; width:24px; height:24px; font-size:10px;">${escapeHtml(String(item.acc.name).slice(0,2))}</div>
-          <span>${escapeHtml(item.acc.name)} - ${escapeHtml(item.svc.name)}</span>
-        </div>
-      `).join('');
-    }
 
     // Modals
     window.openModal = function(accId = null) {

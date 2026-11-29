@@ -61,7 +61,7 @@ module.exports = [
           'exportAccounts', 'importAccounts', 'openCooldownRules', 'openCooldownEnd',
           // 1.13.0
           'openPalette', 'toggleMoreMenu', 'setSidebarView', 'getSidebarView', 'toggleServiceGroup',
-          'openServicesDisplay', 'closeServicesDisplay'
+          'openServicesDisplay', 'closeServicesDisplay', 'openServiceInOtherPane', 'openShortcuts', 'closeShortcuts'
         ].map(n => [n, 'writable']))
       }
     },

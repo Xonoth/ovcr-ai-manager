@@ -86,13 +86,13 @@ scenario('Services 1.11.0 : rattachement aux comptes 1.10.0, boutons, palette, p
   check('14 lignes de service par compte', counts.length === 2 && counts.every(n => n === 14), counts);
 
   // ===== Palette Ctrl+K =====
-  // La palette filtre par nom ou e-mail de compte (pas par service) : les
-  // 14 services du compte, nouveaux compris, sous leur nom complet.
+  // Recherche par e-mail de compte : les 14 services du compte, nouveaux
+  // compris, sous leur nom complet (1.13.0 : « Service · Compte »).
   await js(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true })); true`);
   await js(`(() => { const i = document.getElementById('paletteInput'); i.value = 'c1@exemple'; i.dispatchEvent(new Event('input')); return true; })()`);
-  const found = await js('[...document.querySelectorAll("#paletteResults .palette-item")].map(x => x.getAttribute("data-acc") + "|" + x.getAttribute("data-svc") + "|" + x.querySelector("span").textContent)');
+  const found = await js('[...document.querySelectorAll("#paletteResults .palette-item")].map(x => x.getAttribute("data-acc") + "|" + x.getAttribute("data-svc") + "|" + x.querySelector(".palette-item__main").textContent)');
   check('palette : les 14 services du compte, dont les 5 nouveaux (nom complet)', found.length === 14
-    && NEW.every(s => found.includes(`acc_1|${s.id}|Compte 1 - ${s.name}`)), found);
+    && NEW.every(s => found.includes(`acc_1|${s.id}|${s.name} · Compte 1`)), found);
   await js(`document.querySelector('#paletteResults .palette-item[data-svc="deepseek"]').click(); true`);
   const fromPalette = await js(`(() => { const w = document.querySelector('#pane1 webview'); return w ? w.getAttribute('partition') + ' ' + w.getAttribute('src') : null; })()`);
   check('palette : un clic sur DeepSeek l\'ouvre dans le panneau 1', fromPalette === 'persist:profil_1 https://chat.deepseek.com/', fromPalette);

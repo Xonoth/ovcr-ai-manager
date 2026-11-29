@@ -30,10 +30,14 @@
 <div id="resizeOverlay"></div>
 
 <!-- Palette -->
+<!-- Palette Ctrl+K (1.13.0, renderer/palette.js) : services, comptes, actions. -->
 <div class="palette-overlay" id="paletteOverlay">
-  <div class="palette-box">
-    <input type="text" class="palette-input" id="paletteInput" placeholder="Rechercher un compte ou une IA...">
-    <div class="palette-results" id="paletteResults"></div>
+  <div class="palette-box" role="dialog" aria-modal="true" aria-label="Rechercher">
+    <div class="palette-search"><span class="ic" data-icon="search"></span>
+      <input type="text" class="palette-input" id="paletteInput" placeholder="Service, compte ou action… (ex. claude, perso, scindée)" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="paletteResults" aria-autocomplete="list">
+      <kbd class="kbd">Échap</kbd></div>
+    <div class="palette-results" id="paletteResults" role="listbox" aria-label="Résultats"></div>
+    <div class="palette-foot"><span><kbd class="kbd">↑</kbd> <kbd class="kbd">↓</kbd> choisir</span><span><kbd class="kbd">Entrée</kbd> ouvrir</span><span><kbd class="kbd">Ctrl Entrée</kbd> dans l'autre panneau</span></div>
   </div>
 </div>
 
@@ -102,6 +106,7 @@
       <button class="menu__item" role="menuitem" id="btnImportAccounts" data-cmd="import-accounts"><span class="ic" data-icon="tray-import"></span><span class="menu__txt">Importer des comptes…</span></button>
       <div class="menu__sep" role="separator"></div>
       <button class="menu__item" role="menuitem" data-cmd="open-diagnostic"><span class="ic" data-icon="info"></span><span class="menu__txt">Diagnostic<small>Versions, stockage, journal (rien n'est envoyé)</small></span></button>
+      <button class="menu__item" role="menuitem" data-cmd="open-shortcuts"><span class="ic" data-icon="keyboard"></span><span class="menu__txt">Raccourcis clavier</span><kbd class="kbd">F1</kbd></button>
       <button class="menu__item" role="menuitem" data-cmd="reset-permissions"><span class="ic" data-icon="shield"></span><span class="menu__txt">Réinitialiser les autorisations des sites<small>Position, micro, caméra, notifications…</small></span></button>
     </div>
   </div>
@@ -170,6 +175,16 @@
   </div>
 </div>
 
+<!-- Raccourcis clavier (1.13.0, renderer/shortcuts.js : liste unique). -->
+<div class="modal-overlay" id="shortcutsModal">
+  <div class="modal modal--services" role="dialog" aria-modal="true" aria-labelledby="shortcutsTitle">
+    <div class="modal__title" id="shortcutsTitle">Raccourcis clavier</div>
+    <div class="transfer__info">Ils marchent quand le clavier est dans l'interface (barre des comptes, barre du haut), pas quand vous tapez dans le site d'un panneau.</div>
+    <div class="sc-list" id="shortcutsList"></div>
+    <div class="modal__actions"><button class="btn btn--primary" data-cmd="close-shortcuts">Fermer</button></div>
+  </div>
+</div>
+
 <!-- Modal Suppression -->
 <div class="modal-overlay" id="deleteModal">
   <div class="modal">
@@ -222,6 +237,8 @@
 <script src="renderer/services-ui.js"></script>
 <script src="renderer/accounts-ui.js"></script>
 <script src="renderer/cooldown-rules-ui.js"></script>
+<script src="renderer/palette.js"></script>
+<script src="renderer/shortcuts.js"></script>
 <script src="renderer/panes.js"></script>
 <script src="renderer/app.js"></script>
 </body>

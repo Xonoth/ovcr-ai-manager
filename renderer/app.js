@@ -159,7 +159,14 @@ async function initApp() {
 
   // Onglets Comptes / Services de la barre latérale, vue « Services » et
   // fenêtre « Services affichés… » (renderer/services-ui.js, 1.13.0).
-  OVCR.servicesUi.init({ SERVICES, CD, prefs, display, cdInfo, pillButtonHtml, onAccountsRender: onRender, renderAccounts });
+  const servicesUi = OVCR.servicesUi.init({ SERVICES, CD, prefs, display, cdInfo, pillButtonHtml, onAccountsRender: onRender, renderAccounts });
+
+  // Palette Ctrl+K (renderer/palette.js, 1.13.0) : services, comptes et
+  // actions, flèches, Entrée, Ctrl+Entrée. Raccourcis clavier
+  // (renderer/shortcuts.js) et leur liste (F1).
+  const isFree = (acc, sid) => CD.isAvailable(acc.cooldowns[sid], Date.now(), cdInfo(acc, sid));
+  OVCR.palette.init({ SERVICES, CD, display, pillFor, cdInfo, sortedAccounts: servicesUi.sortedAccounts });
+  OVCR.shortcuts.init({ isFree });
 
   // Mise en page (renderer/layout.js) : définit toggleDashboard, toggleExplorer
   // et toggleIdePanel (boutons), et le redimensionnement des colonnes.
@@ -222,13 +229,6 @@ async function initApp() {
     });
   }
 
-  document.getElementById('paletteResults').addEventListener('click', (e) => {
-    const item = e.target.closest('[data-acc]');
-    if (!item) return;
-    openService(item.getAttribute('data-acc'), item.getAttribute('data-svc'));
-    document.getElementById('paletteOverlay').classList.remove('open');
-  });
-
   document.getElementById('fileList').addEventListener('click', (e) => {
     const item = e.target.closest('.file-item');
     if (!item) return;
@@ -265,15 +265,18 @@ async function initApp() {
     'open-diagnostic':  () => { openHelpModal(); showDiagnostic(); },
     'sidebar-view':     (el) => setSidebarView(el.getAttribute('data-view')),
     'manage-services':  () => openServicesDisplay(),
-    'close-services-modal': () => closeServicesDisplay()
+    'close-services-modal': () => closeServicesDisplay(),
+    'open-shortcuts':   () => openShortcuts(),
+    'close-shortcuts':  () => closeShortcuts()
   };
+  // Même table pour la palette Ctrl+K (1.13.0, renderer/palette.js).
+  OVCR.runCommand = (name, el) => { const cmd = COMMANDS[name]; if (cmd) cmd(el); };
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-cmd]');
     if (!el) return;
     const cmd = COMMANDS[el.getAttribute('data-cmd')];
     if (cmd) cmd(el);
   });
-  document.getElementById('paletteInput').addEventListener('input', () => filterPalette());
 
   // Tick cooldowns (1 s). Les échéances ne sont plus remises à 0 à
   // l'expiration : un cooldown fini reste « terminé à HH:MM » pendant 24 h

@@ -26,12 +26,12 @@
     // panneau 2 est seulement caché (classe active) en vue simple.
     window.setLayout = function(mode, btn) {
       state.layoutMode = mode;
-      document.querySelectorAll('[data-cmd="layout"]').forEach(b => {
+      // Boutons de la barre du haut seulement (la palette a aussi des data-cmd="layout").
+      document.querySelectorAll('.workspace-header [data-cmd="layout"]').forEach(b => {
         const on = Number(b.getAttribute('data-layout')) === mode;
         b.classList.toggle('active', on);
         b.setAttribute('aria-pressed', String(on));
       });
-      if (btn && !btn.classList.contains('active')) btn.classList.add('active');
       const pane2 = document.getElementById('pane2');
       const resizerPane = document.getElementById('resizerPane');
       const pane1 = document.getElementById('pane1');
@@ -89,6 +89,7 @@
       state.targetChosen = false;
       const pane = document.getElementById(`pane${state.activePaneId}`);
       mountService(pane, acc, svc);
+      state.lastPaneId = state.activePaneId; // panneau « actif » : le dernier utilisé (raccourcis)
       renderAccounts(); // après le montage : la ligne du service ouvert est surlignée
 
       if (state.layoutMode === 2) {
@@ -398,6 +399,47 @@
     }
 
     // Service ouvert dans un panneau VISIBLE (surlignage de sa ligne).
+    // === 1.13.0 : palette (Ctrl+Entrée) et raccourcis clavier ===
+    // Ouvre un service dans l'AUTRE panneau que la cible surlignée ; en vue
+    // simple, passe d'abord en vue scindée (le panneau 2 n'est jamais déplacé).
+    window.openServiceInOtherPane = function(accId, svcId) {
+      // Vue simple : l'autre panneau est le 2 (caché jusque-là).
+      if (state.layoutMode !== 2) { setLayout(2); state.activePaneId = 2; }
+      else state.activePaneId = nextPaneId() === 1 ? 2 : 1;
+      state.targetChosen = true;
+      openService(accId, svcId);
+    };
+
+    // Vue scindée : l'autre panneau devient la cible du prochain service.
+    OVCR.panes.switchTarget = function() {
+      if (state.layoutMode !== 2) return false;
+      state.activePaneId = nextPaneId() === 1 ? 2 : 1;
+      state.targetChosen = true;
+      updateTarget();
+      return true;
+    };
+
+    // Même service, compte précédent / suivant (dir = -1 / +1), dans le
+    // panneau actif (le dernier utilisé). Les comptes hors cooldown pour ce
+    // service passent d'abord ; à défaut, le suivant dans la liste.
+    OVCR.panes.switchAccount = function(dir, isFree) {
+      const n = state.layoutMode === 2 ? (state.lastPaneId === 2 ? 2 : 1) : 1;
+      const pane = document.getElementById('pane' + n);
+      if (!pane || !pane.querySelector('webview')) return false;
+      const svcId = pane.dataset.svc;
+      const list = state.accounts.filter(a => a.services.includes(svcId));
+      const i = list.findIndex(a => a.id === pane.dataset.acc);
+      if (list.length < 2 || i < 0) return false;
+      const step = k => list[(i + dir * k + list.length * 2) % list.length];
+      let next = null;
+      for (let k = 1; k < list.length && !next; k++) if (isFree(step(k), svcId)) next = step(k);
+      next = next || step(1);
+      state.activePaneId = n;
+      state.targetChosen = true;
+      openService(next.id, svcId);
+      return true;
+    };
+
     OVCR.panes.isOpen = function(accId, svcId) {
       return [1, 2].some(n => {
         if (n === 2 && state.layoutMode !== 2) return false;

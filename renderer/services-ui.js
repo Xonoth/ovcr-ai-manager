@@ -245,7 +245,7 @@
 
     applyView();
     render();
-    return { render };
+    return { render, sortedAccounts };
   }
 
   OVCR.servicesUi = { createDisplay, init };

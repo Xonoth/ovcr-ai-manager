@@ -37,6 +37,7 @@ const SCENARIOS = [
   ['cooldown-rules.js'],
   ['ui-basics.js'],
   ['ui-services.js'],
+  ['ui-keyboard.js'],
   ['services-1.11.js'],
   ['ui-editor.js'],
   ['ui-transfer.js', { OVCR_SCENARIO: 'normal' }],

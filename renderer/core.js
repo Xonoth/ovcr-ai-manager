@@ -126,6 +126,7 @@
     dataCorrupt: false,        // comptes illisibles : proposer la récupération
     activeAccountId: null,     // compte du dernier service ouvert
     activePaneId: 1,           // panneau qui recevra le prochain service
+    lastPaneId: 1,             // (1.13.0) dernier panneau où un service a été ouvert (raccourcis)
     targetChosen: false,       // (1.13.0) panneau choisi d'un clic : prioritaire sur « panneau vide d'abord »
     layoutMode: 1,             // 1 = vue simple, 2 = vue scindée
     expandedAccounts: new Set(), // (1.13.0) ids des comptes dépliés (services visibles) ; les autres sont repliés
