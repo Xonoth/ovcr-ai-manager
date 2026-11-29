@@ -109,7 +109,7 @@ ai-manager/
   - **Intégration continue** (phase 3, P9) : GitHub Actions relance lint, `npm test`, `test:electron`, `test:fuses`, `test:cookies` et `test:sign` (depuis P4) sur une machine Windows de GitHub à chaque push (toutes branches) et sur chaque PR vers `main` (`.github/workflows/ci.yml`, ~2 min). Résultats : onglet « Actions » du dépôt, ou `gh run list`. `test:perf` reste manuel.
 - **Construire le .exe** : `npm run dist` (= `node scripts/dist.js` ; la version vient **uniquement** du champ `"version"` de `package.json` depuis la 1.6.0)
   → produit `dist/[OVCR] AI Manager-win32-x64/` contenant `[OVCR] AI Manager.exe` (dossier complet requis, l'exe seul ne suffit pas).
-  → pour partager : zipper ce dossier. Un zip prêt à distribuer existe déjà : `dist/OVCR-AI-Manager-<version>.zip` (dernier livré : 1.12.0, 142,3 Mo, dossier complet — 128 fichiers — à la racine ; zip 1.11.0 construit aussi, pour les tests de retour arrière). Le nom du zip porte la version depuis la 1.0.1, pour qu'un membre sache ce qu'il a téléchargé.
+  → pour partager : zipper ce dossier. Un zip prêt à distribuer existe déjà : `dist/OVCR-AI-Manager-<version>.zip` (dernier livré : 1.13.0, 142,4 Mo, dossier complet — 128 fichiers — à la racine, publié en release GitHub `v1.13.0` ; zip 1.12.0 gardé, pour les tests de retour arrière). Le nom du zip porte la version depuis la 1.0.1, pour qu'un membre sache ce qu'il a téléchargé.
   → `scripts/dist.js` enchaîne automatiquement `node scripts/fuses.js` (fuses appliqués puis relus : le build **échoue** si l'état diffère ou si l'empreinte d'`app.asar` manque), puis `node scripts/prune-locales.js` (purge des locales Chromium hors fr/en-US/en-GB : −44,9 Mo) et exclut les traductions Monaco `editor.main.nls.<langue>.js` (Monaco tourne avec ses libellés anglais de base, seul `editor.main.nls.js` est gardé).
   → en dernier, `node scripts/sign.js` (phase 3, P4) : signe le `.exe` et les DLL **si** un certificat est désigné par les variables `OVCR_SIGN_*` (PHASE-3.md §3 P4), sinon ne fait rien et l'écrit.
 - Le **.exe n'est pas signé** → Windows SmartScreen affiche un avertissement aux utilisateurs (normal). La mécanique de signature est prête depuis P4 ; il manque le certificat.
@@ -118,7 +118,7 @@ ai-manager/
 
 > **Recréer le zip** (PowerShell, à cause des crochets `[ ]` dans le nom de dossier qui cassent l'expansion `-Path`) :
 > ```powershell
-> Compress-Archive -LiteralPath "dist\[OVCR] AI Manager-win32-x64" -DestinationPath "dist\OVCR-AI-Manager-1.10.0.zip" -CompressionLevel Optimal
+> Compress-Archive -LiteralPath "dist\[OVCR] AI Manager-win32-x64" -DestinationPath "dist\OVCR-AI-Manager-1.13.0.zip" -CompressionLevel Optimal
 > ```
 
 ## 5. Données & stockage
@@ -660,6 +660,7 @@ Demande de l'utilisateur (29/11/2026) : interface plus moderne, plus « pro » e
 - **Compatibilité** : aucun changement des comptes ni des cooldowns (ni schéma, ni champ) ; nouvelles préférences d'affichage seulement (§5). Un retour en 1.12.0 garde comptes et cooldowns (ses cartes reprennent son ancien état `collapsed_accounts`, jamais réécrit par la 1.13.0). Sécurité inchangée (partitions, liste blanche, CSP) ; un seul canal IPC ajouté, du main vers l'interface.
 - **Défauts trouvés par les tests en cours de route** : un élément de palette pris pour un bouton (`data-cmd` partagé : passage à `data-pcmd` + `OVCR.runCommand`) ; Ctrl+Entrée en vue simple ouvrait dans le panneau 1 ; le champ de la palette refermée gardait le focus et bloquait les commandes (un champ caché ne compte plus comme saisie, la palette rend le focus) ; `closest` appelé sur le document.
 - **Limite des tests** : les raccourcis du menu ne sont traités par Windows que pour une fenêtre **active** ; les fenêtres de test ne le sont jamais (elles ne prennent pas le focus). `ui-menu.js` vérifie chaque entrée (clic) et chaque raccourci (modèle du menu) ; le déclenchement au vrai clavier, dans l'interface et dans un site, est dans TESTS-MANUELS.md (Version 1.13.0).
+- **Livraison** (29/11/2026, à la demande de l'utilisateur) : branche fusionnée en avance rapide dans `main` et poussée (`7f42880`, CI verte) ; `npm run dist` : `app.asar` = 262 entrées (les 257 de la 1.12.0 + `app-menu.js`, `assets/app.css`, `renderer/services-ui.js`, `palette.js`, `shortcuts.js`), aucun fichier interne, version 1.13.0 dans le `.exe`, fuses relus conformes, non signé ; zip `dist/OVCR-AI-Manager-1.13.0.zip` (142,4 Mo, 128 fichiers, mêmes chemins que la 1.12.0) ; release GitHub `v1.13.0` (Latest) avec le zip. Les tests manuels de `TESTS-MANUELS.md` (« Version 1.13.0 ») n'étaient pas encore déroulés à la publication.
 - **Tests** : 233 unitaires (dont `app-menu.test.js`, 8, et `CD.shortText`), 575 vérifications d'intégration (nouveaux scénarios `ui-services.js` 38, `ui-keyboard.js` 32, `ui-menu.js` 32 ; `ui-basics.js` étendu à 91 ; autres adaptés sans affaiblir : règle lue dans l'infobulle, couleur sur la pastille, défaut replié). `OVCR_ONLY=<nom>` lance un seul scénario (mise au point).
 
 ### Note pour l'IA qui reçoit ce contexte

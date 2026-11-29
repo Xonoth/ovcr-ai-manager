@@ -9,7 +9,7 @@ vrai profil. Cette liste est à dérouler **à la main** avant une diffusion.
 > sessions). Cocher chaque case ; noter tout écart avec le diagnostic
 > (`?` → « Diagnostic » → « Copier le diagnostic »).
 
-## Version 1.13.0 (refonte de l'interface) — à valider
+## Version 1.13.0 (refonte de l'interface) — publiée le 29/11/2026, à valider
 
 Vérifié automatiquement (pages factices, fenêtres sans focus) : liste compacte,
 dépliage au clavier, vue Services et tri hors cooldown d'abord, favoris,
