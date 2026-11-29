@@ -58,7 +58,9 @@ module.exports = [
           'toggleDashboard', 'toggleExplorer', 'toggleIdePanel', 'openHelpModal', 'closeHelpModal',
           'closePane2', 'setLayout', 'selectLocalFolder', 'loadFileInEditor', 'filterPalette',
           'resetSitePermissions', 'showDiagnostic', 'copyDiagnostic', 'openLogsFolder',
-          'exportAccounts', 'importAccounts', 'openCooldownRules', 'openCooldownEnd'
+          'exportAccounts', 'importAccounts', 'openCooldownRules', 'openCooldownEnd',
+          // 1.13.0
+          'openPalette', 'toggleMoreMenu'
         ].map(n => [n, 'writable']))
       }
     },

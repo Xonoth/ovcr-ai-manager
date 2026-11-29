@@ -59,9 +59,6 @@
     <span>Comptes enregistrés</span>
     <div style="display:flex; gap:6px;">
       <button class="btn btn--icon" id="btnToggleAllCards" data-cmd="toggle-all-cards" title="Tout replier / Tout déplier"><span class="ic" data-icon="chevron-down"></span></button>
-      <button class="btn btn--icon" id="btnCooldownRules" data-cmd="cooldown-rules" title="Durées de cooldown par service (rappels : l'app ne connaît pas le quota réel)"><span class="ic" data-icon="clock"></span></button>
-      <button class="btn btn--icon" id="btnExportAccounts" data-cmd="export-accounts" title="Exporter les comptes (fichier en clair, sans cookies)"><span class="ic" data-icon="tray-export"></span></button>
-      <button class="btn btn--icon" id="btnImportAccounts" data-cmd="import-accounts" title="Importer des comptes"><span class="ic" data-icon="tray-import"></span></button>
       <button class="btn btn--icon" data-cmd="add-account" title="Ajouter un compte"><span class="ic" data-icon="plus"></span></button>
     </div>
   </div>
@@ -70,22 +67,39 @@
 
 <!-- Workspace -->
 <main class="workspace-container">
+  <!-- Barre du haut (1.13.0) : recherche, disposition, éditeur, aide, menu « … ».
+       Les libellés se masquent quand la zone est étroite (requête de conteneur),
+       l'infobulle reste. -->
   <div class="workspace-header">
-    <button class="btn btn--icon" id="btnShowDashboard" data-cmd="toggle-dashboard" style="display:none;" title="Afficher les comptes"><span class="ic" data-icon="chevron-right"></span></button>
-    <button class="btn btn--icon" data-cmd="toggle-explorer" title="Explorateur"><span class="ic" data-icon="folder-tree"></span></button>
-    <button class="btn btn--icon" data-cmd="toggle-ide" title="Éditeur"><span class="ic" data-icon="code"></span></button>
-    <div style="flex:1"></div>
-    <div style="display: flex; gap: 8px;">
-      <!-- Aide « Comprendre les IA disponibles » : dans la barre du workspace
-           (toujours visible, même sidebar repliée), à l'écart des boutons de vue. -->
-      <button class="btn btn--icon" data-cmd="open-help" title="Comprendre les IA disponibles"><span class="ic" data-icon="circle-question"></span></button>
-      <!-- Fermer le panneau 2 : visible UNIQUEMENT quand une webview y est ouverte
-           (y compris cachée en vue simple). Détruit la webview -> libère la RAM
-           du process invité ; repasser en vue simple sans fermer reste possible
-           (la session du panneau 2 est alors conservée, comportement par défaut). -->
-      <button class="btn btn--icon" id="btnClosePane2" data-cmd="close-pane2" style="display:none" title="Fermer le panneau 2 (libère la mémoire)"><span class="ic" data-icon="times-circle"></span></button>
-      <div class="btn btn--icon active" data-cmd="layout" data-layout="1" title="Vue simple"><span class="ic" data-icon="square"></span></div>
-      <div class="btn btn--icon" data-cmd="layout" data-layout="2" title="Vue scindée"><span class="ic" data-icon="columns"></span></div>
+    <button class="tb tb--icon" id="btnShowDashboard" data-cmd="toggle-dashboard" style="display:none;" title="Afficher la barre des comptes"><span class="ic" data-icon="chevron-right"></span></button>
+    <button class="topbar-search" id="btnSearch" data-cmd="open-palette" title="Rechercher un compte, un service ou une action (Ctrl+K)">
+      <span class="ic" data-icon="search"></span><span class="topbar-search__text">Compte, service ou action…</span><kbd class="kbd">Ctrl K</kbd>
+    </button>
+    <div class="topbar-spacer"></div>
+    <!-- Fermer le panneau 2 : visible UNIQUEMENT quand une webview y vit alors
+         qu'il est caché (vue simple). Détruit la webview -> libère la RAM du
+         process invité. En vue scindée, la croix de l'en-tête du panneau 2 fait
+         la même chose. -->
+    <button class="tb tb--warn" id="btnClosePane2" data-cmd="close-pane2" style="display:none" title="Le panneau 2 reste ouvert en arrière-plan : le fermer libère la mémoire"><span class="ic" data-icon="xmark"></span><span class="tb__lbl">Fermer le panneau 2</span></button>
+    <div class="seg" role="group" aria-label="Disposition des panneaux">
+      <button class="seg__btn active" data-cmd="layout" data-layout="1" aria-pressed="true" title="Vue simple : un panneau"><span class="ic" data-icon="square"></span><span class="tb__lbl">Simple</span></button>
+      <button class="seg__btn" data-cmd="layout" data-layout="2" aria-pressed="false" title="Vue scindée : deux panneaux côte à côte"><span class="ic" data-icon="columns"></span><span class="tb__lbl">Scindée</span></button>
+    </div>
+    <button class="tb" id="btnToggleIde" data-cmd="toggle-ide" aria-pressed="false" title="Éditeur de code"><span class="ic" data-icon="code"></span><span class="tb__lbl">Éditeur</span></button>
+    <button class="tb" id="btnToggleExplorer" data-cmd="toggle-explorer" aria-pressed="false" title="Explorateur de fichiers (dans le panneau de l'éditeur)"><span class="ic" data-icon="folder-tree"></span><span class="tb__lbl">Fichiers</span></button>
+    <button class="tb" data-cmd="open-help" title="Comprendre les IA disponibles"><span class="ic" data-icon="circle-question"></span><span class="tb__lbl">Aide</span></button>
+    <button class="tb tb--icon" id="btnMore" data-cmd="toggle-menu" aria-haspopup="menu" aria-expanded="false" aria-controls="moreMenu" title="Plus d'actions"><span class="ic" data-icon="ellipsis"></span></button>
+    <!-- Menu « … » : actions moins fréquentes, avec des libellés. Les id des
+         anciens boutons d'icône (btnCooldownRules, btnExportAccounts,
+         btnImportAccounts) sont gardés sur les entrées. -->
+    <div class="menu" id="moreMenu" role="menu" aria-label="Plus d'actions" hidden>
+      <button class="menu__item" role="menuitem" id="btnCooldownRules" data-cmd="cooldown-rules"><span class="ic" data-icon="clock"></span><span class="menu__txt">Durées de cooldown…<small>Règle de chaque service (rappels : l'app ne lit pas les quotas)</small></span></button>
+      <div class="menu__sep" role="separator"></div>
+      <button class="menu__item" role="menuitem" id="btnExportAccounts" data-cmd="export-accounts"><span class="ic" data-icon="tray-export"></span><span class="menu__txt">Exporter les comptes…<small>Fichier en clair, sans cookies ni sessions</small></span></button>
+      <button class="menu__item" role="menuitem" id="btnImportAccounts" data-cmd="import-accounts"><span class="ic" data-icon="tray-import"></span><span class="menu__txt">Importer des comptes…</span></button>
+      <div class="menu__sep" role="separator"></div>
+      <button class="menu__item" role="menuitem" data-cmd="open-diagnostic"><span class="ic" data-icon="info"></span><span class="menu__txt">Diagnostic<small>Versions, stockage, journal (rien n'est envoyé)</small></span></button>
+      <button class="menu__item" role="menuitem" data-cmd="reset-permissions"><span class="ic" data-icon="shield"></span><span class="menu__txt">Réinitialiser les autorisations des sites<small>Position, micro, caméra, notifications…</small></span></button>
     </div>
   </div>
 
@@ -114,11 +128,11 @@
     <!-- IA Panneaux -->
     <div class="webviews-panel" id="webviewArea">
       <div class="pane-wrapper active" id="pane1">
-        <div class="pane-empty"><span class="ic" data-icon="robot"></span><span>Panneau 1 vide</span></div>
+        <div class="pane-empty"><span class="ic" data-icon="robot"></span><span>Panneau 1 vide</span><span class="pane-empty__hint">Le prochain service s'ouvrira ici</span></div>
       </div>
       <div class="resizer resizer-pane" id="resizerPane" title="Glisser pour redimensionner"></div>
       <div class="pane-wrapper" id="pane2">
-        <div class="pane-empty"><span class="ic" data-icon="robot"></span><span>Panneau 2 vide</span></div>
+        <div class="pane-empty"><span class="ic" data-icon="robot"></span><span>Panneau 2 vide</span><span class="pane-empty__hint">Le prochain service s'ouvrira ici</span></div>
       </div>
     </div>
   </div>

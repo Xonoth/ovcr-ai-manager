@@ -78,26 +78,74 @@ scenario('Interface : palette, vue scindée, repli, comptes, préférences', {
   await cmd('layout', '[data-layout="2"]');
   check('vue scindée : panneau 2 et séparateur affichés, bouton actif',
     await js('document.getElementById("pane2").classList.contains("active") && document.getElementById("resizerPane").style.display === "block" && document.querySelector(\'[data-cmd="layout"][data-layout="2"]\').classList.contains("active")'));
+  check('vue scindée : panneau 2 vide désigné comme cible (surligné, « Le prochain service s\'ouvrira ici »)',
+    await js('document.getElementById("pane2").classList.contains("is-target") && !document.getElementById("pane1").classList.contains("is-target") && getComputedStyle(document.querySelector("#pane2 .pane-empty__hint")).display !== "none"'));
   await action('open-service', 'acc_1');                     // 1er bouton de service : Claude
   await delay(200);
   check('vue scindée : le panneau 2 vide est servi en priorité', await paneInfo(2) === 'persist:profil_1 https://claude.ai/new' && await paneInfo(1) === 'persist:profil_1 https://gemini.google.com/app');
-  check('bouton « Fermer le panneau 2 » affiché', await js('document.getElementById("btnClosePane2").style.display === ""'));
+  check('vue scindée : bouton « Fermer le panneau 2 » de la barre caché (croix dans l\'en-tête du panneau)',
+    await js('document.getElementById("btnClosePane2").style.display === "none" && document.querySelectorAll("#pane2 > .pane-head .pane-head__btn").length === 3'));
+  check('deux panneaux pleins : le panneau 1 est la prochaine cible', await js('document.getElementById("pane1").classList.contains("is-target") && !document.getElementById("pane2").classList.contains("is-target")'));
+  // Un clic sur l'en-tête du panneau 2 le désigne (1.13.0)
+  await js('document.querySelector("#pane2 > .pane-head .pane-head__svc").click(); true');
+  check('clic sur l\'en-tête du panneau 2 : il devient la cible', await js('document.getElementById("pane2").classList.contains("is-target") && !document.getElementById("pane1").classList.contains("is-target")'));
+  await js(`document.querySelector('#accountsList [data-action="open-service"][data-acc="acc_2"][data-svc="perplexity"]').click(); true`);
+  await delay(200);
+  check('le service suivant s\'ouvre dans le panneau choisi (2), le panneau 1 est inchangé', /perplexity/.test(await paneInfo(2)) && /gemini/.test(await paneInfo(1)), [await paneInfo(1), await paneInfo(2)]);
+  await js(`document.querySelector('#accountsList [data-action="open-service"][data-acc="acc_1"][data-svc="claude"]').click(); true`);
+  await delay(200);
+  check('puis l\'alternance reprend (panneau 1)', /claude/.test(await paneInfo(1)) && /perplexity/.test(await paneInfo(2)), [await paneInfo(1), await paneInfo(2)]);
   await js(`document.querySelector('#accountsList [data-action="open-service"][data-acc="acc_2"][data-svc="chatgpt"]').click(); true`);
   await delay(200);
-  check('vue scindée : deux panneaux pleins -> alternance (panneau 1 remplacé)', await paneInfo(1) === 'persist:profil_2 https://chatgpt.com/' && /claude/.test(await paneInfo(2)));
-  await clearToasts();
-  await cmd('close-pane2');
+  check('vue scindée : deux panneaux pleins -> alternance (panneau 2 remplacé)', await paneInfo(2) === 'persist:profil_2 https://chatgpt.com/' && /claude/.test(await paneInfo(1)), [await paneInfo(1), await paneInfo(2)]);
+  // Ramène l'état attendu par la suite : ChatGPT (compte 2) en panneau 1, Claude en panneau 2.
+  await js(`document.querySelector('#accountsList [data-action="open-service"][data-acc="acc_2"][data-svc="chatgpt"]').click(); true`);
   await delay(100);
-  check('« Fermer le panneau 2 » : panneau vidé, placeholder, bouton caché',
-    await paneInfo(2) === null && await js('/Panneau 2 vide/.test(document.getElementById("pane2").textContent) && document.getElementById("btnClosePane2").style.display === "none"'));
-  check('toast « mémoire libérée »', (await toasts()).some(t => /Panneau 2 fermé/.test(t)));
+  await js(`document.querySelector('#accountsList [data-action="open-service"][data-acc="acc_1"][data-svc="claude"]').click(); true`);
+  await delay(200);
+  check('panneau 1 : ChatGPT, panneau 2 : Claude', await paneInfo(1) === 'persist:profil_2 https://chatgpt.com/' && /claude/.test(await paneInfo(2)), [await paneInfo(1), await paneInfo(2)]);
+
+  // ===== En-tête de panneau (1.13.0) =====
+  const head = n => js(`(() => { const h = document.querySelector('#pane${n} > .pane-head'); if (!h) return null;
+    const p = h.querySelector('.pane-head__cd');
+    return { svc: h.querySelector('.pane-head__svc').textContent, acc: h.querySelector('.pane-head__acc').textContent, mail: h.querySelector('.pane-head__mail').textContent,
+      pill: p.textContent, state: p.getAttribute('data-cd-state'), buttons: [...h.querySelectorAll('.pane-head__btn')].map(b => b.getAttribute('aria-label')),
+      first: h === document.getElementById('pane${n}').firstElementChild, webviewInBody: !!document.querySelector('#pane${n} > .pane-body > webview') }; })()`);
+  const h1 = await head(1);
+  check('en-tête : service, compte, e-mail, pastille « libre »', h1 && h1.svc === 'ChatGPT' && h1.acc === 'Compte 2' && h1.mail === 'c2@exemple.test' && h1.pill === 'libre' && h1.state === 'unknown', h1);
+  check('en-tête : recharger, ouvrir dans le navigateur, fermer', h1 && h1.buttons.length === 3 && /Recharger/.test(h1.buttons[0]) && /navigateur/.test(h1.buttons[1]) && /Fermer le panneau 1/.test(h1.buttons[2]), h1 && h1.buttons);
+  check('en-tête au-dessus du corps (la webview est dans le corps)', h1 && h1.first && h1.webviewInBody, h1);
+  // La pastille de l'en-tête suit la liste des comptes (marquer depuis la liste, puis annuler depuis l'en-tête en 2 clics).
+  await js(`document.querySelector('#accountsList [data-action="toggle-cooldown"][data-acc="acc_2"][data-svc="chatgpt"]').click(); true`);
+  check('cooldown marqué depuis la liste : pastille de l\'en-tête « ⏳ »', /^⏳ \d+h \d\dm$/.test((await head(1)).pill) && (await head(1)).state === 'active', await head(1));
+  await js('document.querySelector("#pane1 > .pane-head .pane-head__cd").click(); true');
+  check('1er clic sur la pastille de l\'en-tête : « Confirmer ? »', (await head(1)).pill === 'Confirmer ?');
+  await js('document.querySelector("#pane1 > .pane-head .pane-head__cd").click(); true');
+  check('2e clic : cooldown annulé, pastille « libre », compte enregistré', (await head(1)).pill === 'libre' && (await stored()).find(a => a.id === 'acc_2').cooldowns.chatgpt === 0);
+  // « Recharger » : même webview (aucune recréation), page rechargée
+  await js('document.querySelector("#pane1 webview").__marque = 1; true');
+  await js('document.querySelector("#pane1 > .pane-head .pane-head__btn").click(); true');
+  await delay(300);
+  check('« Recharger » : même webview, même partition (rien n\'est recréé)', await js('document.querySelector("#pane1 webview").__marque === 1') && await paneInfo(1) === 'persist:profil_2 https://chatgpt.com/');
+  await clearToasts();
+  await js('document.querySelectorAll("#pane2 > .pane-head .pane-head__btn")[2].click(); true');
+  await delay(100);
+  check('croix de l\'en-tête du panneau 2 : panneau vidé, placeholder, bouton de la barre caché',
+    await paneInfo(2) === null && await js('/Panneau 2 vide/.test(document.getElementById("pane2").textContent) && !document.querySelector("#pane2 > .pane-head") && document.getElementById("btnClosePane2").style.display === "none"'));
   await js(`document.querySelector('#accountsList [data-action="open-service"][data-acc="acc_2"][data-svc="grok"]').click(); true`);
   await delay(200);
   check('après fermeture : le service suivant remplit le panneau 2', await paneInfo(2) === 'persist:profil_2 https://grok.com/' && /chatgpt/.test(await paneInfo(1)));
   await cmd('layout', '[data-layout="1"]');
   check('retour en vue simple : panneau 2 caché, panneau 1 pleine largeur',
     await js('!document.getElementById("pane2").classList.contains("active") && document.getElementById("resizerPane").style.display === "none" && document.getElementById("pane1").style.flex.startsWith("1")'));
-  check('vue simple : la webview du panneau 2 reste vivante (bouton toujours affiché)', await js('!!document.querySelector("#pane2 webview") && document.getElementById("btnClosePane2").style.display === ""'));
+  check('vue simple : la webview du panneau 2 reste vivante (bouton « Fermer le panneau 2 » affiché)', await js('!!document.querySelector("#pane2 webview") && document.getElementById("btnClosePane2").style.display === ""'));
+  check('vue simple : aucun panneau surligné', await js('!document.querySelector(".pane-wrapper.is-target")'));
+  await clearToasts();
+  await cmd('close-pane2');
+  await delay(100);
+  check('« Fermer le panneau 2 » (vue simple) : webview cachée détruite, placeholder, bouton caché',
+    await paneInfo(2) === null && await js('/Panneau 2 vide/.test(document.getElementById("pane2").textContent) && document.getElementById("btnClosePane2").style.display === "none"'));
+  check('toast « mémoire libérée »', (await toasts()).some(t => /Panneau 2 fermé/.test(t)));
   await action('open-service', 'acc_1');
   await delay(200);
   check('vue simple : un service s\'ouvre toujours dans le panneau 1', /persist:profil_1 https:\/\/claude/.test(await paneInfo(1)));
@@ -176,6 +224,31 @@ scenario('Interface : palette, vue scindée, repli, comptes, préférences', {
   check('fenêtre refermée, toast « Compte supprimé »', !(await js('document.getElementById("deleteModal").classList.contains("open")')) && (await toasts()).some(t => /Compte supprimé/.test(t)));
   check('état de repli purgé du compte supprimé', JSON.parse(await js('localStorage.getItem("collapsed_accounts")')).join() === 'acc_2', await js('localStorage.getItem("collapsed_accounts")'));
 
+  // ===== Menu « … » (1.13.0) =====
+  const menuOpen = () => js('!document.getElementById("moreMenu").hidden && document.getElementById("btnMore").getAttribute("aria-expanded") === "true"');
+  check('menu « … » fermé au départ', !(await menuOpen()));
+  await cmd('toggle-menu');
+  check('menu « … » ouvert, focus sur la 1re entrée', await menuOpen() && await js('document.activeElement === document.querySelector("#moreMenu .menu__item")'));
+  const entries = await js('[...document.querySelectorAll("#moreMenu .menu__item")].map(b => b.getAttribute("data-cmd") + "|" + b.querySelector(".menu__txt").firstChild.textContent.trim())');
+  check('menu : durées, export, import, diagnostic, autorisations, avec libellés', JSON.stringify(entries.map(e => e.split('|')[0])) === JSON.stringify(['cooldown-rules', 'export-accounts', 'import-accounts', 'open-diagnostic', 'reset-permissions']) && entries.every(e => e.split('|')[1].length > 5), entries);
+  await js('document.querySelector("#moreMenu").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })); true');
+  check('menu : flèche bas -> entrée suivante', await js('document.activeElement && document.activeElement.id === "btnExportAccounts"'));
+  await js('document.querySelector("#moreMenu").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true })); document.querySelector("#moreMenu").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true })); true');
+  check('menu : flèche haut depuis la 1re entrée -> dernière', await js('document.activeElement && document.activeElement.getAttribute("data-cmd") === "reset-permissions"'));
+  await key('Escape');
+  check('Échap referme le menu', !(await menuOpen()));
+  await cmd('toggle-menu');
+  await js('document.body.click(); true');
+  check('clic ailleurs : menu refermé', !(await menuOpen()));
+  await cmd('toggle-menu');
+  await js('document.querySelector(\'#moreMenu [data-cmd="open-diagnostic"]\').click(); true');
+  check('« Diagnostic » : menu refermé, aide ouverte sur le diagnostic', !(await menuOpen()) && await js('document.getElementById("helpModal").classList.contains("open") && !document.getElementById("diagPanel").hidden && document.getElementById("helpList").hidden'));
+  await cmd('close-help');
+  check('barre du haut : libellés Simple, Scindée, Éditeur, Fichiers, Aide', JSON.stringify(await js('[...document.querySelectorAll(".workspace-header .tb__lbl")].map(l => l.textContent)')) === JSON.stringify(['Fermer le panneau 2', 'Simple', 'Scindée', 'Éditeur', 'Fichiers', 'Aide']));
+  await cmd('open-palette');
+  check('bouton de recherche de la barre : palette ouverte', await js('document.getElementById("paletteOverlay").classList.contains("open") && document.activeElement === document.getElementById("paletteInput")'));
+  await key('Escape');
+
   // ===== Tableau de bord, explorateur =====
   await cmd('toggle-dashboard');
   check('tableau de bord réduit, bouton pour le rouvrir', await js('document.getElementById("dashboard").classList.contains("collapsed") && document.getElementById("btnShowDashboard").style.display === "flex"'));
@@ -196,6 +269,7 @@ scenario('Interface : palette, vue scindée, repli, comptes, préférences', {
   await cmd('toggle-ide');
   await cmd('toggle-explorer');
   await delay(300);
+  check('boutons « Éditeur » et « Fichiers » enfoncés', await js('document.getElementById("btnToggleIde").getAttribute("aria-pressed") === "true" && document.getElementById("btnToggleExplorer").getAttribute("aria-pressed") === "true"'));
   const drag = (id, dx) => js(`(() => {
     const r = document.getElementById(${JSON.stringify(id)}), b = r.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + 20;
     r.dispatchEvent(new MouseEvent('mousedown', { clientX: x, clientY: y, bubbles: true }));

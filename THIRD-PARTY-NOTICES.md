@@ -24,6 +24,9 @@ et de conserver leurs mentions de copyright.
 Sous-ensemble de **Font Awesome Free 6.5.0** (20 icônes, chemins SVG) —
 **CC BY 4.0** : <https://fontawesome.com/license/free>
 © Fonticons, Inc. Les icônes sont utilisées telles quelles (chemins SVG inline).
+Les autres icônes du fichier (`tray-export`, `tray-import`, et celles ajoutées
+en 1.13.0 : `search`, `ellipsis`, `rotate`, `external`, `xmark`, `star`, `users`,
+`grid`, `info`, `shield`, `keyboard`, `sliders`) sont dessinées pour le projet.
 
 ## Éditeur de code
 

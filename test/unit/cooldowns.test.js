@@ -108,3 +108,15 @@ test('signature : change seulement quand un état change', () => {
   assert.notEqual(CD.signature(accs, end - 1000), CD.signature(accs, end + 1000));
   assert.notEqual(CD.signature(accs, end + 1000), CD.signature(accs, end + 25 * H));
 });
+
+test('pastille (1.13.0) : libellés courts des quatre états', () => {
+  const now = Date.UTC(2026, 10, 29, 12, 0);
+  const H = 3600 * 1000;
+  assert.equal(CD.shortText(CD.view(0, now)), 'libre');
+  assert.equal(CD.shortText(CD.view(now + 5 * H + 7 * 60000, now)), '⏳ 5h 07m');
+  const ended = CD.view(now - H, now);
+  assert.equal(ended.state, 'ended');
+  assert.ok(/^✓ \d\d:\d\d$/.test(CD.shortText(ended)), CD.shortText(ended));
+  assert.equal(CD.shortText(CD.view(now + 30 * 24 * H, now)), '⚠ Incohérent');
+  assert.equal(CD.shortText(undefined), 'libre');
+});

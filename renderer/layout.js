@@ -72,13 +72,55 @@
       btnShow.style.display = dash.classList.contains('collapsed') ? 'flex' : 'none';
     }
 
-    window.toggleExplorer = function() { document.getElementById('fileExplorer').classList.toggle('collapsed'); }
+    // Boutons « Éditeur » et « Fichiers » de la barre du haut : enfoncés quand
+    // leur panneau est ouvert (1.13.0).
+    function syncPanelButtons() {
+      const ide = document.getElementById('btnToggleIde');
+      const exp = document.getElementById('btnToggleExplorer');
+      if (ide) ide.setAttribute('aria-pressed', String(!document.getElementById('idePanel').classList.contains('collapsed')));
+      if (exp) exp.setAttribute('aria-pressed', String(!document.getElementById('fileExplorer').classList.contains('collapsed')));
+    }
+    window.toggleExplorer = function() { document.getElementById('fileExplorer').classList.toggle('collapsed'); syncPanelButtons(); }
     window.toggleIdePanel = function() {
       const p = document.getElementById('idePanel');
       p.classList.toggle('collapsed');
       // Monaco paresseux : chargé à la 1re OUVERTURE du panneau éditeur.
       if (!p.classList.contains('collapsed')) OVCR.editor.ensureMonacoLoaded();
+      syncPanelButtons();
     }
+    syncPanelButtons();
+
+    // === Menu « … » de la barre du haut (1.13.0) ===
+    // Ouvert par le bouton ou au clavier ; fermé par Échap, un clic ailleurs
+    // ou le choix d'une entrée (la commande elle-même passe par data-cmd).
+    const menu = document.getElementById('moreMenu');
+    const menuBtn = document.getElementById('btnMore');
+    const items = () => [...menu.querySelectorAll('.menu__item')].filter(b => !b.hidden);
+    window.toggleMoreMenu = function(open) {
+      const next = typeof open === 'boolean' ? open : menu.hidden;
+      menu.hidden = !next;
+      menuBtn.setAttribute('aria-expanded', String(next));
+      if (next) { const first = items()[0]; if (first) first.focus(); }
+    }
+    document.addEventListener('click', (e) => {
+      if (menu.hidden) return;
+      if (e.target.closest('#btnMore')) return; // le bouton bascule lui-même
+      // Une entrée choisie, ou un clic ailleurs : le menu se ferme.
+      toggleMoreMenu(false);
+    });
+    menu.addEventListener('keydown', (e) => {
+      const list = items();
+      const i = list.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown') { e.preventDefault(); list[(i + 1) % list.length].focus(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); list[(i - 1 + list.length) % list.length].focus(); }
+      else if (e.key === 'Home') { e.preventDefault(); list[0].focus(); }
+      else if (e.key === 'End') { e.preventDefault(); list[list.length - 1].focus(); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); toggleMoreMenu(false); menuBtn.focus(); }
+      else if (e.key === 'Tab') toggleMoreMenu(false);
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !menu.hidden) toggleMoreMenu(false);
+    });
 
     // Colonnes redimensionnables à la souris
     function setupResizers() {

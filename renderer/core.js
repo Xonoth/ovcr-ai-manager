@@ -126,6 +126,7 @@
     dataCorrupt: false,        // comptes illisibles : proposer la récupération
     activeAccountId: null,     // compte du dernier service ouvert
     activePaneId: 1,           // panneau qui recevra le prochain service
+    targetChosen: false,       // (1.13.0) panneau choisi d'un clic : prioritaire sur « panneau vide d'abord »
     layoutMode: 1,             // 1 = vue simple, 2 = vue scindée
     collapsedAccounts: new Set(), // ids des comptes dont la carte est repliée
     cooldownRules: {},         // règles de cooldown remplacées par l'utilisateur { sid: règle } (1.12.0)

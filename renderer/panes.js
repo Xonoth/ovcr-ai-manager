@@ -16,15 +16,22 @@
 
   // ctx.api : pont window.ovcr ; ctx.SERVICES : liste des services ;
   // ctx.renderAccounts, ctx.saveCollapsed : liste des comptes (app.js).
-  function init({ api, SERVICES, renderAccounts, saveCollapsed }) {
+  // ctx.pillFor, ctx.onAccountsRender : pastille de cooldown et abonnement au
+  // rendu de la liste des comptes (renderer/accounts-ui.js, 1.13.0).
+  function init({ api, SERVICES, renderAccounts, saveCollapsed, pillFor, onAccountsRender }) {
     const { escapeHtml, showToast } = OVCR;
     const state = OVCR.state;
 
-    // Layout
+    // Layout. Les webviews ne sont jamais déplacées ni recréées : le
+    // panneau 2 est seulement caché (classe active) en vue simple.
     window.setLayout = function(mode, btn) {
       state.layoutMode = mode;
-      document.querySelectorAll('.workspace-header .btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
+      document.querySelectorAll('[data-cmd="layout"]').forEach(b => {
+        const on = Number(b.getAttribute('data-layout')) === mode;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-pressed', String(on));
+      });
+      if (btn && !btn.classList.contains('active')) btn.classList.add('active');
       const pane2 = document.getElementById('pane2');
       const resizerPane = document.getElementById('resizerPane');
       const pane1 = document.getElementById('pane1');
@@ -37,6 +44,34 @@
         if (resizerPane) resizerPane.style.display = 'none';
         if (pane1) pane1.style.flex = '1'; // on rend toute la largeur au panneau unique
       }
+      state.targetChosen = false;
+      updateClosePane2Btn();
+      updateTarget();
+    }
+
+    // Panneau qui recevra le prochain service. Vue scindée : un panneau VIDE
+    // est servi en priorité (cas typique : panneau 2 fermé -> le prochain
+    // service le remplit au lieu d'écraser le panneau 1), sauf si
+    // l'utilisateur a choisi un panneau d'un clic (1.13.0). Quand les deux
+    // panneaux sont occupés, l'alternance habituelle continue.
+    function nextPaneId() {
+      if (state.layoutMode !== 2) return 1;
+      if (!state.targetChosen) {
+        const p1Full = !!document.querySelector('#pane1 webview');
+        const p2Full = !!document.querySelector('#pane2 webview');
+        if (p1Full && !p2Full) return 2;
+        if (!p1Full && p2Full) return 1;
+      }
+      return state.activePaneId === 2 ? 2 : 1;
+    }
+
+    // Surligne (en vue scindée) le panneau qui recevra le prochain service.
+    function updateTarget() {
+      const target = state.layoutMode === 2 ? nextPaneId() : 0;
+      [1, 2].forEach(n => {
+        const el = document.getElementById('pane' + n);
+        if (el) el.classList.toggle('is-target', n === target);
+      });
     }
 
     window.openService = function(accId, svcId) {
@@ -50,17 +85,8 @@
       if (state.collapsedAccounts.has(accId)) { state.collapsedAccounts.delete(accId); saveCollapsed(); }
       renderAccounts();
 
-      // Vue scindée : un panneau VIDE est toujours servi en priorité (cas
-      // typique : panneau 2 fermé via « Fermer le panneau 2 » -> le prochain
-      // service le remplit au lieu d'écraser le panneau 1). Quand les deux
-      // panneaux sont occupés, l'alternance habituelle continue.
-      if (state.layoutMode === 2) {
-        const p1Full = !!document.querySelector('#pane1 webview');
-        const p2Full = !!document.querySelector('#pane2 webview');
-        if (p1Full && !p2Full) state.activePaneId = 2;
-        else if (!p1Full && p2Full) state.activePaneId = 1;
-      }
-
+      state.activePaneId = nextPaneId();
+      state.targetChosen = false;
       const pane = document.getElementById(`pane${state.activePaneId}`);
       mountService(pane, acc, svc);
 
@@ -68,8 +94,88 @@
         state.activePaneId = state.activePaneId === 1 ? 2 : 1;
       }
       updateClosePane2Btn();
+      updateTarget();
       showToast(`${svc.name} ouvert avec ${acc.name}`);
     }
+
+    // Vue scindée : un clic sur un panneau (en-tête, ou panneau vide) le
+    // désigne pour le prochain service. Les clics DANS une webview restent au
+    // site (ils n'arrivent pas jusqu'ici).
+    document.getElementById('webviewArea').addEventListener('click', (e) => {
+      if (state.layoutMode !== 2 || e.target.closest('button')) return;
+      const wrapper = e.target.closest('.pane-wrapper');
+      if (!wrapper) return;
+      state.activePaneId = wrapper.id === 'pane2' ? 2 : 1;
+      state.targetChosen = true;
+      updateTarget();
+    });
+
+    // En-tête d'un panneau (1.13.0) : service, compte, pastille de cooldown,
+    // recharger, ouvrir dans le navigateur, fermer. Recréé avec la webview
+    // (mountService) ; sa pastille suit la liste des comptes (refreshHeads).
+    function buildHead(pane, acc, svc, actions) {
+      const head = document.createElement('div');
+      head.className = 'pane-head';
+      head.title = '';
+      const dot = document.createElement('span');
+      dot.className = 'pane-head__dot';
+      dot.style.setProperty('--c', `var(--${svc.id})`); // svc.id vient de SERVICES (valeurs sûres)
+      const name = document.createElement('span');
+      name.className = 'pane-head__svc';
+      name.textContent = svc.name;
+      const sep = document.createElement('span');
+      sep.className = 'pane-head__sep';
+      sep.textContent = '·';
+      const accName = document.createElement('span');
+      accName.className = 'pane-head__acc';
+      accName.textContent = acc.name;
+      const mail = document.createElement('span');
+      mail.className = 'pane-head__mail';
+      mail.textContent = acc.email;
+      const pill = document.createElement('button');
+      pill.className = 'cd-pill pane-head__cd';
+      pill.addEventListener('click', () => toggleCooldown(acc.id, svc.id));
+      pill.addEventListener('contextmenu', (e) => { e.preventDefault(); openCooldownEnd(acc.id, svc.id); });
+      const fill = document.createElement('span');
+      fill.className = 'pane-head__fill';
+      head.append(dot, name, sep, accName, mail, pill, fill);
+      for (const [icon, label, fn] of actions) {
+        const b = document.createElement('button');
+        b.className = 'pane-head__btn';
+        b.title = label;
+        b.setAttribute('aria-label', label);
+        b.innerHTML = `<span class="ic" data-icon="${icon}"></span>`;
+        b.addEventListener('click', fn);
+        head.appendChild(b);
+      }
+      hydrateIcons(head);
+      refreshHead(pane, head);
+      return head;
+    }
+
+    // Pastille de l'en-tête : même état que la liste des comptes.
+    function refreshHead(pane, head) {
+      const pill = head && head.querySelector('.pane-head__cd');
+      const acc = state.accounts.find(a => a.id === pane.dataset.acc);
+      if (!pill) return;
+      if (!acc || !acc.cooldowns) { pill.hidden = true; return; }
+      const p = pillFor(acc, pane.dataset.svc);
+      pill.hidden = false;
+      pill.textContent = p.text;
+      pill.title = p.title;
+      pill.setAttribute('data-cd-state', p.state);
+      pill.classList.toggle('confirming', p.pending);
+      // Nom ou e-mail modifiés entre-temps : l'en-tête suit.
+      head.querySelector('.pane-head__acc').textContent = acc.name;
+      head.querySelector('.pane-head__mail').textContent = acc.email;
+    }
+    function refreshHeads() {
+      ['pane1', 'pane2'].forEach(id => {
+        const pane = document.getElementById(id);
+        if (pane) refreshHead(pane, pane.querySelector(':scope > .pane-head'));
+      });
+    }
+    onAccountsRender(refreshHeads);
 
     // === Panneau de service : webview + chargement + écran d'erreur (lot 4) ===
     // Tout est recréé à chaque montage : pane.innerHTML='' détruit l'ancienne
@@ -83,12 +189,24 @@
       pane.dataset.svc = svc.id;
       const paneNo = pane.id === 'pane2' ? 2 : 1;
 
+      // En-tête (1.13.0), puis corps : chargement, webview et écrans d'erreur
+      // sont dans le corps, sous l'en-tête qui reste toujours visible.
+      // Les actions sont définies plus bas (même fonctions que l'écran d'erreur).
+      const head = buildHead(pane, acc, svc, [
+        ['rotate', 'Recharger ce panneau', () => reload()],
+        ['external', 'Ouvrir dans le navigateur (sans la session de ce compte)', () => openInBrowser()],
+        ['xmark', `Fermer le panneau ${paneNo} (libère la mémoire)`, () => close()]
+      ]);
+      const body = document.createElement('div');
+      body.className = 'pane-body';
+      pane.append(head, body);
+
       // Feedback de chargement : spinner + nom du service/compte le temps que la
       // page charge. L'animation CSS ne vit que tant que l'overlay est visible.
       const loading = document.createElement('div');
       loading.className = 'pane-loading';
       loading.innerHTML = `<div class="pane-spinner"></div><span>Connexion à ${escapeHtml(svc.name)} — ${escapeHtml(acc.name)}…</span>`;
-      pane.appendChild(loading);
+      body.appendChild(loading);
 
       const webview = document.createElement('webview');
       webview.setAttribute('partition', `persist:${acc.profile}`);
@@ -98,7 +216,7 @@
       webview.style.height = '100%';
       webview.style.flex = '1 1 0'; // laisse la place au bandeau « hors ligne » éventuel
       webview.style.minHeight = '0';
-      pane.appendChild(webview);
+      body.appendChild(webview);
 
       let failed = false;          // un échec est affiché pour la navigation en cours
       let errorBox = null;
@@ -158,7 +276,7 @@
         });
         errorBox.append(icon, title, detail, meta, bar, diagBox);
         hydrateIcons(errorBox);
-        pane.appendChild(errorBox);
+        body.appendChild(errorBox);
       }
 
       const retry = (url) => {
@@ -168,6 +286,13 @@
         webview.loadURL(url || svc.url).catch(e => console.warn('[panneau] nouvel essai :', e && e.message));
       };
       const remount = () => mountService(pane, acc, svc);
+      // « Recharger » de l'en-tête : la page du site est rechargée dans la MÊME
+      // webview (rien n'est recréé) ; après un plantage, la webview est recréée.
+      const reload = () => {
+        if (failed) return remount();
+        try { webview.reload(); }
+        catch (e) { console.warn('[panneau] rechargement :', e && e.message); remount(); }
+      };
       const openInBrowser = () => api.services.openInBrowser(svc.url).then(ok => {
         if (ok) showToast(`${svc.name} ouvert dans votre navigateur (hors de l'application, sans la session de ce compte)`, 'warning');
         else showToast('Ouverture dans le navigateur impossible', 'error');
@@ -225,7 +350,8 @@
         strip = document.createElement('div');
         strip.className = 'pane-offline';
         strip.textContent = 'Hors ligne : ce panneau ne peut plus joindre le service. Il se mettra à jour au retour de la connexion (ou rechargez-le).';
-        pane.prepend(strip);
+        const head = pane.querySelector(':scope > .pane-head');
+        if (head) head.after(strip); else pane.prepend(strip);
       } else if (!show && strip) {
         strip.remove();
       }
@@ -240,26 +366,36 @@
       if (!pane || !pane.querySelector('webview')) return false;
       // innerHTML='' détruit la <webview> -> Electron tue le process invité
       // Chromium et libère sa mémoire. On restaure le placeholder d'origine.
-      pane.innerHTML = `<div class="pane-empty"><span class="ic" data-icon="robot"></span><span>Panneau ${n} vide</span></div>`;
+      pane.innerHTML = emptyPaneHtml(n);
       delete pane.dataset.acc;
       delete pane.dataset.svc;
       hydrateIcons(pane);
       // (openService re-ciblera de lui-même un panneau vide en vue scindée.)
       updateClosePane2Btn();
+      updateTarget();
       return true;
     }
 
-    // Bouton « Fermer le panneau 2 » : affiché seulement si une webview vit dans
-    // le panneau 2 (même cachée en vue simple — c'est justement le cas où elle
-    // consomme de la RAM en arrière-plan sans être visible).
+    // Panneau vide (même texte qu'index.html, plus l'indication du panneau cible).
+    function emptyPaneHtml(n) {
+      return `<div class="pane-empty"><span class="ic" data-icon="robot"></span><span>Panneau ${n} vide</span><span class="pane-empty__hint">Le prochain service s'ouvrira ici</span></div>`;
+    }
+
+    // Bouton « Fermer le panneau 2 » de la barre du haut : affiché seulement
+    // si une webview vit dans le panneau 2 alors qu'il est CACHÉ (vue simple) :
+    // c'est le cas où elle consomme de la RAM sans être visible. En vue
+    // scindée, la croix de l'en-tête du panneau 2 fait la même chose (1.13.0).
     function updateClosePane2Btn() {
       const btn = document.getElementById('btnClosePane2');
-      if (btn) btn.style.display = document.querySelector('#pane2 webview') ? '' : 'none';
+      if (btn) btn.style.display = state.layoutMode !== 2 && document.querySelector('#pane2 webview') ? '' : 'none';
     }
 
     window.closePane2 = function() {
       if (closePane(2)) showToast('Panneau 2 fermé (mémoire libérée)');
     }
+
+    updateTarget();
+    return { refreshHeads };
   }
 
   OVCR.panes = { init };

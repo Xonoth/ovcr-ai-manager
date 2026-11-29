@@ -110,8 +110,8 @@ scenario('Cooldowns par service : règles, échéance saisie, mise à jour, expo
   check('Ideogram : décompte en jours au-delà de 48 h, ou en heures', /^⏳ (\dj \d\dh|\d+h \d\dm)$/.test((await btn('acc_2', 'ideogram')).text));
 
   // ===== Fenêtre « Durées de cooldown » =====
-  check('bouton « Durées de cooldown » dans l\'en-tête des comptes, icône affichée',
-    await js('(() => { const b = document.getElementById("btnCooldownRules"); return !!(b && b.closest(".section-title--accounts") && b.querySelector("svg")); })()'));
+  check('entrée « Durées de cooldown… » dans le menu « … », icône et libellé affichés',
+    await js('(() => { const b = document.getElementById("btnCooldownRules"); return !!(b && b.closest("#moreMenu") && b.getAttribute("role") === "menuitem" && b.querySelector("svg") && /Durées de cooldown/.test(b.textContent)); })()'));
   await js('document.getElementById("btnCooldownRules").click(); true');
   check('fenêtre ouverte : une ligne par service (14), règle publiée affichée',
     await js('document.querySelectorAll("#cooldownRulesModal .cdr-row").length') === 14

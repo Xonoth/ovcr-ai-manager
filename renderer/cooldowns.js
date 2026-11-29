@@ -333,6 +333,18 @@
     }
   }
 
+  // Libellé court d'une pastille (1.13.0) à partir de view() : « libre »
+  // (aucun cooldown marqué : l'app ne connaît pas le quota réel, l'infobulle
+  // le dit), « ⏳ 5h 07m », « ✓ 14:05 », « ⚠ Incohérent ».
+  function shortText(v) {
+    switch (v && v.state) {
+      case 'active': return v.text;
+      case 'ended': return v.text.replace('✓ Fini ', '✓ ');
+      case 'inconsistent': return '⚠ Incohérent';
+      default: return 'libre';
+    }
+  }
+
   // Signature des états (pour ne refaire le rendu que lors d'un changement
   // d'état : activation, fin, expiration de l'affichage « terminé »).
   // infoFor(acc, sid) (facultatif) : même info que pour state().
@@ -347,7 +359,7 @@
   }
 
   const api = {
-    state, isAvailable, newEnd, markedAt, formatRemaining, formatClock, view, signature,
+    state, isAvailable, newEnd, markedAt, formatRemaining, formatClock, view, shortText, signature,
     normalizeRule, normalizeRules, sameRule, defaultRule, ruleFor, nextReset, maxSpanOf, validMark, isValidManualEnd,
     durationText, ruleShort, ruleLong, reminderText, partsIn, wallToTs,
     SERVICE_DEFAULTS, NOTES_CHECKED, DEFAULT_RULE, TIMEZONES, TZ_LABELS, WEEKDAYS, KINDS,

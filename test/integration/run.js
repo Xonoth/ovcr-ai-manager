@@ -69,8 +69,14 @@ try {
     process.exitCode = 1;
   }
 
+  // OVCR_ONLY=ui-basics (facultatif, mise au point) : seulement les scénarios
+  // dont le fichier contient ce texte. La CI et `npm run test:electron` sans
+  // variable lancent toujours tout.
+  const only = process.env.OVCR_ONLY;
+  if (only) console.log(`  · seulement les scénarios « ${only} » (OVCR_ONLY)`);
   SCENARIOS.forEach(([file, env], i) => {
     if (!hasKey) return;
+    if (only && !file.includes(only)) return;
     const appData = path.join(root, String(i + 1));
     fs.mkdirSync(appData);
     const r = spawnSync(electron, [path.join(__dirname, file)], {

@@ -110,7 +110,7 @@ async function initApp() {
   // cooldowns, palette Ctrl+K, fenêtres d'ajout / modification / suppression.
   // Définit les fonctions window.* correspondantes (boutons, délégation).
   const accountsUi = OVCR.accountsUi.init({ SERVICES, CD, prefs, saveAccounts, ensureWritable });
-  const { renderAccounts, saveCollapsed, refreshCooldownLabels, cdInfo, setCooldownEnd } = accountsUi;
+  const { renderAccounts, saveCollapsed, refreshCooldownLabels, cdInfo, setCooldownEnd, pillFor, onRender } = accountsUi;
 
   migrateOldAccounts();
 
@@ -150,7 +150,9 @@ async function initApp() {
   // Panneaux de service (renderer/panes.js) : vue simple / scindée, ouverture
   // d'un service, webview et écrans d'erreur, bandeau « hors ligne »,
   // fermeture. Définit setLayout, openService et closePane2.
-  OVCR.panes.init({ api, SERVICES, renderAccounts, saveCollapsed });
+  // Depuis la 1.13.0, chaque panneau a un en-tête dont la pastille de
+  // cooldown suit la liste des comptes (pillFor, onRender).
+  OVCR.panes.init({ api, SERVICES, renderAccounts, saveCollapsed, pillFor, onAccountsRender: onRender });
 
   // Mise en page (renderer/layout.js) : définit toggleDashboard, toggleExplorer
   // et toggleIdePanel (boutons), et le redimensionnement des colonnes.
@@ -231,7 +233,11 @@ async function initApp() {
     'open-logs':        () => openLogsFolder(),
     'export-accounts':  () => exportAccounts(),
     'import-accounts':  () => importAccounts(),
-    'cooldown-rules':   () => openCooldownRules()
+    'cooldown-rules':   () => openCooldownRules(),
+    // 1.13.0 : barre du haut et menu « … »
+    'open-palette':     () => openPalette(),
+    'toggle-menu':      () => toggleMoreMenu(),
+    'open-diagnostic':  () => { openHelpModal(); showDiagnostic(); }
   };
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-cmd]');

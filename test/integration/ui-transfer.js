@@ -51,8 +51,8 @@ if (mode === 'normal') {
     fs.mkdirSync(out, { recursive: true });
     const stored = async () => (await js('ovcr.accounts.load()')).accounts;
 
-    check('boutons Exporter / Importer dans l\'en-tête des comptes, icônes affichées',
-      await js('["btnExportAccounts", "btnImportAccounts"].every(id => { const b = document.getElementById(id); return b && b.closest(".section-title--accounts") && b.querySelector("svg"); })'));
+    check('entrées Exporter / Importer dans le menu « … », icônes et libellés affichés',
+      await js('[["btnExportAccounts", /Exporter les comptes/], ["btnImportAccounts", /Importer des comptes/]].every(([id, re]) => { const b = document.getElementById(id); return b && b.closest("#moreMenu") && b.getAttribute("role") === "menuitem" && b.querySelector("svg") && re.test(b.textContent); })'));
 
     await h.capture('en-tete');
 

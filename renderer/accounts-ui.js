@@ -34,6 +34,30 @@
       return { rule, markedAt: starts ? starts[sid] : undefined, maxSpan: CD.maxSpanOf(rule) };
     }
 
+    // Pastille de cooldown (1.13.0) : état, libellé court, infobulle, et
+    // confirmation d'annulation en cours. Même calcul partout (liste des
+    // comptes, en-têtes de panneau) : ce qui est affiché reste cohérent.
+    function pillFor(acc, sid) {
+      const v = CD.view(acc.cooldowns[sid], Date.now(), cdInfo(acc, sid));
+      const pending = isResetPending(acc.id, sid);
+      return {
+        state: v.state,
+        pending,
+        text: pending ? 'Confirmer ?' : CD.shortText(v),
+        title: pending ? 'Cliquer de nouveau pour annuler ce cooldown (sinon rien ne change).' : v.title
+      };
+    }
+
+    // Abonnés au rendu (1.13.0) : les en-têtes de panneau suivent la liste
+    // des comptes (rendu complet et rafraîchissement des décomptes).
+    const renderListeners = [];
+    function onRender(fn) { renderListeners.push(fn); }
+    function notifyRender() {
+      for (const fn of renderListeners) {
+        try { fn(); } catch (e) { console.error('[comptes] abonné au rendu :', e && e.message); }
+      }
+    }
+
     // Vue compacte : ids des comptes dont la grille de services est repliée.
     // Une valeur absente/illisible retombe sur le défaut = tout déplié.
     const COLLAPSED_KEY = 'collapsed_accounts';
@@ -82,6 +106,7 @@
           </div>`;
         hydrateIcons(container);
         updateStats(); // remet les stats à 0 (ex. après suppression du dernier compte)
+        notifyRender();
         return;
       }
 
@@ -146,6 +171,7 @@
       }).join('');
       hydrateIcons(container); // remplit les icônes SVG des boutons éditer/supprimer
       updateStats();
+      notifyRender();
     }
 
     function updateStats() {
@@ -173,13 +199,16 @@
     const pendingResets = new Map(); // "accId|svcId" -> échéance de la confirmation
     const isResetPending = (accId, svcId) => (pendingResets.get(accId + '|' + svcId) || 0) > Date.now();
 
-    // Palette
+    // Palette (Ctrl+K, ou la recherche de la barre du haut depuis la 1.13.0)
+    window.openPalette = function() {
+      document.getElementById('paletteOverlay').classList.add('open');
+      document.getElementById('paletteInput').focus();
+      filterPalette();
+    }
     document.addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
         e.preventDefault();
-        document.getElementById('paletteOverlay').classList.add('open');
-        document.getElementById('paletteInput').focus();
-        filterPalette();
+        openPalette();
       }
       if (e.key === 'Escape') {
         document.getElementById('paletteOverlay').classList.remove('open');
@@ -392,9 +421,10 @@
         btn.textContent = v.text;
         btn.title = v.title;
       });
+      notifyRender();
     }
 
-    return { renderAccounts, saveCollapsed, refreshCooldownLabels, cdInfo, setCooldownEnd };
+    return { renderAccounts, saveCollapsed, refreshCooldownLabels, cdInfo, setCooldownEnd, pillFor, onRender };
   }
 
   OVCR.accountsUi = { init };
