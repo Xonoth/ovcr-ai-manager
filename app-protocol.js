@@ -38,6 +38,8 @@ const ALLOWED = Object.freeze([
   /^index\.html$/,
   /^renderer\/[a-z][a-z-]*\.js$/,
   /^assets\/icons\.js$/,
+  // Styles de l'interface (sortis d'index.html en 1.13.0).
+  /^assets\/app\.css$/,
   /^assets\/fonts\/[A-Za-z][A-Za-z-]*\.woff2$/,
   // Monaco (chargé à la demande, dans app.asar.unpacked une fois packagé).
   /^node_modules\/monaco-editor\/min\/vs\/[A-Za-z0-9_./-]+\.(js|css|ttf)$/

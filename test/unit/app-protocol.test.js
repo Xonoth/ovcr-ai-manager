@@ -21,6 +21,7 @@ test('resolveAppRequest : fichiers de l\'interface servis avec le bon type', () 
     'app://ovcr/renderer/app.js': ['renderer/app.js', 'text/javascript; charset=utf-8'],
     'app://ovcr/renderer/pane-errors.js': ['renderer/pane-errors.js', 'text/javascript; charset=utf-8'],
     'app://ovcr/assets/icons.js': ['assets/icons.js', 'text/javascript; charset=utf-8'],
+    'app://ovcr/assets/app.css': ['assets/app.css', 'text/css; charset=utf-8'],
     'app://ovcr/assets/fonts/Inter-latin-ext.woff2': ['assets/fonts/Inter-latin-ext.woff2', 'font/woff2'],
     'app://ovcr/node_modules/monaco-editor/min/vs/loader.js': ['node_modules/monaco-editor/min/vs/loader.js', 'text/javascript; charset=utf-8'],
     'app://ovcr/node_modules/monaco-editor/min/vs/editor/editor.main.css': ['node_modules/monaco-editor/min/vs/editor/editor.main.css', 'text/css; charset=utf-8'],
@@ -44,6 +45,7 @@ test('resolveAppRequest : tout ce qui n\'est pas dans la liste répond 404', () 
     'app://ovcr/renderer/App.js', 'app://ovcr/INDEX.HTML', 'app://ovcr/renderer/sub/x.js',
     'app://ovcr/node_modules/monaco-editor/package.json', 'app://ovcr/node_modules/other/min/vs/x.js',
     'app://ovcr/node_modules/monaco-editor/min/vs/x.map', 'app://ovcr/assets/fonts/x.ttf',
+    'app://ovcr/assets/autre.css', 'app://ovcr/renderer/app.css', 'app://ovcr/assets/app.css.map',
     'app://ovcr/test/unit/app-protocol.test.js', 'app://ovcr/legacy-bridge/legacy-storage.html',
     // « %2e%2e » est un « .. » pour l'analyseur d'URL : normalisé AVANT nous.
     'app://ovcr/renderer/%2e%2e/main.js']) {
@@ -128,11 +130,20 @@ test('createAppProtocolHandler : vrais fichiers de l\'interface lisibles', async
   const handler = P.createAppProtocolHandler({ appRoot: ROOT, readFile: fs.promises.readFile });
   const html = await (await handler({ url: P.INDEX_URL })).text();
   assert.match(html, /<script src="renderer\/app\.js"><\/script>/);
-  // Chaque script et police référencé par index.html est servi.
-  const refs = [...html.matchAll(/(?:src="|url\(")([^"]+)"/g)].map(m => m[1]);
-  assert.ok(refs.length >= 15, refs.join());
+  // Chaque script et feuille de style référencé par index.html est servi, et
+  // chaque police référencée par une feuille (chemin relatif à la feuille,
+  // depuis la 1.13.0 : les @font-face sont dans assets/app.css).
+  const refs = [...html.matchAll(/(?:src="|href="|url\(")([^"]+)"/g)].map(m => new URL(m[1], P.INDEX_URL).href);
+  const sheets = refs.filter(u => u.endsWith('.css'));
+  assert.ok(sheets.includes('app://ovcr/assets/app.css'), refs.join());
+  for (const sheet of sheets) {
+    const css = await (await handler({ url: sheet })).text();
+    refs.push(...[...css.matchAll(/url\("([^"]+)"\)/g)].map(m => new URL(m[1], sheet).href));
+  }
+  assert.ok(refs.length >= 20, refs.join());
+  assert.equal(refs.filter(u => u.endsWith('.woff2')).length, 6, 'les 6 polices');
   for (const ref of refs) {
-    const res = await handler({ url: new URL(ref, P.INDEX_URL).href });
+    const res = await handler({ url: ref });
     assert.equal(res.status, 200, ref);
   }
   assert.equal((await handler({ url: 'app://ovcr/node_modules/monaco-editor/min/vs/loader.js' })).status, 200);

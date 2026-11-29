@@ -1,0 +1,383 @@
+/* ===== [OVCR] AI Manager — styles de l'interface (assets/app.css) =====
+   Sortis d'index.html en 1.13.0 (refonte de l'interface). Feuille servie par
+   app://ovcr (liste ALLOWED d'app-protocol.js) et autorisée par la CSP
+   (style-src 'self'). Chemins RELATIFS à ce fichier : fonts/… = assets/fonts/…
+   (valables en dev ET en .exe). */
+
+/* ===== Polices locales (chantier D) =====
+   Google sert ces 3 familles en fonte VARIABLE : un seul .woff2 par sous-ensemble
+   couvre toute la plage de graisses, d'où `font-weight: 100 900` (le navigateur
+   clampe à l'axe réel de chaque fonte). On ne charge que les sous-ensembles
+   latin + latin-ext (suffisent pour le français), pas cyrillique/grec/vietnamien.
+   Chemins RELATIFS : résolus depuis ce fichier (assets/), valables en dev ET en .exe. */
+@font-face {
+  font-family: 'Space Grotesk'; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("fonts/SpaceGrotesk-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Space Grotesk'; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("fonts/SpaceGrotesk-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Inter'; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("fonts/Inter-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Inter'; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("fonts/Inter-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'JetBrains Mono'; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("fonts/JetBrainsMono-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'JetBrains Mono'; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("fonts/JetBrainsMono-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* Icônes SVG inline (remplace Font Awesome). Le <span class="ic"> est une boîte
+   carrée de 1em qui suit la taille de police du contexte (comme le faisait <i>) ;
+   le <svg> hérite de la couleur via currentColor. */
+.ic { display: inline-flex; align-items: center; justify-content: center; width: 1em; height: 1em; line-height: 1; vertical-align: -0.125em; flex-shrink: 0; }
+.ic > svg { width: 100%; height: 100%; display: block; fill: currentColor; }
+
+:root {
+  /* ===== Palette officielle OverCreep (relevée sur overcreep.ovh) ===== */
+  --bg: #0b0817;                              /* theme-color officielle du site */
+  --bg-elevated: #120e24;                     /* panneaux (relevé sur le site) */
+  --bg-card: rgba(24, 18, 49, 0.6);           /* cartes #181231 */
+  --bg-card-hover: rgba(34, 26, 66, 0.8);
+  --border: rgba(44, 34, 85, 0.75);           /* #2c2255 */
+  --border-active: #4a3a7a;
+  --fg: #ece6f4;
+  --fg-muted: #a99fd6;                        /* texte atténué violet (relevé) */
+  --fg-dim: #6b5f90;
+  --accent: #8b5cf6;                          /* violet officiel OverCreep */
+  --accent-dim: rgba(139, 92, 246, 0.15);
+  --accent-glow: rgba(139, 92, 246, 0.35);
+  --rose: #f230aa;                            /* rose officiel OverCreep */
+  --rose-dim: rgba(242, 48, 170, 0.15);
+  /* Aurora — dégradés relevés tels quels sur le hero du site (+ cyan discret ajouté) */
+  --aurora-1: rgba(139, 92, 246, 0.18);       /* violet, halo haut-centre */
+  --aurora-2: rgba(242, 48, 170, 0.07);       /* rose, halo haut-droite */
+  --aurora-3: rgba(56, 189, 248, 0.05);       /* cyan discret (ajout) */
+  --danger: #ff4d6a;
+  --danger-dim: rgba(255, 77, 106, 0.15);
+  --warning: #ffb347;
+  --claude: #d4a574; --claude-dim: rgba(212, 165, 116, 0.15);
+  --gemini: #4285f4; --gemini-dim: rgba(66, 133, 244, 0.15);
+  --chatgpt: #10a37f; --chatgpt-dim: rgba(16, 163, 127, 0.15);
+  --perplexity: #20b8cd; --perplexity-dim: rgba(32, 184, 205, 0.15);
+  --zeta: #b839f9; --zeta-dim: rgba(184, 57, 249, 0.15);
+  --grok: #c8ccd4; --grok-dim: rgba(200, 204, 212, 0.14);
+  --leonardo: #d946ef; --leonardo-dim: rgba(217, 70, 239, 0.15);
+  /* Suno : marque officiellement noir/blanc ; on reprend le pôle orange du
+     dégradé signature de leur app (rose #fd429c -> orange #f8441b), seule
+     teinte encore libre parmi les services. Meshy : vert lime officiel. */
+  --suno: #f8441b; --suno-dim: rgba(248, 68, 27, 0.15);
+  --meshy: #c5f955; --meshy-dim: rgba(197, 249, 85, 0.12);
+  /* Ajouts de la 1.11.0. AI Studio : jaune de la palette Google (le bleu
+     est déjà celui de Gemini). DeepSeek : bleu de sa marque (#4d6bfe)
+     éclairci pour rester lisible sur fond sombre et se distinguer de
+     Gemini. Qwen, Ideogram et ElevenLabs ont des marques violettes ou
+     noir/blanc déjà prises (Z.ai, thème, Grok) : teintes libres du cercle
+     (vert menthe, corail, blanc chaud). */
+  --aistudio: #fbbc04; --aistudio-dim: rgba(251, 188, 4, 0.13);
+  --qwen: #4ade80; --qwen-dim: rgba(74, 222, 128, 0.12);
+  --deepseek: #7c8dfd; --deepseek-dim: rgba(124, 141, 253, 0.15);
+  --ideogram: #fb7185; --ideogram-dim: rgba(251, 113, 133, 0.14);
+  --elevenlabs: #f5f0e6; --elevenlabs-dim: rgba(245, 240, 230, 0.11);
+  --radius: 14px; --radius-sm: 8px;
+
+  /* ===== Échelles (1.13.0) : toute nouvelle règle s'appuie sur elles ===== */
+  /* Surfaces opaques de l'interface dense (barre latérale, en-têtes). */
+  --surface: #120e24;                         /* = --bg-elevated */
+  --surface-2: #181231;                       /* survol, ligne sélectionnée */
+  --surface-3: #211a40;                       /* bouton enfoncé */
+  --line: #2c2255;                            /* séparateurs opaques */
+  --line-2: #3d3170;                          /* bordures de contrôles */
+  /* États des cooldowns (sémantiques, distincts de l'accent) */
+  --ok: #34d399;   --ok-dim: rgba(52, 211, 153, 0.13);
+  --cd: #ff5c78;   --cd-dim: rgba(255, 92, 120, 0.14);
+  /* Espacements (multiples de 4 px) */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px;
+  /* Rayons */
+  --r-1: 4px; --r-2: 6px; --r-3: 10px; --r-pill: 999px;
+  /* Hauteurs de lignes et de barres */
+  --h-bar: 40px;      /* barre du haut, en-tête de la barre latérale */
+  --h-pane: 34px;     /* en-tête d'un panneau IA */
+  --h-row: 40px;      /* ligne de compte */
+  --h-srow: 28px;     /* ligne de service */
+  /* Polices */
+  --f-display: 'Space Grotesk', sans-serif;
+  --f-text: 'Inter', sans-serif;
+  --f-mono: 'JetBrains Mono', monospace;
+  /* Focus clavier visible partout */
+  --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+/* Focus clavier visible (1.13.0) : seulement au clavier, pas au clic. */
+:focus-visible { outline: none; box-shadow: var(--focus); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+body {
+  font-family: 'Inter', sans-serif;
+  /* Fond "aurora" OverCreep : halos radiaux violet + rose (+ cyan discret)
+     superposés au fond sombre, reproduisant le hero de overcreep.ovh.
+     Fond CSS pur (aucune image) -> fonctionne en dev ET en .exe packagé.
+     Les webviews IA sont opaques : l'aurora ne déborde pas dans leur contenu. */
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(80% 50% at 50% -10%, var(--aurora-1), transparent 70%),
+    radial-gradient(60% 45% at 92% 8%, var(--aurora-2), transparent 70%),
+    radial-gradient(55% 45% at 8% 25%, var(--aurora-3), transparent 70%);
+  background-attachment: fixed;
+  color: var(--fg);
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+}
+
+/* Layout Principal */
+.dashboard {
+  width: 380px; min-width: 380px; height: 100vh;
+  border-right: 1px solid var(--border);
+  display: flex; flex-direction: column;
+  background: rgba(11, 8, 23, 0.72);
+  backdrop-filter: blur(16px); z-index: 2;
+  transition: width 0.3s ease, min-width 0.3s ease;
+}
+.dashboard.collapsed { width: 0; min-width: 0; border: none; overflow: hidden; }
+
+.workspace-container {
+  flex: 1; position: relative; background: transparent; z-index: 1;
+  display: flex; flex-direction: column; min-width: 0;
+}
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+/* Header */
+.header { padding: 24px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+.header__brand { display: flex; align-items: center; gap: 14px; }
+.header__icon { width: 42px; height: 42px; border-radius: 12px; background: linear-gradient(135deg, var(--rose), var(--accent)); display: flex; align-items: center; justify-content: center; font-size: 18px; color: #fff; box-shadow: 0 0 24px var(--accent-glow); animation: logoGlow 4.5s ease-in-out infinite; }
+/* Pulsation douce du halo du logo (CSS pur, léger) — ambiance communauté */
+@keyframes logoGlow {
+  0%, 100% { box-shadow: 0 0 22px var(--accent-glow); }
+  50%      { box-shadow: 0 0 34px var(--accent-glow), 0 0 12px var(--rose-dim); }
+}
+.header__title { font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 700; }
+.header__subtitle { font-size: 12px; color: var(--fg-muted); margin-top: 2px; }
+
+/* Boutons */
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-elevated); color: var(--fg); font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.2s; }
+.btn:hover { background: var(--bg-card-hover); border-color: var(--border-active); }
+.btn--primary { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+.btn--icon { padding: 8px; width: 32px; height: 32px; justify-content: center; }
+
+/* Stats */
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 20px 24px; flex-shrink: 0; }
+.stat-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 16px; }
+.stat-card__label { font-size: 10px; color: var(--fg-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; font-weight: 600; }
+.stat-card__value { font-family: 'Space Grotesk', sans-serif; font-size: 24px; font-weight: 700; }
+
+/* Comptes */
+.section-title { font-family: 'Space Grotesk', sans-serif; font-size: 12px; font-weight: 600; padding: 0 24px 16px; color: var(--fg-muted); text-transform: uppercase; letter-spacing: 1.5px; }
+/* Ligne titre + bouton « Ajouter un compte » alignés (le bouton ne subit pas
+   l'uppercase/letter-spacing du titre). */
+.section-title--accounts { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.section-title--accounts .btn--icon { width: 28px; height: 28px; letter-spacing: normal; }
+.accounts-list { padding: 0 24px 24px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
+.account-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); backdrop-filter: blur(8px); position: relative; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
+.account-card:hover { border-color: var(--border-active); transform: translateY(-4px); box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5); }
+.account-card.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 25px 50px -12px rgba(139, 92, 246, 0.30); background: rgba(139, 92, 246, 0.05); }
+.account-card.active .account-avatar { box-shadow: 0 0 14px var(--accent-glow); } /* halo sur l'avatar du compte actif */
+.account-header { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; cursor: pointer; transition: margin-bottom 0.25s ease; }
+.account-avatar { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: 'Space Grotesk', sans-serif; font-size: 14px; font-weight: 700; color: var(--bg); flex-shrink: 0; }
+.account-info { flex: 1; min-width: 0; }
+.account-name { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 8px; }
+.active-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); animation: pulse 1.5s infinite; }
+@keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+.account-email { font-size: 11px; color: var(--fg-muted); font-family: 'JetBrains Mono', monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+.account-actions { display: flex; gap: 6px; }
+
+/* Grille de Services */
+/* Grille auto-adaptative : autant de colonnes de ≥85px que la carte peut en
+   contenir, étirées pour occuper toute la largeur. Un 8e/9e service ajouté à
+   SERVICES se placera tout seul (nouvelle ligne au besoin), sans retoucher ce CSS. */
+.services-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(85px, 1fr)); gap: 10px; border-top: 1px solid var(--border); padding-top: 16px; }
+.service-column { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.svc-btn { width: 100%; padding: 8px 6px; border-radius: 20px; font-size: 12px; font-weight: 600; text-align: center; cursor: pointer; transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); border: 1px solid transparent; white-space: nowrap; }
+.svc-claude { background: var(--claude-dim); color: var(--claude); border-color: rgba(212,165,116,0.2); }
+.svc-gemini { background: var(--gemini-dim); color: var(--gemini); border-color: rgba(66,133,244,0.2); }
+.svc-chatgpt { background: var(--chatgpt-dim); color: var(--chatgpt); border-color: rgba(16,163,127,0.2); }
+.svc-perplexity { background: var(--perplexity-dim); color: var(--perplexity); border-color: rgba(32,184,205,0.2); }
+.svc-zeta { background: var(--zeta-dim); color: var(--zeta); border-color: rgba(184,57,249,0.2); }
+.svc-grok { background: var(--grok-dim); color: var(--grok); border-color: rgba(200,204,212,0.25); }
+.svc-leonardo { background: var(--leonardo-dim); color: var(--leonardo); border-color: rgba(217,70,239,0.2); }
+.svc-suno { background: var(--suno-dim); color: var(--suno); border-color: rgba(248,68,27,0.2); }
+.svc-meshy { background: var(--meshy-dim); color: var(--meshy); border-color: rgba(197,249,85,0.2); }
+.svc-aistudio { background: var(--aistudio-dim); color: var(--aistudio); border-color: rgba(251,188,4,0.2); }
+.svc-qwen { background: var(--qwen-dim); color: var(--qwen); border-color: rgba(74,222,128,0.2); }
+.svc-deepseek { background: var(--deepseek-dim); color: var(--deepseek); border-color: rgba(124,141,253,0.22); }
+.svc-ideogram { background: var(--ideogram-dim); color: var(--ideogram); border-color: rgba(251,113,133,0.2); }
+.svc-elevenlabs { background: var(--elevenlabs-dim); color: var(--elevenlabs); border-color: rgba(245,240,230,0.22); }
+.svc-btn.cooldown-active { opacity: 0.4; filter: grayscale(50%); }
+.cooldown-btn { width: 100%; padding: 5px 4px; font-size: 10.5px; font-weight: 500; text-align: center; cursor: pointer; transition: all 0.2s; border-radius: 6px; border: 1px solid var(--border); background: transparent; color: var(--fg-muted); font-family: 'JetBrains Mono', monospace; }
+.cooldown-btn.active { background: var(--danger-dim); border-color: rgba(255, 77, 106, 0.3); color: var(--danger); }
+/* États ajoutés en phase 2 : terminé (info), incohérent et confirmation (avertissement) */
+.cooldown-btn.ended { color: var(--fg); border-color: var(--border-active); }
+.cooldown-btn.inconsistent, .cooldown-btn.confirming { background: rgba(255,179,71,0.12); border-color: rgba(255,179,71,0.45); color: var(--warning); }
+
+/* --- Vue compacte : repli/dépli de la grille de services par carte --- */
+/* Animation de hauteur sans max-height arbitraire : la rangée de grille passe
+   de 1fr à 0fr et l'enfant (overflow hidden + min-height 0) se clippe à 0. */
+.services-wrap { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 0.25s ease; }
+.services-inner { overflow: hidden; min-height: 0; }
+.account-card.collapsed .services-wrap { grid-template-rows: 0fr; }
+.account-card.collapsed .account-header { margin-bottom: 0; }
+.collapse-chevron { color: var(--fg-dim); font-size: 12px; transition: transform 0.25s ease; }
+.account-header:hover .collapse-chevron { color: var(--accent); }
+.account-card.collapsed .collapse-chevron { transform: rotate(-90deg); }
+/* Badge « N/7 disponibles » : visible uniquement carte repliée. Ambre dès
+   qu'au moins un service est en cooldown, pour rester repérable replié. */
+.svc-summary { display: none; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: var(--fg-muted); border: 1px solid var(--border); border-radius: 999px; padding: 3px 8px; flex-shrink: 0; }
+.account-card.collapsed .svc-summary { display: inline-block; }
+.svc-summary.has-cd { color: var(--warning); border-color: rgba(255, 179, 71, 0.35); }
+#btnToggleAllCards .ic { transition: transform 0.25s ease; }
+#btnToggleAllCards.all-collapsed .ic { transform: rotate(-90deg); }
+
+/* Workspace */
+.workspace-header { height: 56px; border-bottom: 1px solid var(--border); display: flex; align-items: center; padding: 0 16px; gap: 16px; background: rgba(11, 8, 23, 0.72); backdrop-filter: blur(16px); z-index: 10; flex-shrink: 0; }
+.workspace-body { flex: 1; display: flex; overflow: hidden; }
+
+/* Éditeur & Explorateur */
+.ide-panel { display: flex; width: 500px; min-width: 300px; max-width: 800px; border-right: 1px solid var(--border); }
+.ide-panel.collapsed { flex: 0 0 0 !important; width: 0 !important; min-width: 0 !important; border: none; overflow: hidden; }
+.file-explorer { width: 240px; min-width: 240px; border-right: 1px solid var(--border); padding: 16px; overflow-y: auto; }
+.file-explorer.collapsed { flex: 0 0 0 !important; width: 0 !important; min-width: 0 !important; border: none; overflow: hidden; padding: 0; }
+.file-item { padding: 8px 12px; border-radius: 6px; font-size: 13px; color: var(--fg-muted); cursor: pointer; display: flex; align-items: center; gap: 10px; }
+.file-item:hover { background: var(--bg-card-hover); color: var(--fg); }
+.file-item.active { background: var(--accent-dim); color: var(--accent); }
+.editor-container { flex: 1; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.editor-tabs { height: 36px; border-bottom: 1px solid var(--border); display: flex; align-items: center; padding: 0 10px; background: var(--bg-elevated); font-size: 12px; color: var(--fg-muted); gap: 10px; }
+#monacoContainer { flex: 1; min-width: 0; overflow: hidden; }
+
+/* Webviews */
+.webviews-panel { flex: 1; display: flex; overflow: hidden; position: relative; min-width: 0; }
+.pane-wrapper { flex: 1; position: relative; border-right: 1px solid var(--border); display: none; min-width: 0; overflow: hidden; }
+.pane-wrapper.active { display: flex; flex-direction: column; } /* Corrigé pour le flex */
+.pane-wrapper:last-child { border-right: none; }
+.pane-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--fg-dim); gap: 16px; pointer-events: none; }
+.pane-empty .ic { font-size: 32px; color: var(--border-active); }
+/* État de chargement d'un service (retiré à dom-ready : l'animation ne tourne
+   pas en continu, uniquement pendant la connexion). transform = composité GPU. */
+.pane-loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: var(--fg-muted); font-size: 13px; pointer-events: none; z-index: 5; }
+.pane-spinner { width: 26px; height: 26px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+webview { width: 100%; height: 100%; border: none; display: inline-flex; flex: 1; }
+
+.collapse-arrow { cursor: pointer; color: var(--fg-muted); transition: transform 0.3s; padding: 4px; }
+.collapse-arrow:hover { color: var(--accent); }
+
+/* Poignées de redimensionnement */
+.resizer { flex: 0 0 6px; align-self: stretch; cursor: col-resize; position: relative; z-index: 15; background: transparent; }
+.resizer::after { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; transform: translateX(-50%); background: var(--border); transition: background 0.15s, width 0.15s; }
+.resizer:hover::after, .resizer.dragging::after { width: 3px; background: var(--accent); box-shadow: 0 0 8px var(--accent-glow); }
+.resizer-pane { display: none; } /* affichée uniquement en vue scindée */
+.ide-panel.collapsed + .resizer-ide { display: none; }
+.file-explorer.collapsed + .resizer-explorer { display: none; }
+#resizeOverlay { position: fixed; inset: 0; z-index: 999; cursor: col-resize; display: none; }
+#resizeOverlay.active { display: block; }
+
+/* Palette & Modals */
+.palette-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(8px); z-index: 100; display: none; align-items: flex-start; justify-content: center; padding-top: 15vh; }
+.palette-overlay.open { display: flex; }
+.palette-box { width: 500px; background: var(--bg-elevated); border: 1px solid var(--border-active); border-radius: 16px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.8); overflow: hidden; }
+.palette-input { width: 100%; padding: 20px 24px; background: transparent; border: none; border-bottom: 1px solid var(--border); color: var(--fg); font-size: 18px; outline: none; }
+.palette-results { max-height: 300px; overflow-y: auto; padding: 8px; }
+.palette-item { padding: 12px 16px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 12px; }
+.palette-item.selected { background: var(--accent-dim); }
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); backdrop-filter: blur(8px); z-index: 90; display: none; align-items: center; justify-content: center; }
+.modal-overlay.open { display: flex; }
+.modal { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius); padding: 32px; width: 440px; }
+.modal__title { font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 700; margin-bottom: 8px; }
+.form-group { margin-bottom: 16px; }
+.form-label { font-size: 12px; color: var(--fg-muted); display: block; margin-bottom: 8px; font-weight: 500; }
+.form-input { width: 100%; padding: 12px 14px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--fg); font-family: 'JetBrains Mono', monospace; font-size: 13px; outline: none; }
+.modal__actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 24px; }
+/* --- Modale d'aide « Comprendre les IA disponibles » ---
+   Réutilise .modal-overlay/.modal ; hauteur bornée à la fenêtre (min 1000x600),
+   seule la LISTE scrolle -> lisible avec 14 services, et toujours correct si un
+   10e est ajouté (aucune hauteur fixe). */
+.modal--help { width: 620px; max-width: calc(100vw - 48px); max-height: calc(100vh - 96px); display: flex; flex-direction: column; padding: 28px; }
+.help-list { overflow-y: auto; margin-top: 18px; display: flex; flex-direction: column; gap: 12px; padding-right: 6px; }
+.help-entry { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px 16px; }
+.help-entry__name { font-family: 'Space Grotesk', sans-serif; font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.help-entry__dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+.help-entry__line { font-size: 13px; line-height: 1.55; color: var(--fg); margin-top: 4px; }
+.help-entry__label { color: var(--fg-muted); font-weight: 600; }
+.toast-container { position: fixed; top: 20px; right: 20px; z-index: 200; display: flex; flex-direction: column; gap: 10px; }
+.toast { padding: 12px 18px; background: var(--bg-elevated); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: var(--radius-sm); font-size: 13px; box-shadow: 0 8px 32px rgba(0,0,0,0.4); animation: toastIn 0.3s ease; display: flex; align-items: center; gap: 10px; }
+@keyframes toastIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+/* Bandeau d'alerte PERSISTANT (stockage des comptes) : reste affiché tant
+   que le problème n'est pas réglé, contrairement aux toasts (3 s). */
+.app-banner { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 150; max-width: min(760px, calc(100vw - 48px)); display: flex; align-items: center; gap: 14px; padding: 10px 12px 10px 16px; background: var(--bg-elevated); border: 1px solid var(--danger); border-left: 3px solid var(--danger); border-radius: var(--radius-sm); font-size: 13px; color: var(--fg); box-shadow: 0 8px 32px rgba(0,0,0,0.45); }
+.app-banner[hidden] { display: none; }
+.app-banner .btn { padding: 6px 12px; flex-shrink: 0; }
+/* Diagnostic (modale d'aide) */
+.diag-panel { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 12px; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.diag-panel[hidden], .help-list[hidden] { display: none; }
+.diag-text { flex: 1; min-height: 120px; max-height: 260px; overflow: auto; margin: 0; padding: 10px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--fg-muted); font-family: 'JetBrains Mono', monospace; font-size: 11px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; user-select: text; }
+.diag-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.form-warning { margin-top: 8px; padding: 8px 10px; font-size: 12px; line-height: 1.5; color: var(--warning); background: rgba(255,179,71,0.10); border: 1px solid rgba(255,179,71,0.35); border-radius: var(--radius-sm); }
+.form-warning[hidden] { display: none; }
+/* Export / import des comptes (renderer/transfer-ui.js, phase 3 P7) */
+.modal--transfer { width: 520px; max-width: calc(100vw - 48px); max-height: calc(100vh - 96px); overflow-y: auto; }
+.transfer__info { color: var(--fg-muted); font-size: 13px; line-height: 1.55; margin-top: 12px; }
+.transfer__label { font-size: 12px; color: var(--fg-muted); font-weight: 600; margin-top: 16px; }
+.transfer__conflicts { margin: 8px 0 0; padding: 8px 12px 8px 28px; max-height: 160px; overflow-y: auto; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 12px; line-height: 1.7; word-break: break-word; }
+.transfer__modes { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.transfer__mode { display: flex; align-items: flex-start; gap: 10px; font-size: 13px; cursor: pointer; }
+.transfer__mode input { accent-color: var(--accent); margin: 2px 0 0; flex-shrink: 0; }
+.transfer__mode small { display: block; color: var(--fg-muted); font-size: 12px; margin-top: 2px; }
+.transfer__note { margin-top: 16px; font-size: 12px; color: var(--fg-muted); }
+.transfer__rules { margin-top: 16px; }
+/* Règles de cooldown par service et échéance saisie (1.12.0, renderer/cooldown-rules-ui.js). */
+.modal--rules { width: 660px; }
+.cdr-list { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+.cdr-row { padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); }
+.cdr-row--invalid { border-color: var(--danger); }
+.cdr-head { display: flex; align-items: center; gap: 8px; }
+.cdr-name { font-weight: 600; font-size: 13px; }
+.cdr-badge { font-size: 10.5px; color: var(--warning); border: 1px solid rgba(255,179,71,0.45); border-radius: 999px; padding: 1px 7px; }
+.cdr-reset { margin-left: auto; padding: 4px 10px; font-size: 11.5px; }
+.cdr-note { font-size: 11.5px; color: var(--fg-muted); line-height: 1.45; margin-top: 4px; }
+.cdr-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.cdr-controls .form-input { width: auto; padding: 6px 8px; font-size: 12px; }
+.cdr-controls .cdr-amount, .cdr-controls .cdr-day { width: 72px; }
+.cdr-text { font-size: 12px; color: var(--fg-muted); }
+.cdr-preview { font-size: 11.5px; color: var(--fg-dim); margin-top: 6px; }
+.cdr-row [hidden], .cdr-badge[hidden] { display: none; }
+.cdr-end { margin-top: 16px; margin-bottom: 0; }
+.btn--danger-text { color: var(--danger); }
+/* Panneaux IA : chargement masquable, écran d'erreur, bandeau hors ligne (lot 4) */
+.pane-loading[hidden] { display: none; }
+.pane-error { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 32px; text-align: center; background: var(--bg); overflow: auto; }
+.pane-error__icon { font-size: 30px; color: var(--warning); }
+.pane-error__title { font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 700; color: var(--fg); }
+.pane-error__detail { max-width: 520px; font-size: 13px; line-height: 1.55; color: var(--fg-muted); }
+.pane-error__meta { font-size: 12px; color: var(--fg-dim); }
+.pane-error__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
+.pane-error__actions .btn { padding: 8px 14px; }
+.pane-error__diag { margin: 4px 0 0; padding: 10px 12px; max-width: 520px; width: 100%; text-align: left; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--fg-muted); font-family: 'JetBrains Mono', monospace; font-size: 11px; line-height: 1.5; white-space: pre-wrap; user-select: text; }
+.pane-error__diag[hidden] { display: none; }
+.pane-offline { flex-shrink: 0; padding: 6px 12px; font-size: 12px; color: var(--fg); background: var(--danger-dim); border-bottom: 1px solid var(--danger); }

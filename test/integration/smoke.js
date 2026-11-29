@@ -29,6 +29,13 @@ scenario('Démarrage et sécurité (profil vide)', {}, async ({ win, js, check, 
     if (/Content Security Policy/.test(consoleErrors[i])) consoleErrors.splice(i, 1);
   }
 
+  // --- Styles sortis d'index.html (1.13.0) : feuille et polices servies par app://
+  check('feuille assets/app.css appliquée (fond du thème)', await js('[...document.styleSheets].some(s => s.href === "app://ovcr/assets/app.css") && getComputedStyle(document.body).backgroundColor === "rgb(11, 8, 23)"'));
+  check('polices locales chargées (Inter, Space Grotesk, JetBrains Mono)', await js(`(async () => {
+    await Promise.all(['400 13px Inter', '700 13px "Space Grotesk"', '400 13px "JetBrains Mono"'].map(f => document.fonts.load(f)));
+    return ['Inter', 'Space Grotesk', 'JetBrains Mono'].every(f => [...document.fonts].some(x => x.family.replace(/"/g, '') === f && x.status === 'loaded'));
+  })()`));
+
   // --- Démarrage sur un profil vide
   check('état vide affiché', await js('document.querySelector("#accountsList").textContent.includes("Aucun compte")'));
   check('stockage vide', (await js('ovcr.accounts.load()')).status === 'empty');
