@@ -10,7 +10,7 @@
 
 const path = require('path');
 const fs = require('fs');
-const { session } = require('electron');
+const { session, Menu } = require('electron');
 const { scenario, plainEnvelope, sampleAccount } = require('./harness');
 
 const NOW = Date.now();
@@ -100,6 +100,10 @@ scenario('Interface : palette Ctrl+K et raccourcis clavier', {
   check('Échap referme la palette', !(await paletteOpen()));
 
   // ===== Raccourcis =====
+  // Ctrl+1 / 2 et Ctrl+B : touches de l'interface. Les autres passent par le
+  // menu de l'application (app-menu.js) : déclenchés ici par leur entrée
+  // (voir ui-menu.js ; le vrai clavier est un test manuel).
+  const menuCmd = async id => { Menu.getApplicationMenu().getMenuItemById(id).click(); await delay(150); };
   await js('document.activeElement && document.activeElement.blur(); true');
   await key('"', 'Digit2', { ctrlKey: true });
   check('Ctrl+2 : vue par service', await js('!document.getElementById("servicesList").hidden && document.getElementById("accountsList").hidden'));
@@ -110,13 +114,13 @@ scenario('Interface : palette Ctrl+K et raccourcis clavier', {
   await key('"', 'Digit2', { ctrlKey: true });
   check('Ctrl+2 avec la barre masquée : barre ré-affichée sur la vue par service', await js('!document.getElementById("dashboard").classList.contains("collapsed") && !document.getElementById("servicesList").hidden'));
   await key('&', 'Digit1', { ctrlKey: true });
-  await key('S', 'KeyS', { ctrlKey: true, shiftKey: true });
+  await menuCmd('toggle-layout');
   check('Ctrl+Maj+S : vue simple', await js('OVCR.state.layoutMode') === 1);
-  await key('S', 'KeyS', { ctrlKey: true, shiftKey: true });
+  await menuCmd('toggle-layout');
   check('Ctrl+Maj+S : de nouveau vue scindée', await js('OVCR.state.layoutMode') === 2);
   const target = () => js('[...document.querySelectorAll(".pane-wrapper.is-target")].map(p => p.id).join()');
   const t0 = await target();
-  await key('Tab', 'Tab', { ctrlKey: true });
+  await menuCmd('switch-target');
   const t1 = await target();
   check('Ctrl+Tab : l\'autre panneau devient la cible', t0 && t1 && t0 !== t1, [t0, t1]);
 
@@ -124,16 +128,16 @@ scenario('Interface : palette Ctrl+K et raccourcis clavier', {
   await js('openService("acc_1", "chatgpt"); true'); // panneau cible -> devient le dernier utilisé
   await delay(200);
   const last = await js('OVCR.state.lastPaneId');
-  await key('ArrowDown', 'ArrowDown', { altKey: true });
+  await menuCmd('next-account');
   await delay(200);
   check('Alt+↓ : ChatGPT avec le compte suivant hors cooldown (Études en cooldown, donc Pro)', await pane(last) === 'profil_3 chatgpt', await pane(last));
-  await key('ArrowUp', 'ArrowUp', { altKey: true });
+  await menuCmd('prev-account');
   await delay(200);
   check('Alt+↑ : retour au compte précédent hors cooldown (Perso)', await pane(last) === 'profil_1 chatgpt', await pane(last));
 
   // F1 : liste des raccourcis
-  await key('F1', 'F1');
-  check('F1 : fenêtre « Raccourcis clavier » avec la liste', await js('document.getElementById("shortcutsModal").classList.contains("open") && document.querySelectorAll("#shortcutsList .sc-row").length === 11'));
+  await menuCmd('shortcuts');
+  check('F1 : fenêtre « Raccourcis clavier » avec la liste', await js('document.getElementById("shortcutsModal").classList.contains("open") && document.querySelectorAll("#shortcutsList .sc-row").length === 14'));
   // Fenêtre ouverte : les raccourcis ne s'appliquent pas
   await key('b', 'KeyB', { ctrlKey: true });
   check('fenêtre ouverte : Ctrl+B ignoré', await js('!document.getElementById("dashboard").classList.contains("collapsed")'));
@@ -142,7 +146,7 @@ scenario('Interface : palette Ctrl+K et raccourcis clavier', {
   // Saisie en cours : les raccourcis ne s'appliquent pas
   await js('(() => { const i = document.createElement("input"); i.id = "__saisie"; document.body.appendChild(i); i.focus(); return true; })()');
   await key('b', 'KeyB', { ctrlKey: true });
-  await key('ArrowDown', 'ArrowDown', { altKey: true });
+  await menuCmd('next-account');
   check('saisie dans un champ : Ctrl+B et Alt+↓ ignorés', await js('!document.getElementById("dashboard").classList.contains("collapsed")') && await pane(last) === 'profil_1 chatgpt');
   await js('document.getElementById("__saisie").remove(); true');
 

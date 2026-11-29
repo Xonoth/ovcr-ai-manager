@@ -18,6 +18,7 @@ scenario('Démarrage et sécurité (profil vide)', {}, async ({ win, js, check, 
     cooldownRules: ['load', 'save'],
     sitePermissions: ['reset'],
     services: ['openInBrowser'],
+    ui: ['onCommand'],
     diag: ['get', 'openLogs', 'report']
   }), api);
   const errorsBeforeCsp = consoleErrors.length;

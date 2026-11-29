@@ -38,6 +38,7 @@ const SCENARIOS = [
   ['ui-basics.js'],
   ['ui-services.js'],
   ['ui-keyboard.js'],
+  ['ui-menu.js'],
   ['services-1.11.js'],
   ['ui-editor.js'],
   ['ui-transfer.js', { OVCR_SCENARIO: 'normal' }],

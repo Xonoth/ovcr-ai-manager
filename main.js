@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, protocol } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, protocol, Menu } = require('electron');
 const path = require('path');
 
 // On fixe le dossier de données (comptes + sessions IA) sur "ai-manager" quel que
@@ -144,6 +144,8 @@ function createWindow() {
     height: 900,
     minWidth: 1000,
     minHeight: 600,
+    // 1.13.0 : barre de menu masquée (Alt l'affiche) ; ses raccourcis restent actifs (app-menu.js).
+    autoHideMenuBar: true,
     backgroundColor: '#0a0c10',
     title: '[OVCR] AI Manager',
     webPreferences: {
@@ -580,6 +582,9 @@ app.whenReady().then(() => {
     readFile: fsp.readFile,
     log: (m) => console.warn(m)
   }));
+  // Menu de l'application (1.13.0) : remplace celui d'Electron ; envoie des
+  // commandes d'une liste fermée à l'interface (canal ui:command, sens unique).
+  require('./app-menu').install({ Menu, getWindow: () => mainWindow, log: (m) => console.warn(m) });
   createWindow();
   if (process.argv.includes(accountsStore.REVERT_FLAG)) {
     mainWindow.webContents.once('did-finish-load', () => warnRevertRetired(process.argv));

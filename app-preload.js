@@ -14,6 +14,27 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 const invoke = (channel) => (...args) => ipcRenderer.invoke(channel, ...args);
 
+// Commandes du menu de l'application (1.13.0, app-menu.js) : SENS UNIQUE,
+// du processus principal vers l'interface. Liste fermée recopiée
+// d'app-menu.js (le preload sandboxé ne peut pas le charger) ; égalité
+// vérifiée par test/unit/app-menu.test.js. Un seul abonné, et l'interface
+// ne reçoit que le nom (jamais l'objet événement d'IPC).
+const UI_COMMANDS = [
+  'palette', 'view-accounts', 'view-services', 'toggle-sidebar',
+  'toggle-layout', 'switch-target', 'next-account', 'prev-account', 'reload-pane',
+  'add-account', 'cooldown-rules', 'manage-services', 'export-accounts', 'import-accounts',
+  'shortcuts', 'help', 'diagnostic'
+];
+let uiSubscribed = false;
+function onUiCommand(callback) {
+  if (typeof callback !== 'function' || uiSubscribed) return false;
+  uiSubscribed = true;
+  ipcRenderer.on('ui:command', (_event, name) => {
+    if (typeof name === 'string' && UI_COMMANDS.includes(name)) callback(name);
+  });
+  return true;
+}
+
 contextBridge.exposeInMainWorld('ovcr', {
   files: {
     // Boîte « Choisir un dossier » ; renvoie le chemin choisi (ou null).
@@ -51,6 +72,9 @@ contextBridge.exposeInMainWorld('ovcr', {
     // Ouvre l'adresse d'un service (https, liste blanche vérifiée côté main)
     // dans le navigateur système.
     openInBrowser: invoke('services:open-in-browser')
+  },
+  ui: {
+    onCommand: onUiCommand
   },
   diag: {
     // { level: 'info'|'warn'|'error', message, stack } — expurgé et limité côté main.

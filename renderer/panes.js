@@ -289,6 +289,7 @@
         webview.loadURL(url || svc.url).catch(e => console.warn('[panneau] nouvel essai :', e && e.message));
       };
       const remount = () => mountService(pane, acc, svc);
+      pane.ovcrReload = () => reload(); // F5 / Ctrl+R (menu de l'application, 1.13.0)
       // « Recharger » de l'en-tête : la page du site est rechargée dans la MÊME
       // webview (rien n'est recréé) ; après un plantage, la webview est recréée.
       const reload = () => {
@@ -370,6 +371,7 @@
       // innerHTML='' détruit la <webview> -> Electron tue le process invité
       // Chromium et libère sa mémoire. On restaure le placeholder d'origine.
       pane.innerHTML = emptyPaneHtml(n);
+      delete pane.ovcrReload;
       delete pane.dataset.acc;
       delete pane.dataset.svc;
       hydrateIcons(pane);
@@ -437,6 +439,15 @@
       state.activePaneId = n;
       state.targetChosen = true;
       openService(next.id, svcId);
+      return true;
+    };
+
+    // Recharge le panneau actif (le dernier utilisé ; le 1 en vue simple).
+    OVCR.panes.reloadActive = function() {
+      const n = state.layoutMode === 2 ? (state.lastPaneId === 2 ? 2 : 1) : 1;
+      const pane = document.getElementById('pane' + n);
+      if (!pane || typeof pane.ovcrReload !== 'function') return false;
+      pane.ovcrReload();
       return true;
     };
 

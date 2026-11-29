@@ -140,7 +140,11 @@
       input.select();
       filterPalette();
     };
-    const closePalette = () => overlay.classList.remove('open');
+    // Fermée : le champ caché rend le focus (sinon il garderait les touches).
+    const closePalette = () => {
+      overlay.classList.remove('open');
+      if (document.activeElement === input) input.blur();
+    };
 
     // Choix d'un élément : service (Entrée = panneau cible, Ctrl+Entrée =
     // l'autre panneau) ou action (commande data-cmd, exécutée par app.js).

@@ -166,7 +166,10 @@ async function initApp() {
   // (renderer/shortcuts.js) et leur liste (F1).
   const isFree = (acc, sid) => CD.isAvailable(acc.cooldowns[sid], Date.now(), cdInfo(acc, sid));
   OVCR.palette.init({ SERVICES, CD, display, pillFor, cdInfo, sortedAccounts: servicesUi.sortedAccounts });
-  OVCR.shortcuts.init({ isFree });
+  const shortcuts = OVCR.shortcuts.init({ isFree });
+  // Commandes du menu de l'application (1.13.0, app-menu.js) : liste fermée,
+  // sens unique (le preload rejette tout autre nom).
+  if (api.ui && typeof api.ui.onCommand === 'function') api.ui.onCommand(name => shortcuts.run(name));
 
   // Mise en page (renderer/layout.js) : définit toggleDashboard, toggleExplorer
   // et toggleIdePanel (boutons), et le redimensionnement des colonnes.
