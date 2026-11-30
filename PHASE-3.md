@@ -1,5 +1,7 @@
 # Phase 3 — Préparation (document de reprise)
 
+> **État au 30/11/2026 : phase 3 terminée**, sauf P4 (il manque un certificat de signature ; la mécanique est prête). Ce fichier est désormais une **archive** : les chiffres et consignes du §0 et du §1 datent de la version 1.2.0. L'état actuel de l'app est dans PROJECT_CONTEXT.md (dernière version : 1.13.0).
+
 > Rédigé le 28 novembre 2026, à la fin de la phase 2 (version **1.2.0**).
 > Destiné à la **prochaine session** (humaine ou IA) qui démarre la phase 3 :
 > tout ce qu'il faut savoir pour repartir sans refaire l'enquête.

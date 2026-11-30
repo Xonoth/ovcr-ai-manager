@@ -4,17 +4,18 @@
 
 Pensé à l'origine pour la communauté [OverCreep](https://overcreep.ovh), publié ici pour quiconque en a l'usage.
 
-> **Avertissement de non-affiliation** — Ce projet n'est affilié à, ni approuvé par, aucun des fournisseurs d'IA mentionnés (Anthropic/Claude, OpenAI/ChatGPT, Google/Gemini, Perplexity, Z.ai, xAI/Grok, Leonardo AI, Suno, Meshy AI). Les noms et marques citées appartiennent à leurs propriétaires respectifs et ne sont utilisés qu'à des fins d'identification.
+> **Avertissement de non-affiliation** — Ce projet n'est affilié à, ni approuvé par, aucun des fournisseurs d'IA mentionnés (Anthropic/Claude, OpenAI/ChatGPT, Google/Gemini et Google AI Studio, Perplexity, Z.ai, xAI/Grok, Leonardo AI, Suno, Meshy AI, Alibaba/Qwen, DeepSeek, Ideogram, ElevenLabs). Les noms et marques citées appartiennent à leurs propriétaires respectifs et ne sont utilisés qu'à des fins d'identification.
 >
 > **Responsabilité d'usage** — Cet outil n'utilise aucune API : il affiche les interfaces web officielles des services dans des panneaux intégrés (webviews), où vous vous connectez et interagissez vous-même, comme dans un navigateur. Vous restez seul responsable du respect des conditions d'utilisation de chaque service, notamment de leurs règles sur l'usage de plusieurs comptes.
 
 ## Aperçu
 
-<!-- À COMPLÉTER : captures d'écran à fournir avant/après publication -->
-![Vue principale — grille de comptes et panneau IA](docs/screenshot-main.png)
+<!-- Captures d'écran à ajouter dans docs/ (dossier pas encore créé), puis à référencer ici :
+![Vue principale — barre des comptes et panneau IA](docs/screenshot-main.png)
 ![Vue scindée — deux services côte à côte](docs/screenshot-split.png)
+-->
 
-*(Captures à ajouter dans `docs/` — emplacements prévus ci-dessus.)*
+*(Captures d'écran à venir.)*
 
 ## Fonctionnalités
 
@@ -102,7 +103,7 @@ ai-manager/
 ├── assets/
 │   ├── icons.js            # Icônes SVG inline (sous-ensemble Font Awesome + icônes dessinées pour le projet) + hydrateIcons()
 │   └── fonts/              # Polices WOFF2 locales (Space Grotesk, Inter, JetBrains Mono)
-├── scripts/                # Outils de build (exclus du .exe) : purge des locales, fuses Electron
+├── scripts/                # Outils de build (exclus du .exe) : construction (dist.js), fuses Electron, purge des locales, signature
 ├── test/                   # Tests unitaires (node:test) et d'intégration (Electron) — exclus du .exe
 ├── eslint.config.js        # ESLint (développement uniquement)
 ├── TESTS-MANUELS.md        # Vérifications à faire à la main (services réels, OAuth, réseau…)
@@ -132,7 +133,7 @@ Le détail complet (modèle, migrations, limites) est dans [SECURITY.md](SECURIT
 - **Webviews** : préférences de sécurité imposées à la création, destination `https://` vers un service connu et partition de profil obligatoires.
 - Échappement HTML systématique de toute donnée utilisateur injectée dans le DOM ; aucun `onclick` généré dynamiquement (délégation d'événements par `data-*`).
 - La fenêtre hôte ne peut pas naviguer vers une URL distante ni ouvrir de fenêtre ; les popups des webviews sont filtrées par **liste blanche d'origines** (les 14 services + fournisseurs OAuth courants, chaque domaine justifié dans [SECURITY.md](SECURITY.md) §3), tout le reste part dans le navigateur système (5 liens par minute et par page au plus). Une popup de connexion se ferme avec le panneau qui l'a ouverte.
-- **Autorisations des sites demandées, plus accordées d'office** : position, micro, caméra, notifications, lecture du presse-papiers, capture d'écran et ouverture d'applications externes déclenchent une question (« Autoriser / Refuser », mémorisable par site). Le reste (USB, MIDI, série…) est refusé. Bouton « Réinitialiser les autorisations des sites » dans la page d'aide (`?`).
+- **Autorisations des sites demandées, plus accordées d'office** : position, micro, caméra, notifications, lecture du presse-papiers, capture d'écran et ouverture d'applications externes déclenchent une question (« Autoriser / Refuser », mémorisable par site). Le reste (USB, MIDI, série…) est refusé. « Réinitialiser les autorisations des sites » : menu « … » de la barre du haut, ou bouton « Aide ».
 - **Exécutable durci (fuses Electron)** : le `.exe` ne peut plus servir de Node.js (`ELECTRON_RUN_AS_NODE`), ignore `NODE_OPTIONS` et `--inspect`, ne charge l'app que depuis `app.asar` et refuse de démarrer si cette archive a été modifiée ; depuis la 1.5.0, il chiffre les cookies des sessions.
 - **Export des comptes en clair** (choix assumé, annoncé avant chaque export) : le fichier contient noms, e-mails, profils, cooldowns et durées de cooldown, **jamais** de cookies ni de sessions. Le chemin est choisi dans une boîte de dialogue du processus principal ; un import est validé strictement et précédé d'une copie de la liste actuelle.
 - Garde-fous divers : unicité des profils (pas de partage de session accidentel), limite de taille des fichiers ouverts dans l'éditeur, stockage tolérant à la corruption avec backup, **une seule instance** de l'app à la fois (pas d'écritures concurrentes).
@@ -144,7 +145,7 @@ Les issues de sécurité sont bienvenues — merci de les signaler de façon res
 
 Projet maintenu en solo, contributions bienvenues — en particulier :
 
-- **Ajouter un service IA** (le pattern est entièrement data-driven) : une entrée dans `SERVICES` (`renderer/app.js`, avec un `shortName` facultatif si le nom ne tient pas sur le bouton), des variables de couleur `--<id>`/`--<id>-dim` + une classe `.svc-<id>` (`index.html`), une fiche `SERVICE_INFO` pour la page d'aide (`renderer/diagnostics-ui.js`), sa règle de cooldown par défaut et la règle publiée par le service, datée (`SERVICE_DEFAULTS` de `renderer/cooldowns.js`, « non publié » plutôt qu'une estimation), et le domaine du service dans `ALLOWED_POPUP_HOSTS` (`security-policy.js`), plus ceux des popups de connexion s'il en ouvre, chacun vérifié, justifié dans [SECURITY.md](SECURITY.md) §3 et testé (`test/unit/security-policy.test.js`). La migration attache automatiquement le nouveau service aux comptes existants.
+- **Ajouter un service IA** (le pattern est entièrement data-driven) : une entrée dans `SERVICES` (`renderer/app.js`, avec un `shortName` facultatif si le nom ne tient pas sur le bouton), des variables de couleur `--<id>`/`--<id>-dim` + une classe `.svc-<id>` (`assets/app.css`), une fiche `SERVICE_INFO` pour la page d'aide (`renderer/diagnostics-ui.js`), sa règle de cooldown par défaut et la règle publiée par le service, datée (`SERVICE_DEFAULTS` de `renderer/cooldowns.js`, « non publié » plutôt qu'une estimation), et le domaine du service dans `ALLOWED_POPUP_HOSTS` (`security-policy.js`), plus ceux des popups de connexion s'il en ouvre, chacun vérifié, justifié dans [SECURITY.md](SECURITY.md) §3 et testé (`test/unit/security-policy.test.js`). La migration attache automatiquement le nouveau service aux comptes existants.
 - Corrections de bugs, améliorations de performance mesurées, durcissement sécurité (pistes ouvertes dans [SECURITY.md](SECURITY.md) §7 : signature du `.exe`).
 
 Règles du projet : JS vanilla sans dépendance nouvelle, toute donnée utilisateur passe par `escapeHtml()`, aucun script ni `onclick` inline (CSP), tout accès disque passe par une méthode dédiée de `window.ovcr` validée dans le processus principal, les écritures de comptes passent par `saveAccounts()`, les listes cliquables utilisent la délégation d'événements. Lisez `PROJECT_CONTEXT.md` avant une contribution non triviale. Fork → branche → pull request : la CI doit être verte avant la fusion.

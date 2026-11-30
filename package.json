@@ -4,7 +4,7 @@
   "description": "[OVCR] AI Manager - gestionnaire multi-comptes IA",
   "main": "main.js",
   "author": "X'o-noth",
-  "license": "ISC",
+  "license": "MIT",
   "type": "commonjs",
   "scripts": {
     "start": "electron .",

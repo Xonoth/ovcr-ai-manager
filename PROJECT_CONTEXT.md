@@ -114,7 +114,7 @@ ai-manager/
   → en dernier, `node scripts/sign.js` (phase 3, P4) : signe le `.exe` et les DLL **si** un certificat est désigné par les variables `OVCR_SIGN_*` (PHASE-3.md §3 P4), sinon ne fait rien et l'écrit.
 - Le **.exe n'est pas signé** → Windows SmartScreen affiche un avertissement aux utilisateurs (normal). La mécanique de signature est prête depuis P4 ; il manque le certificat.
 
-> ℹ️ Le build `dist/` est à jour (nom, thème, durcissement A/B/C/D, bouton d'ajout de compte). L'ancien build « AI Agentic Workbench » et son zip ont été supprimés. Après toute modif de `index.html`/`main.js`/`assets/`, relancer `npm run dist` **puis** recréer le zip (voir ci-dessous).
+> ℹ️ Après toute modification de l'app (`index.html`, `renderer/`, `assets/`, `main.js` ou un module du main), relancer `npm run dist` **puis** recréer le zip (voir ci-dessous).
 
 > **Recréer le zip** (PowerShell, à cause des crochets `[ ]` dans le nom de dossier qui cassent l'expansion `-Path`) :
 > ```powershell
@@ -201,7 +201,7 @@ const SERVICES = [
   { id:'elevenlabs', name:'ElevenLabs', url:'https://elevenlabs.io/app',        cssClass:'svc-elevenlabs' }
 ];
 ```
-Ajouter un service = ajouter une entrée ici (dans `renderer/app.js` ; `shortName` facultatif = libellé du bouton de carte quand le nom ne tient pas, le nom complet restant dans l'infobulle, la palette, l'aide et les panneaux) + une classe CSS `.svc-<id>` + variables de couleur `--<id>` / `--<id>-dim` (`index.html`) + sa fiche dans `SERVICE_INFO` (page d'aide, voir §7 ; champ `privacy` facultatif, une phrase factuelle datée) + son domaine dans `ALLOWED_POPUP_HOSTS` de **`security-policy.js`** (obligatoire : sinon la webview est refusée), plus ceux de ses popups de connexion, chacun vérifié, justifié dans SECURITY.md §3 et testé dans `test/unit/security-policy.test.js`. La migration l'attache ensuite à tous les comptes. Penser aux textes et tests qui comptent les services (`SERVICE_COUNT` de `test/integration/ui-basics.js`, `cooldowns.js`, `diagnostics.js`, `services-1.11.js`).
+Ajouter un service = ajouter une entrée ici (dans `renderer/app.js` ; `shortName` facultatif = libellé du bouton de carte quand le nom ne tient pas, le nom complet restant dans l'infobulle, la palette, l'aide et les panneaux) + une classe CSS `.svc-<id>` + variables de couleur `--<id>` / `--<id>-dim` (`assets/app.css`) + sa fiche dans `SERVICE_INFO` (page d'aide, voir §7 ; champ `privacy` facultatif, une phrase factuelle datée) + son domaine dans `ALLOWED_POPUP_HOSTS` de **`security-policy.js`** (obligatoire : sinon la webview est refusée), plus ceux de ses popups de connexion, chacun vérifié, justifié dans SECURITY.md §3 et testé dans `test/unit/security-policy.test.js`. La migration l'attache ensuite à tous les comptes. Penser aux textes et tests qui comptent les services (`SERVICE_COUNT` de `test/integration/ui-basics.js`, `cooldowns.js`, `diagnostics.js`, `services-1.11.js`).
 
 URLs retenues en 1.11.0 : AI Studio → racine (déconnecté : page /welcome ; connecté : l'atelier) ; Qwen → `chat.qwen.ai` (`qwen.ai` est la vitrine) ; DeepSeek → `chat.deepseek.com` (déconnecté : /sign_in) ; Ideogram → `/create` (l'app elle-même : la racine affiche la vitrine marketing à une première visite) ; ElevenLabs → `/app` (déconnecté : /app/sign-in, puis retour sur /app).
 
@@ -291,14 +291,19 @@ Où vit quoi (1.7.0, mis à jour en 1.13.0) : liste des comptes, pastilles de co
 
 ## 12. Idées d'évolutions possibles (non demandées, à titre indicatif)
 
-- Réorganiser/renommer les comptes par glisser-déposer ; regrouper par « équipe ».
-- Rafraîchir/recharger un webview, bouton « déconnexion » d'un profil.
+- Réorganiser les comptes (ordre choisi) ; regrouper par « équipe ». (Renommer : déjà possible, bouton « Modifier ».)
+- Bouton « déconnexion » d'un profil, et effacement de la session quand on supprime un compte (aujourd'hui elle reste sur le disque, dans `Partitions/`).
+- ~~Rafraîchir/recharger un webview.~~ **Fait en 1.13.0** (« Recharger » dans l'en-tête de panneau, F5 / Ctrl+R).
 - ~~Import/export de la liste de comptes (JSON).~~ **Fait en 1.8.0** (§13 « Phase 3 — P7 »).
 - Thèmes multiples / réglages.
-- Raccourcis clavier pour basculer entre comptes.
-- Notifications quand un cooldown se termine.
+- ~~Raccourcis clavier pour basculer entre comptes.~~ **Fait en 1.13.0** (Alt+↓ / Alt+↑ : même service, compte suivant / précédent hors cooldown ; palette Ctrl+K).
+- Signaler la fin d'un cooldown (l'app ne le fait pas). Une notification Windows demande un raccourci dans le menu Démarrer avec un identifiant d'application (doc d'Electron), que le zip ne crée pas ; un clignotement du bouton dans la barre des tâches (`flashFrame`, sans prendre le focus) n'en demande pas.
 
-## 13. Dernières évolutions (lot de durcissement + UI)
+## 13. Historique des évolutions (du plus ancien au plus récent)
+
+> Chaque entrée décrit l'état **à sa date** : un bouton, un nombre de services ou une limite cités ici ont pu changer depuis. L'état actuel est décrit aux §1 à §12 ; la dernière entrée est en bas.
+
+### Lot de durcissement A/B/C/D et bouton d'ajout de compte (juillet 2026, avant la publication initiale)
 
 Réalisé en vue du partage du `.exe` à la communauté OverCreep :
 
@@ -321,7 +326,7 @@ Suite à un audit complet du code :
 - **UX** : le compte à rebours des cooldowns se rafraîchit à chaque changement de minute — depuis l'audit perf via `refreshCooldownLabels()` (mise à jour `textContent` ciblée, ~110× moins chère qu'un re-render complet ; le re-render complet ne reste déclenché que par une expiration).
 - **Build allégé** : le script `dist` exclut `monaco-editor/{dev,esm,min-maps}` (inutilisés — l'app ne charge que `min/`). L'`app.asar.unpacked` passe de **89 Mo → 13 Mo** ; zip **~155 → ~141 Mo**. *(Le `.exe` ~225 Mo = Electron/Chromium lui-même, incompressible sans changer d'approche de packaging.)*
 
-**Reste recommandé avant diffusion (non-code)** : tester une connexion neuve sur les **9 services** — dont Leonardo AI, Suno et Meshy AI, ajoutés récemment (liste blanche : `leonardo.ai` couvre `app./auth.leonardo.ai` ; `suno.com` couvre `clerk.suno.com` (auth Clerk : Google/Apple/Microsoft/Discord/téléphone, d'où l'ajout de `discord.com`) ; `meshy.ai` + Google pour Meshy — les flows réels n'ont pas encore été testés) — (valider la liste blanche des popups `ALLOWED_POPUP_HOSTS`), et documenter dans le README « un compte Windows par personne » (les cookies de session restent en clair sous `%APPDATA%` — `safeStorage` ne les protègerait pas).
+**Reste recommandé avant diffusion (non-code)** *(dépassé : la règle « un compte Windows par personne » est dans le README, les cookies sont chiffrés depuis la 1.5.0, et les connexions réelles aux 14 services sont dans TESTS-MANUELS.md §2)* : tester une connexion neuve sur les **9 services** — dont Leonardo AI, Suno et Meshy AI, ajoutés récemment (liste blanche : `leonardo.ai` couvre `app./auth.leonardo.ai` ; `suno.com` couvre `clerk.suno.com` (auth Clerk : Google/Apple/Microsoft/Discord/téléphone, d'où l'ajout de `discord.com`) ; `meshy.ai` + Google pour Meshy — les flows réels n'ont pas encore été testés) — (valider la liste blanche des popups `ALLOWED_POPUP_HOSTS`), et documenter dans le README « un compte Windows par personne » (les cookies de session restent en clair sous `%APPDATA%` — `safeStorage` ne les protègerait pas).
 
 ### Ajout Suno + Meshy AI et page d'aide (juillet 2026)
 
@@ -637,7 +642,7 @@ Décision de l'utilisateur (28/11/2026) : préparer la signature sans certificat
 - **Liste blanche** : `chat.qwen.ai`, `chat.deepseek.com`, `ideogram.ai`, `ideogram-prod.firebaseapp.com`, `elevenlabs.io` ; AI Studio est couvert par `google.com`. Justification domaine par domaine dans SECURITY.md §3 ; tests unitaires des domaines acceptés et des imitations refusées. Relevé sans se connecter : lecture des pages de connexion et de leur code (Firebase `authDomain`, `window.location.href` contre popup).
 - **Identité navigateur** : AI Studio est sur `*.google.com`, donc présenté comme Firefox (comme Gemini). Vérifié : la page se charge (accueil `/welcome` déconnecté) ; la connexion réelle reste à tester à la main.
 - **Vérifié dans la vraie app** (dossier de données jetable, 3 comptes de test au format 1.10.0, vrai réseau, aucune connexion) : les 5 sites se chargent dans un panneau, avec la partition du profil, sans webview refusée ni échec de chargement. Cartes à 14 services lisibles (5 rangées), carte repliée « 14/14 ».
-- **Tests** : `services-1.11.js` (28 vérifications) ajouté à `test:electron` ; compteurs mis à jour (`ui-basics.js`, `cooldowns.js`, `diagnostics.js`). Manuel : `TESTS-MANUELS.md` §2 bis.
+- **Tests** : `services-1.11.js` (28 vérifications) ajouté à `test:electron` ; compteurs mis à jour (`ui-basics.js`, `cooldowns.js`, `diagnostics.js`). Manuel : `TESTS-MANUELS.md`, « Version 1.11.0 ».
 
 ### Cooldowns par service (novembre 2026, version 1.12.0)
 

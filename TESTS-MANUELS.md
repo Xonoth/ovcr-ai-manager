@@ -7,7 +7,12 @@ vrai profil. Cette liste est à dérouler **à la main** avant une diffusion.
 > Avant de commencer : fermer l'app, puis **copier** le dossier
 > `%APPDATA%\ai-manager` ailleurs (sauvegarde de sécurité de vos comptes et
 > sessions). Cocher chaque case ; noter tout écart avec le diagnostic
-> (`?` → « Diagnostic » → « Copier le diagnostic »).
+> (menu « … » de la barre du haut → « Diagnostic » → « Copier le diagnostic »).
+>
+> Les sections « Version x.y.z » décrivent l'interface **de cette version**
+> (par exemple le bouton `?` de l'aide et les boutons « Épuiser » jusqu'à la
+> 1.12.0). Les sections numérotées (1 à 7), en fin de fichier, valent pour la
+> version actuelle.
 
 ## Version 1.13.0 (refonte de l'interface) — publiée le 29/11/2026, à valider
 
@@ -250,7 +255,7 @@ comptes. Les tests automatiques couvrent le format et l'identité navigateur,
 
 - [ ] Lancer la nouvelle version sur le profil existant : tous les comptes sont là, mêmes noms, mêmes profils, mêmes cooldowns.
 - [ ] Ouvrir un service déjà connecté : la session est conservée (pas de reconnexion).
-- [ ] `?` → « Diagnostic » : « Stockage : ok, N compte(s), chiffré », « Écriture des comptes : possible ».
+- [ ] Menu « … » → « Diagnostic » : « Stockage : ok, N compte(s), chiffré », « Écriture des comptes : possible ».
 - [ ] Modifier un compte, fermer, rouvrir : la modification est conservée.
 - [ ] Aucun bandeau rouge au démarrage.
 
@@ -276,10 +281,10 @@ Points d'attention : Leonardo, Suno (auth Clerk : Google / Discord / téléphone
 
 ## 4. Cooldowns
 
-- [ ] « Épuiser (…) » (5h, 24h, sem., mois… selon le service, depuis la 1.12.0) → décompte ; infobulle « Marqué épuisé (manuellement) … fin prévue … ».
+- [ ] Clic sur la pastille « libre » d'un service (son infobulle donne la règle : « rappel dans 5 h », « chaque samedi à 00:00 UTC »…) → décompte « ⏳ … » ; infobulle « Marqué épuisé (manuellement) … fin prévue … ».
 - [ ] Cliquer sur un décompte → « Confirmer ? » ; attendre 5 s → le décompte revient ; deux clics → annulé.
 - [ ] Fermer/rouvrir l'app : les décomptes sont conservés.
-- [ ] (Optionnel) Reculer l'horloge Windows de 2 jours puis relancer : les cooldowns actifs affichent « ⚠ Échéance incohérente » ; les réinitialiser ; **remettre l'horloge à l'heure**.
+- [ ] (Optionnel) Reculer l'horloge Windows de 2 jours puis relancer : les cooldowns actifs affichent « ⚠ Incohérent » (texte complet dans l'infobulle) ; les réinitialiser ; **remettre l'horloge à l'heure**.
 
 ## 5. Stockage et récupération (sur une COPIE du profil)
 
@@ -288,7 +293,7 @@ Points d'attention : Leonardo, Suno (auth Clerk : Google / Discord / téléphone
 - [ ] App fermée, renommer `accounts.json` en `accounts.json.test` → au lancement : « Liste de comptes introuvable », sauvegarde proposée ; « Restaurer » remet les comptes.
 - [ ] App fermée, remplacer le contenu de `accounts.json` par `{abc` → « Données de comptes illisibles » ; « Continuer sans restaurer », créer un compte : un fichier `backups\bak-preserved-main-unreadable-*.json` apparaît.
 - [ ] Lancer l'app deux fois : la 2ᵉ fois, la fenêtre existante revient au premier plan (pas de 2ᵉ fenêtre).
-- [ ] Fermer l'app juste après un clic sur « Épuiser » : la modification est bien enregistrée au lancement suivant.
+- [ ] Fermer l'app juste après avoir marqué un service (clic sur sa pastille) : la modification est bien enregistrée au lancement suivant.
 
 ## 6. Diagnostic
 
