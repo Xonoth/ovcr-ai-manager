@@ -27,7 +27,7 @@ C'est un outil **personnel / communautaire** (communauté « OverCreep »), au t
 - **Packaging** : `@electron/packager` (génère un dossier + `.exe`). `electron-builder` a été **retiré des devDependencies** (septembre 2026) : il **ne fonctionne pas sur cette machine** (il exige des droits admin/Mode développeur pour créer des liens symboliques) et traînait 11 alertes `npm audit` dont une critique. Le bloc `build` de `package.json` (config electron-builder) est **conservé** : il ne coûte rien et servira tel quel si on réinstalle l'outil un jour.
 - **Images du chat**. `renderer/chat-images.js` gère les brouillons par profil, source et fil ainsi que le réencodage local. `chat-images.js` vérifie les pièces et limite les miniatures. `chat-runner.js` transmet les images par fichiers temporaires hors projet pour Codex et par entrée JSONL pour Claude Code. Les tests Electron `chat-images` utilisent des captures synthétiques et des processus locaux.
 - **Modifications du chat**. `chat-revisions.js` archive les versions des fichiers texte par message dans le stockage chiffré existant. `line-diff.js` calcule les différences affichées par `renderer/chat-revisions.js`. Les restaurations passent par le contrôle du projet et des empreintes de `code-duo.js`. Le scénario Electron `chat-revisions` utilise un projet temporaire sans Git.
-- **File du chat**. `chat-queue.js` garde en mémoire les demandes en attente par profil, source et fil. `code-chat.js` lance la suivante après sauvegarde, via le même chemin que les envois directs. `renderer/chat-queue.js` gère la liste, la pause et l’édition. Le scénario Electron `chat-queue` pilote les réponses de deux profils pour vérifier la reprise et l’isolation.
+- **File du chat**. `chat-queue.js` chiffre les files d’abonnement sur disque et les restaure en pause. La file API reste en mémoire. `code-chat.js` lance la demande suivante après sauvegarde, via le même chemin que les envois directs. `renderer/chat-queue.js` gère la liste, la pause et l’édition. Le scénario Electron `chat-queue` pilote les réponses de deux profils pour vérifier la reprise et l’isolation.
 - **Branches du chat**. `chat-branches.js` crée un brouillon avec contexte limité au point choisi. `chat-runner.js` prend en charge les sessions dérivées des CLI. `renderer/chat-branches.js` gère les boutons de reprise, la navigation et la comparaison de réponses. Le test Electron `chat-branches` ne contacte aucun fournisseur.
 - **Outils de projet** — `renderer/chat-project.js` affiche les onglets Mémoire, Contexte et Git. `project-memory.js` gère les consignes communes du projet sur activation. `chat-summary.js` prépare un résumé extractif local par conversation. `code-chat.js` reprend dans une nouvelle session en conservant le décalage d’historique pour la synchronisation.
 - **Git** — `project-git.js` utilise Git installé via `execFile` et vérifie l’état du dépôt avant écriture. `git-remote.js` prépare l’association à origin, le Push de la seule branche courante et le Pull par récupération ciblée puis avance rapide. Les transferts demandent une confirmation native. Scénario Electron dans `test/integration/chat-project.js`.
@@ -135,7 +135,11 @@ ai-manager/
 
 > **Recréer le zip** (PowerShell, à cause des crochets `[ ]` dans le nom de dossier qui cassent l'expansion `-Path`) :
 > ```powershell
-> Compress-Archive -LiteralPath "dist\[OVCR] AI Manager-win32-x64" -DestinationPath "dist\OVCR-AI-Manager-1.13.0.zip" -CompressionLevel Optimal
+> $version = (Get-Content -Raw -LiteralPath 'package.json' | ConvertFrom-Json).version
+> $dossier = 'dist\[OVCR] AI Manager-win32-x64'
+> Copy-Item -LiteralPath 'DISTRIBUTION-LISEZ-MOI.txt', 'THIRD-PARTY-NOTICES.md' -Destination $dossier
+> Compress-Archive -LiteralPath $dossier -DestinationPath "dist\OVCR-AI-Manager-$version.zip" -CompressionLevel Optimal
+> Get-FileHash -LiteralPath "dist\OVCR-AI-Manager-$version.zip" -Algorithm SHA256
 > ```
 
 ## 5. Données & stockage
@@ -684,6 +688,14 @@ Demande de l'utilisateur (29/11/2026) : interface plus moderne, plus « pro » e
 - **Limite des tests** : les raccourcis du menu ne sont traités par Windows que pour une fenêtre **active** ; les fenêtres de test ne le sont jamais (elles ne prennent pas le focus). `ui-menu.js` vérifie chaque entrée (clic) et chaque raccourci (modèle du menu) ; le déclenchement au vrai clavier, dans l'interface et dans un site, est dans TESTS-MANUELS.md (Version 1.13.0).
 - **Livraison** (29/11/2026, à la demande de l'utilisateur) : branche fusionnée en avance rapide dans `main` et poussée (`7f42880`, CI verte) ; `npm run dist` : `app.asar` = 262 entrées (les 257 de la 1.12.0 + `app-menu.js`, `assets/app.css`, `renderer/services-ui.js`, `palette.js`, `shortcuts.js`), aucun fichier interne, version 1.13.0 dans le `.exe`, fuses relus conformes, non signé ; zip `dist/OVCR-AI-Manager-1.13.0.zip` (142,4 Mo, 128 fichiers, mêmes chemins que la 1.12.0) ; release GitHub `v1.13.0` (Latest) avec le zip. Les tests manuels de `TESTS-MANUELS.md` (« Version 1.13.0 ») n'étaient pas encore déroulés à la publication.
 - **Tests** : 233 unitaires (dont `app-menu.test.js`, 8, et `CD.shortText`), 575 vérifications d'intégration (nouveaux scénarios `ui-services.js` 38, `ui-keyboard.js` 32, `ui-menu.js` 32 ; `ui-basics.js` étendu à 91 ; autres adaptés sans affaiblir : règle lue dans l'infobulle, couleur sur la pastille, défaut replié). `OVCR_ONLY=<nom>` lance un seul scénario (mise au point).
+
+### Espace Code et Blender Studio (15 décembre 2026, version 1.14.0)
+
+La bêta interne Windows x64 reprend Studio-Accords-Chat. Le commit `a97f200` conserve le travail avant renumérotation. Le tag `v1.14.0` identifie les sources de la bêta. La dernière version publique documentée reste la 1.13.0.
+
+L’Espace Code couvre les profils Codex et Claude Code, les terminaux, les conversations, les équipes persistantes, les contrôles après fusion et le pilotage de Blender. Les files d’abonnement reviennent en pause après redémarrage. Les sauvegardes de conversations ne remplacent pas une sauvegarde des fichiers du projet.
+
+Pour reconstruire la bêta dans une copie propre, partir du tag, exécuter `npm ci`, les tests du §4 et `npm run dist`, puis créer le ZIP avec les deux notices. Les bilans du dossier `audit/` décrivent le projet avant cette sauvegarde Git.
 
 ### Note pour l'IA qui reçoit ce contexte
 Quand tu proposes une modification : précise **dans quel fichier** (le plus souvent un module de `renderer/` — voir §3 et §7 — ou `index.html`, parfois `main.js` / un module du main), rappelle que c'est du **JS vanilla en script classique** (pas de modules/build), respecte les **variables CSS du thème** existantes, et n'oublie pas que l'app tourne aussi **packagée en .exe** (chemins relatifs vs absolus — voir le chargement de Monaco).

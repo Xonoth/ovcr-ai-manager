@@ -14,7 +14,10 @@ vrai profil. Cette liste est à dérouler **à la main** avant une diffusion.
 > 1.12.0). Les sections numérotées (1 à 7), en fin de fichier, valent pour la
 > version actuelle.
 
-## Espace Code · version de travail Windows
+## Version 1.14.0 · Espace Code · bêta interne Windows à valider
+
+- [ ] Extraire le ZIP 1.14.0 dans son propre dossier. Vérifier la version 1.14.0 dans les propriétés de l’exécutable puis dans **… → Diagnostic**.
+- [ ] Sur une copie du profil 1.13.0, vérifier les comptes, les favoris et les rappels après mise à jour. Ouvrir l’Espace Code puis vérifier la reprise après redémarrage.
 
 ### Saisie et fenêtres compactes
 

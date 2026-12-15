@@ -1,5 +1,6 @@
 ========================================================
   [OVCR] AI Manager  -  Guide de demarrage
+  Version 1.14.0  -  Beta interne Windows x64
   Poste de travail multi-comptes pour les IA web
   (Claude, ChatGPT, Gemini, Perplexity, Z.ai, Grok,
    Leonardo AI, Suno, Meshy AI, Google AI Studio,

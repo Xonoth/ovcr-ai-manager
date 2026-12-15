@@ -1,5 +1,9 @@
 # [OVCR] AI Manager
 
+**Version 1.14.0 · Bêta interne Windows x64 du 15 décembre 2026**
+
+Cette version ajoute l’Espace Code pour Codex et Claude Code, les équipes persistantes, les sauvegardes de conversations et Blender Studio. Pour vérifier la version lancée, ouvrez **… → Diagnostic**. Les essais avec plusieurs abonnements réels restent à effectuer.
+
 **Un poste de travail de bureau (Windows) pour utiliser plusieurs services d'IA web avec plusieurs comptes, sans jongler entre navigateurs.** Chaque compte dispose de sessions isolées (cookies séparés), chaque IA s'ouvre dans un panneau intégré, et un suivi de « cooldown » par service (rappel réglable : 5 h, 24 h, chaque samedi, le 1er du mois…) aide à gérer les quotas gratuits.
 
 Pensé à l'origine pour la communauté [OverCreep](https://overcreep.ovh), publié ici pour quiconque en a l'usage.
