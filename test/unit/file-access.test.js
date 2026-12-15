@@ -56,6 +56,17 @@ test('chemins refusés : hors racine, traversée, relatif, octet nul, périphér
   }
 });
 
+test('éditeur : une modification externe de même taille empêche un écrasement', async () => {
+  const file = path.join(root, 'a.js');
+  await fa.readFile(file);
+  fs.writeFileSync(file, 'console.log(2);\n');
+  assert.deepEqual(await fa.saveFile(file, 'mon brouillon'), { ok: false, error: 'changed' });
+  assert.equal(fs.readFileSync(file, 'utf8'), 'console.log(2);\n');
+  await fa.readFile(file);
+  assert.deepEqual(await fa.saveFile(file, 'ma version'), { ok: true });
+  assert.deepEqual(await fa.saveFile(file, 'ma dernière version'), { ok: true });
+});
+
 test('sans dossier choisi, rien n\'est accessible', async () => {
   const fresh = fake.freshRequire(MODULE);
   assert.equal((await fresh.readFile(path.join(root, 'a.js'))).error, 'denied');

@@ -15,7 +15,9 @@
     "test:cookies": "node --disable-warning=ExperimentalWarning test/packaged/cookies.js",
     "test:sign": "node test/packaged/sign.js",
     "lint": "eslint .",
-    "dist": "node scripts/dist.js"
+    "dist": "node scripts/dist.js",
+    "pretest:zip": "npm run dist",
+    "test:zip": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File test/packaged/zip.ps1"
   },
   "keywords": [],
   "devDependencies": {
@@ -27,7 +29,10 @@
     "globals": "17.14.0"
   },
   "dependencies": {
-    "monaco-editor": "^0.45.0"
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/xterm": "6.0.0",
+    "monaco-editor": "^0.45.0",
+    "node-pty": "1.1.0"
   },
   "build": {
     "appId": "com.aimanager.workbench",
@@ -37,7 +42,8 @@
     },
     "asar": true,
     "asarUnpack": [
-      "**/node_modules/monaco-editor/**"
+      "**/node_modules/monaco-editor/**",
+      "**/node_modules/node-pty/**"
     ],
     "win": {
       "target": "portable"

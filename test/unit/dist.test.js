@@ -30,13 +30,15 @@ test('options identiques à l\'ancienne ligne de commande', () => {
   assert.equal(path.basename(o.out), 'dist');
   assert.equal(o.overwrite, true);
   assert.equal(o.prune, true);
-  assert.deepEqual(o.asar, { unpack: '**/monaco-editor/**' });
+  assert.deepEqual(o.asar, { unpack: '**/{monaco-editor,node-pty}/**' });
 });
 
 test('exclus du .exe : tests, scripts, documents internes, extras de Monaco', () => {
   for (const p of ['/test', '/test/unit/dist.test.js', '/scripts/dist.js', '/eslint.config.js', '/PHASE-3.md', '/PROJECT_CONTEXT.md',
     '/README.md', '/SECURITY.md', '/TESTS-MANUELS.md', '/THIRD-PARTY-NOTICES.md', '/DISTRIBUTION-LISEZ-MOI.txt', '/.gitignore',
-    '/.github', '/.github/workflows/ci.yml',
+    '/.github', '/.github/workflows/ci.yml', '/audit/PROGRESSION.md',
+    '/node_modules/node-pty/src', '/node_modules/node-pty/prebuilds/win32-arm64/conpty.node',
+    '/node_modules/node-pty/prebuilds/win32-x64/conpty.pdb', '/node_modules/@xterm/xterm/lib/xterm.js.map',
     '/node_modules/monaco-editor/esm/vs/x.js', '/node_modules/monaco-editor/dev/vs/x.js', '/node_modules/monaco-editor/min-maps/vs/x.map',
     '/node_modules/monaco-editor/CHANGELOG.md', '/node_modules/monaco-editor/min/vs/editor/editor.main.nls.de.js']) {
     assert.equal(excluded(p), true, p);
@@ -46,8 +48,25 @@ test('exclus du .exe : tests, scripts, documents internes, extras de Monaco', ()
 test('gardés dans le .exe : code de l\'app, interface, licence, Monaco min', () => {
   for (const p of ['/main.js', '/accounts-store.js', '/index.html', '/renderer/app.js', '/assets', '/LICENSE', '/package.json',
     '/node_modules/monaco-editor/min/vs/loader.js', '/node_modules/monaco-editor/min/vs/editor/editor.main.js',
+    '/node_modules/node-pty/lib/worker/conoutSocketWorker.js', '/node_modules/node-pty/prebuilds/win32-x64/conpty.node',
+    '/node_modules/node-pty/prebuilds/win32-x64/conpty/conpty.dll', '/node_modules/node-pty/prebuilds/win32-x64/conpty/OpenConsole.exe',
+    '/node_modules/@xterm/xterm/lib/xterm.js', '/node_modules/@xterm/addon-fit/lib/addon-fit.js',
+    '/code-space.js', '/code-pty.js', '/code-terminal.js', '/renderer/code-terminal.js',
+    '/chat-runner.js', '/code-chat.js', '/renderer/code-chat.js',
+    '/chat-live.js', '/chat-live-codex.js', '/chat-notifications.js', '/renderer/chat-live.js',
+    '/project-workbench.js','/project-preview.js','/line-blocks.js','/renderer/workbench.js',
+    '/duo-blocks.js','/duo-worktrees.js','/project-server.js','/preview-pilot.js','/renderer/preview-tools.js',
+    '/studio-rules.js','/renderer/studio-rules.js',
+    '/chat-crew.js','/crew-live.js','/renderer/crew.js',
+    '/local-software.js','/renderer/local-software.js',
+    '/chat-images.js', '/renderer/chat-images.js', '/chat-revisions.js', '/renderer/chat-revisions.js', '/line-diff.js',
+    '/chat-queue.js', '/renderer/chat-queue.js',
+    '/chat-branches.js', '/renderer/chat-branches.js',
+    '/chat-checks.js','/project-tests.js','/renderer/chat-checks.js','/renderer/merge-blocks.js','/chat-checkpoints.js','/chat-mission.js',
+    '/project-memory.js','/chat-summary.js','/project-git.js','/git-remote.js','/git-conflicts.js','/renderer/chat-project.js','/renderer/git-conflicts.js',
     '/node_modules/monaco-editor/min/vs/editor/editor.main.nls.js', '/node_modules/monaco-editor/LICENSE', '/renderer/test-mode.js',
     '/renderer/core.js', '/renderer/diagnostics-ui.js', '/renderer/editor.js', '/renderer/panes.js', '/renderer/accounts-ui.js', '/renderer/storage-ui.js', '/renderer/layout.js', '/renderer/transfer-ui.js', '/accounts-transfer.js',
+    '/code-space.js', '/code-tools.js', '/renderer/code-space.js',
     '/app-protocol.js', '/legacy-trace.js', '/renderer/cooldowns.js', '/renderer/cooldown-rules-ui.js', '/cooldown-rules-store.js', '/assets/app.css', '/renderer/services-ui.js', '/renderer/palette.js', '/renderer/shortcuts.js', '/app-menu.js']) {
     assert.equal(excluded(p), false, p);
   }

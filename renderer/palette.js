@@ -30,6 +30,7 @@
     { cmd: 'manage-services', icon: 'sliders', label: 'Services affichés…', keys: 'favoris masquer' },
     { cmd: 'export-accounts', icon: 'tray-export', label: 'Exporter les comptes…', keys: 'sauvegarde fichier' },
     { cmd: 'import-accounts', icon: 'tray-import', label: 'Importer des comptes…', keys: 'fichier' },
+    { cmd: 'open-code', icon: 'terminal', label: 'Espace Code', keys: 'codex terminal projet' },
     { cmd: 'toggle-ide', icon: 'code', label: 'Éditeur de code', keys: 'monaco fichier' },
     { cmd: 'toggle-explorer', icon: 'folder-tree', label: 'Explorateur de fichiers', keys: 'dossier' },
     { cmd: 'open-help', icon: 'circle-question', label: 'Comprendre les IA disponibles', keys: 'aide' },
@@ -173,6 +174,7 @@
     input.addEventListener('input', () => filterPalette());
 
     document.addEventListener('keydown', (e) => {
+      if (document.getElementById('codeSpace').open) return;
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 'k' || e.key === 'K')) {
         e.preventDefault();
         if (overlay.classList.contains('open')) closePalette(); else openPalette();

@@ -136,6 +136,9 @@ function scenario(name, opts, body) {
 // ses minuteries et son rendu ralentis par Chromium, ce qui fausserait les
 // scénarios.
 function installQuietWindows() {
+  // Sur un seul écran, la fenêtre inactive peut être entièrement recouverte.
+  // Garder le rendu de Chromium actif pour xterm et les captures de test.
+  if (process.platform === 'win32') app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
   const Module = require('module');
   const electron = require('electron');
   const quiet = w => {

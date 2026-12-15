@@ -23,6 +23,12 @@ const ROOT = path.join(__dirname, '..');
 const NAME = '[OVCR] AI Manager';
 
 const IGNORE = Object.freeze([
+  '^/node_modules/node-addon-api($|/)',
+  '^/node_modules/node-pty/(deps|scripts|src|third_party|typings|binding[.]gyp)($|/)',
+  '^/node_modules/node-pty/prebuilds/(?!win32-x64($|/))',
+  '^/node_modules/node-pty/prebuilds/win32-x64/(?!conpty[.]node$|conpty($|/))',
+  '^/node_modules/@xterm/[^/]+/(src|typings)($|/)',
+  '^/node_modules/(@xterm|node-pty)/.*[.](map|mjs)$',
   // Monaco : seul min/ (sans les cartes de sources) est utile.
   'monaco-editor/(dev|esm|min-maps)',
   'monaco-editor/(CHANGELOG|ThirdPartyNotices|README)',
@@ -31,6 +37,7 @@ const IGNORE = Object.freeze([
   // Documents internes (ni l'utilisateur ni l'app n'en ont besoin dans le .exe).
   '^/(PROJECT_CONTEXT\\.md|README\\.md|SECURITY\\.md|TESTS-MANUELS\\.md|PHASE-3\\.md|THIRD-PARTY-NOTICES\\.md|DISTRIBUTION-LISEZ-MOI\\.txt|\\.gitignore)$',
   '^/test($|/)',
+  '^/audit($|/)',
   '^/scripts($|/)',
   // Intégration continue (phase 3, P9) : le packager ne retire que /.git.
   '^/\\.github($|/)',
@@ -54,7 +61,7 @@ function packagerOptions(pkg) {
     prune: true,
     junk: true,
     appVersion: pkg.version,
-    asar: { unpack: '**/monaco-editor/**' },
+    asar: { unpack: '**/{monaco-editor,node-pty}/**' },
     ignore: [...IGNORE]
   };
 }

@@ -13,6 +13,9 @@ scenario('Démarrage et sécurité (profil vide)', {}, async ({ win, js, check, 
   check('pas de process dans la page', await js('typeof process === "undefined"'));
   const api = await js(`JSON.stringify(Object.fromEntries(Object.entries(window.ovcr).map(([k, v]) => [k, Object.keys(v).sort()])))`);
   check('API window.ovcr exposée (liste fermée, une méthode par opération)', api === JSON.stringify({
+    code: ['ack', 'add', 'archive', 'blender', 'care', 'check', 'duoCreate', 'duoFinish', 'duoRead', 'duoReview', 'editor', 'focus', 'forget', 'git', 'input', 'list', 'memory', 'note', 'onClosed', 'onOutput', 'project', 'rename', 'resize', 'run', 'software', 'stop', 'workbench'],
+    chat: ['alerts', 'applyImport', 'aside', 'branch', 'cancel', 'change', 'checks', 'context', 'decide', 'favorite', 'files', 'history', 'models', 'onUpdate', 'pauseMission', 'preview', 'queue', 'restore', 'revision', 'rules', 'send', 'server', 'setKey', 'setModel', 'steer', 'studio', 'task', 'team', 'usage', 'watch'],
+    library: ['action', 'attach', 'catalog', 'history', 'link', 'linked'],
     files: ['listDirectory', 'readFile', 'saveFile', 'selectFolder'],
     accounts: ['exportToFile', 'importApply', 'importCancel', 'importPick', 'load', 'restoreBackup', 'save', 'skipLegacy'],
     cooldownRules: ['load', 'save'],
@@ -91,6 +94,8 @@ scenario('Démarrage et sécurité (profil vide)', {}, async ({ win, js, check, 
   await intruder.loadURL('data:text/html,<p>x</p>');
   const refused = await intruder.webContents.executeJavaScript('ovcr.accounts.load().then(() => "accepté", e => "refusé")', true);
   check('IPC refusé depuis une autre fenêtre', refused === 'refusé', refused);
+  const codeRefused = await intruder.webContents.executeJavaScript('ovcr.code.run("id",null,"login").then(() => false, () => true)', true);
+  check('lancement d’un outil refusé depuis une autre fenêtre', codeRefused);
   // Même preload, sur l'ANCIENNE adresse file:// de l'interface : refusé aussi.
   await intruder.loadFile(path.join(ROOT, 'index.html')).catch(() => {});
   const refusedOld = await intruder.webContents.executeJavaScript('window.ovcr ? ovcr.accounts.load().then(() => "accepté", e => "refusé") : "sans preload"', true);

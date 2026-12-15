@@ -22,6 +22,7 @@
 <script src="renderer/pane-errors.js"></script>
 <script src="renderer/cooldowns.js"></script>
 <!-- Styles de l'interface (sortis d'index.html en 1.13.0). -->
+<link rel="stylesheet" href="node_modules/@xterm/xterm/css/xterm.css">
 <link rel="stylesheet" href="assets/app.css">
 </head>
 <body>
@@ -91,6 +92,8 @@
       <button class="seg__btn active" data-cmd="layout" data-layout="1" aria-pressed="true" title="Vue simple : un panneau"><span class="ic" data-icon="square"></span><span class="tb__lbl">Simple</span></button>
       <button class="seg__btn" data-cmd="layout" data-layout="2" aria-pressed="false" title="Vue scindée : deux panneaux côte à côte"><span class="ic" data-icon="columns"></span><span class="tb__lbl">Scindée</span></button>
     </div>
+    <button class="tb" id="btnLibrary" aria-haspopup="dialog" aria-label="Historique unifié" title="Historique des conversations Web et Code"><span class="ic" data-icon="history"></span><span class="tb__lbl">Historique</span></button>
+    <button class="tb code-open" id="btnCodeSpace" data-cmd="open-code" aria-haspopup="dialog" title="Espace Code · Codex et Claude Code"><span class="ic" data-icon="terminal"></span><span class="tb__lbl">Espace Code</span></button>
     <button class="tb" id="btnToggleIde" data-cmd="toggle-ide" aria-pressed="false" title="Éditeur de code"><span class="ic" data-icon="code"></span><span class="tb__lbl">Éditeur</span></button>
     <button class="tb" id="btnToggleExplorer" data-cmd="toggle-explorer" aria-pressed="false" title="Explorateur de fichiers (dans le panneau de l'éditeur)"><span class="ic" data-icon="folder-tree"></span><span class="tb__lbl">Fichiers</span></button>
     <button class="tb" data-cmd="open-help" title="Comprendre les IA disponibles"><span class="ic" data-icon="circle-question"></span><span class="tb__lbl">Aide</span></button>
@@ -145,6 +148,983 @@
     </div>
   </div>
 </main>
+
+<dialog id="library" class="library" aria-labelledby="libraryTitle">
+  <header class="code-row">
+    <h2 id="libraryTitle">Historique des conversations</h2>
+    <button class="tb" id="libraryClose" aria-label="Fermer l’historique"><span class="ic" data-icon="xmark"></span></button>
+  </header>
+  <div class="library-accounts">
+    <select id="libraryAccount" class="form-input" aria-label="Compte de l’historique"></select>
+    <button class="btn-sm" id="librarySettings" aria-expanded="false" aria-controls="libraryLinks">Associer les profils</button>
+  </div>
+  <section id="libraryLinks" hidden>
+    <p>Choisissez les profils de code de ce compte Web. Chaque profil reste associé à un seul compte. Les sessions et les fichiers restent séparés.</p>
+    <div id="libraryChoices"></div>
+  </section>
+  <div class="library-search">
+    <span class="ic" data-icon="search"></span>
+    <input id="librarySearch" type="search" placeholder="Rechercher un titre ou un service…" aria-label="Rechercher dans ce compte" autocomplete="off">
+  </div>
+  <div class="code-row">
+    <div class="chat-switch" id="libraryTabs" aria-label="Filtrer l’historique">
+      <button class="tb" data-tab="all" aria-pressed="true">Tous</button>
+      <button class="tb" data-tab="web" aria-pressed="false">Web</button>
+      <button class="tb" data-tab="code" aria-pressed="false">Code</button>
+      <button class="tb" data-tab="favorites" aria-pressed="false">★ Favoris</button>
+    </div>
+    <span class="code-muted" id="libraryTotal"></span>
+  </div>
+  <p id="libraryMessage" role="status" hidden></p>
+  <section id="libraryList" aria-label="Conversations du compte"></section>
+  <footer class="code-row">
+    <span id="libraryState"></span>
+    <button class="tb" id="libraryRefresh"><span class="ic" data-icon="rotate"></span>Actualiser</button>
+  </footer>
+</dialog>
+<dialog id="codeSpace" class="code-space" aria-labelledby="codeTitle">
+  <header class="code-bar">
+    <span class="side-head__logo"><span class="ic" data-icon="terminal"></span></span>
+    <h2 id="codeTitle">Espace Code</h2>
+    <div class="chat-switch" aria-label="Vue de l’Espace Code">
+      <button class="tb" type="button" aria-pressed="true" data-code="chat-view">Chat</button>
+      <button class="tb" type="button" id="workToggle" aria-controls="workbench" aria-pressed="false" title="Explorateur, éditeur et aperçu Web">Éditeur</button>
+      <button class="tb" type="button" aria-pressed="false" data-code="terminal-view">Projet et terminal</button>
+    </div>
+    <span class="code-muted" id="codeCount" role="status"></span>
+    <button type="button" class="tb" id="chatPending" hidden>Décision en attente</button>
+    <div class="topbar-spacer"></div>
+    <button class="tb" type="button" id="crewOpen" aria-haspopup="dialog" title="Orchestrateur multi-comptes et tableau de bord"><span class="crew-mark" aria-hidden="true"></span>Agents<span id="crewCount" hidden></span></button>
+    <button class="tb" type="button" id="codeDuo" data-code="duo" title="Codex et Claude sur le même projet" disabled><span class="duo-mark" aria-hidden="true"></span><span>Duo</span></button>
+    <button type="button" class="tb" id="codeLibrary" aria-label="Historique unifié" title="Historique des conversations Web et Code"><span class="ic" data-icon="history"></span><span>Historique</span></button>
+    <button type="button" class="tb" data-code="profiles" aria-pressed="true" aria-controls="codeProfiles">Profils</button>
+    <button type="button" class="tb" data-code="split" aria-pressed="false"><span class="code-split-icon" aria-hidden="true"></span>Côte à côte</button>
+    <button type="button" class="tb" data-code="refresh"><span class="ic" data-icon="rotate"></span>Actualiser</button>
+    <button type="button" class="btn" data-code="close" title="Revenir aux comptes web sans interrompre les sessions">Retour aux IA</button>
+  </header>
+  <div class="code-grid">
+    <aside class="code-side">
+      <div class="code-row"><h3>Profils</h3><button type="button" class="btn-sm" data-code="add"><span class="ic" data-icon="plus"></span>Ajouter</button></div>
+      <div id="codeProfiles" aria-label="Profils locaux"></div>
+      <section id="chatHistory" class="chat-history" hidden>
+        <button type="button" id="newChat" class="btn"><span class="ic" data-icon="plus"></span>Nouvelle discussion</button>
+        <div class="code-row"><h3>Historique <span id="chatTotal" class="code-muted"></span></h3><button type="button" class="tb" id="chatSync" hidden>Synchroniser</button></div>
+        <input type="search" class="form-input" id="chatSearch" placeholder="Rechercher un titre" aria-label="Rechercher dans les discussions du profil" autocomplete="off">
+        <div id="chatThreads"></div>
+      </section>
+    </aside>
+    <section id="workbench" aria-label="Environnement de développement" hidden>
+      <header class="work-head">
+        <button id="workFiles" type="button" class="tb" aria-pressed="true" title="Afficher ou masquer l’explorateur">Fichiers</button>
+        <strong id="workProject"></strong>
+        <div class="chat-switch">
+          <button type="button" id="workCode" class="tb" aria-pressed="true">Code</button>
+          <button type="button" id="workWeb" class="tb" aria-pressed="false">Aperçu Web</button>
+        </div>
+        <button type="button" id="workExpand" class="tb" title="Masquer ou afficher la discussion">Agrandir</button>
+        <button type="button" id="workClose" class="tb" aria-label="Replier l’éditeur" title="Replier l’éditeur">×</button>
+      </header>
+      <div class="work-body">
+        <aside id="workSide">
+          <div class="work-row"><strong>Explorateur</strong><button class="tb" id="workNew" type="button" title="Nouveau fichier" aria-label="Nouveau fichier">+</button>
+            <button type="button" id="workRefresh" class="tb" title="Actualiser les fichiers" aria-label="Actualiser les fichiers">↻</button></div>
+          <input id="workFilter" type="search" placeholder="Filtrer la liste" aria-label="Filtrer les chemins chargés">
+          <input id="workName" placeholder="src/fichier.js" aria-label="Nouveau fichier, chemin relatif" hidden>
+          <div id="workTree" aria-label="Arborescence du projet"></div>
+        </aside>
+        <div id="workSource">
+          <div id="workTabs" aria-label="Fichiers ouverts"></div>
+          <div id="workActions" class="work-row" hidden>
+            <span id="workPath"></span>
+            <button type="button" id="workReload" class="tb" title="Recharger depuis le disque">Relire</button>
+            <button type="button" id="workAsk" class="tb" title="Ajouter la sélection au brouillon du chat">Demander à l’IA</button>
+            <button type="button" id="workSave" class="btn-sm" title="Enregistrer · Ctrl + S" disabled>Enregistrer</button>
+          </div>
+          <div id="workEmpty"><strong>Ouvrez un fichier du projet</strong>
+            <p>Choisissez un fichier dans l’explorateur ou créez-en un avec le bouton +.</p></div>
+          <div id="workMonaco" hidden></div>
+          <textarea id="workFallback" aria-label="Éditeur de texte" spellcheck="false" hidden></textarea>
+        </div>
+        <div id="workPreview" hidden>
+          <div class="work-row web-toolbar">
+            <button type="button" class="tb" id="serverToggle" aria-expanded="false" aria-controls="serverPanel"><span id="serverDot"></span>Serveur</button>
+            <button type="button" class="tb" id="workPick" aria-pressed="false" disabled title="Cibler un élément à modifier">Cibler un élément</button>
+            <button type="button" class="tb" id="workPilot" disabled title="Donner accès à cette page pour le prochain message">Pilotage IA</button>
+          </div>
+          <div id="serverPanel" hidden>
+            <div class="work-row">
+              <select id="serverScript" aria-label="Script du projet"></select>
+              <button type="button" id="serverStart" class="btn-sm" disabled>Démarrer</button>
+              <button type="button" id="serverStop" class="tb" disabled>Arrêter</button>
+              <button type="button" id="serverView" class="tb" hidden>Ouvrir la page</button>
+              <button type="button" id="serverRefresh" class="tb" title="Relire les scripts" aria-label="Relire les scripts">↻</button>
+            </div>
+            <pre id="serverLog" aria-label="Journal du serveur"></pre>
+          </div>
+          <div class="work-row">
+            <input id="workAddress" placeholder="index.html ou http://localhost:5173" aria-label="Fichier HTML du projet ou serveur local">
+            <button type="button" id="workLoad" class="btn-sm">Ouvrir</button>
+            <button type="button" id="workRepaint" class="tb" title="Recharger l’aperçu" aria-label="Recharger l’aperçu">↻</button>
+            <button type="button" id="workStop" class="tb" title="Fermer la page et sa session temporaire" disabled>Fermer</button>
+            <select id="workSize" aria-label="Largeur de l’aperçu"><option value="0">Adaptatif</option><option value="390">Mobile · 390</option><option value="768">Tablette · 768</option><option value="1280">Bureau · 1280</option></select>
+          </div>
+          <div id="workViewport"><div id="workStage"><div id="workPage"></div>
+            <div id="pickLayer" hidden><span id="pickFrame" hidden></span></div>
+          </div>
+            <div id="workStart"><strong>Aperçu du projet</strong>
+              <p>Ouvrez une page HTML, démarrez un script avec <b>Serveur</b> ou saisissez une adresse comme <code>http://localhost:5173</code>.</p>
+            </div>
+          </div>
+          <details id="workLog"><summary>Console <span id="workCount"></span></summary><pre id="workMessages"></pre></details>
+        </div>
+      </div>
+      <footer class="work-row"><span id="workStatus" role="status"></span><span id="workCursor"></span></footer>
+    </section>
+    <section id="codeChat" class="code-chat" aria-label="Discussion" hidden>
+      <header class="chat-head">
+        <span class="code-dot" id="chatDot"></span>
+        <div class="chat-identity">
+          <strong id="chatTitle">Nouvelle discussion</strong>
+          <small id="chatIdentity"></small>
+        </div>
+        <button class="btn-sm" id="chatCare" type="button" title="Diagnostic du projet et sauvegardes">Projet</button>
+        <button class="btn-sm" id="chatStudio" type="button" title="Outils MCP, sous-agents et automatisations">Outils<span> et agents</span></button>
+        <button class="tb" id="chatRename" type="button" title="Renommer la discussion" aria-label="Renommer la discussion" hidden><span class="ic" data-icon="pen"></span><span>Renommer</span></button>
+        <button class="tb" id="chatDelete" type="button" title="Supprimer la discussion" aria-label="Supprimer la discussion" hidden><span class="ic" data-icon="trash"></span><span>Supprimer</span></button>
+        <button class="btn-sm" id="chatNewTop" type="button">+ Nouveau</button>
+      </header>
+      <section id="chatUsage" class="chat-usage" aria-label="Utilisation de l’abonnement" hidden>
+        <div id="chatTokens"></div>
+        <div id="chatMeters"></div>
+        <button type="button" class="tb" id="chatUsageRefresh" title="Actualiser les limites du compte" aria-label="Actualiser les limites du compte"><span class="ic" data-icon="rotate"></span><span id="chatUsageTime"></span></button>
+      </section>
+      <dialog class="chat-import" id="chatImport" aria-labelledby="chatImportTitle">
+        <div class="code-row"><h3 id="chatImportTitle">Synchroniser les discussions</h3><button type="button" class="tb" id="chatImportClose">Fermer</button></div>
+        <p id="chatImportOwner"></p>
+        <div class="chat-origins">
+          <button type="button" class="btn" data-origin="profile">Ce profil</button>
+          <button type="button" class="btn" data-origin="pc">Autre dossier du PC</button>
+          <button type="button" class="btn" data-origin="web">Export Web</button>
+        </div>
+        <p id="chatImportHelp"></p>
+        <button type="button" class="btn-sm" id="chatImportScan">Rechercher</button>
+        <div id="chatFolderWatch" hidden>
+          <p id="chatFolderWatchInfo"></p>
+          <button type="button" class="btn-sm" id="chatWatchAction">Suivre un dossier dédié</button>
+        </div>
+        <p id="chatImportStatus" role="status"></p>
+        <div id="chatImportResults" hidden>
+          <div class="code-row">
+            <input id="chatImportSearch" class="form-input" type="search" placeholder="Filtrer les titres…" aria-label="Filtrer les discussions à importer">
+            <button type="button" class="tb" id="chatImportAll">Tout cocher</button>
+          </div>
+          <div id="chatImportList"></div>
+          <div class="code-row"><p>Les originaux restent intacts.</p><button class="btn btn--primary" type="button" id="chatImportApply" disabled>Importer</button></div>
+        </div>
+      </dialog>
+      <div class="chat-rename" id="chatRenameBar" hidden>
+        <input id="chatRenameText" aria-label="Titre de la discussion" class="form-input" maxlength="100">
+        <button class="btn-sm" type="button" id="chatSaveTitle">Enregistrer</button>
+        <button class="tb" type="button" id="chatCancelTitle">Annuler</button>
+      </div>
+      <div class="chat-scroll" id="chatScroll">
+        <div class="chat-feed" id="chatFeed" role="log" aria-label="Messages"></div>
+      </div>
+      <div class="chat-bottom">
+        <div class="chat-panels">
+          <div id="projectBar" hidden>
+            <button type="button" class="tb" id="projectMemory" title="Consignes permanentes du projet">Mémoire</button>
+            <button type="button" class="tb" id="projectContext" title="Estimation et résumé de la discussion"><span id="projectGauge"></span><span id="projectEstimate">Contexte</span></button>
+            <button type="button" class="tb" id="projectChecks">Vérifications</button>
+            <button type="button" class="tb" id="projectCheckpoints" title="Comparer et restaurer les fichiers de cette discussion">Checkpoints</button>
+            <button type="button" class="tb" id="chatAlerts" aria-pressed="false" title="Notifications Windows en arrière-plan pour tous les profils">Alertes</button>
+            <button type="button" class="tb" id="projectGit" title="Changements, branches, commits, Pull et Push">Git</button>
+          </div>
+          <div id="teamBar" hidden>
+            <button type="button" class="btn-sm" id="teamManage" aria-haspopup="dialog">Équipe persistante</button>
+            <button type="button" class="btn-sm" id="teamArmed" hidden title="Annuler l’exécution du tableau"></button>
+            <div id="teamRecipients" aria-label="Destinataires de la demande"></div>
+            <button type="button" class="tb" id="teamBoard">Tableau de bord</button>
+          </div>
+          <div class="chat-warning" id="chatNotice" role="status" hidden></div>
+          <section id="chatPermission" aria-label="Demande de validation" hidden></section>
+          <div id="missionSettings" hidden>
+            <div><strong>Mission autonome</strong><small>Point automatique avant chaque étape</small></div>
+            <label>Étapes max.
+              <select id="missionSteps"><option>2</option><option selected>4</option><option>6</option><option>10</option><option>20</option><option>40</option><option>80</option></select>
+            </label>
+            <label>Durée max.
+              <select id="missionMinutes"><option value="5">5 min</option><option value="10" selected>10 min</option><option value="20">20 min</option><option value="30">30 min</option><option value="60">1 h</option><option value="120">2 h</option><option value="240">4 h</option></select>
+            </label>
+            <button type="button" class="btn-sm" id="missionMore">Objectif et budget</button>
+          </div>
+          <section id="chatQueue" aria-label="File d’attente de cette discussion" hidden>
+            <div class="queue-head">
+              <button type="button" class="tb" id="queueToggle" aria-expanded="true" aria-controls="queueRows"></button>
+              <span id="queueNext" role="status"></span>
+              <button type="button" class="tb" id="queuePause">Pause</button>
+              <button type="button" class="tb" id="queueClear">Vider</button>
+            </div>
+            <div id="queueReason" hidden></div>
+            <div id="queueRows"></div>
+          </section>
+          <div class="chat-key" id="chatKeyBar" hidden>
+            <p>L’API Anthropic est facturée séparément. La clé reste en mémoire pour ce profil. Pour utiliser Claude Pro sans clé, sélectionnez « Abonnement Claude » sous le message.</p>
+            <div class="code-row">
+              <input id="chatApiKey" autocomplete="off" type="password" maxlength="512" class="form-input" aria-label="Clé API Anthropic" placeholder="Clé API Anthropic · sk-ant-api…">
+              <button type="button" id="chatSaveKey" class="btn-sm">Utiliser la clé</button>
+            </div>
+          </div>
+          <div class="chat-attachments">
+            <div id="chatFiles" aria-label="Fichiers joints" hidden></div>
+            <div id="chatImages" class="chat-pictures" aria-label="Images jointes" aria-live="polite" hidden></div>
+            <div id="studioChips" hidden></div>
+          </div>
+        </div>
+        <div class="chat-box">
+          <div id="chatSuggestions" role="listbox" aria-label="Suggestions du chat" hidden></div>
+          <textarea id="chatPrompt" aria-label="Message" aria-controls="chatSuggestions" aria-autocomplete="list" maxlength="32000" placeholder="Décrivez votre demande…" rows="2"></textarea>
+          <button type="button" id="chatNext" aria-label="Insérer la suggestion dans le brouillon" aria-keyshortcuts="Tab" title="Insérer la suggestion avec Tab · Masquer avec Échap" hidden>Tab ↹</button>
+          <div class="chat-tools">
+            <div class="chat-settings">
+              <div class="chat-choices">
+                <select id="chatModel" aria-label="Modèle IA" title="Modèle de cette discussion" disabled>
+                  <option value="">Modèle · Auto</option>
+                </select>
+                <select id="chatEffort" aria-label="Niveau de raisonnement" title="Niveau de raisonnement de cette discussion" disabled>
+                  <option value="">Raisonnement · Auto</option>
+                </select>
+              </div>
+              <select id="chatAccess" aria-label="Accès au projet">
+                <option value="read">Lecture seule</option>
+                <option value="plan">Plan</option>
+                <option value="review">Revue de code</option>
+                <option value="edit">Modifications autorisées</option>
+                <option value="software">Logiciels locaux</option>
+                <option value="ask">Validation interactive</option>
+                <option value="mission">Autonome</option>
+                <option value="copies" hidden>Copies séparées</option>
+                <option value="autoTeam" hidden>Équipe auto</option>
+                <option value="persistent" hidden>Équipe · copies isolées</option>
+              </select>
+            </div>
+            <div class="chat-dispatch">
+              <button type="button" class="tb" id="chatFolder" data-code="chat-folder"><span class="ic" data-icon="folder-open"></span><span id="chatFolderName">Choisir un projet</span></button>
+              <div class="chat-actions">
+                <button type="button" class="tb" id="chatStop" title="Arrêter la réponse et suspendre les messages en attente" hidden>■ Arrêter</button>
+                <button type="button" class="btn-sm" id="chatSteer" title="Préciser la demande en cours · Ctrl + Entrée" hidden>Envoyer maintenant</button>
+                <button type="button" class="btn btn--primary" id="chatSend" aria-keyshortcuts="Enter" title="Envoyer avec Entrée" disabled>Envoyer ↑</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="chat-bottom-line">
+          <div class="chat-account">
+            <span id="chatProvider">Codex · connexion ChatGPT</span>
+            <select id="chatSource" aria-label="Mode de connexion Claude" hidden>
+              <option value="subscription">Abonnement Claude</option>
+              <option value="api">API Anthropic · payante</option>
+            </select>
+            <button type="button" class="tb" data-code="chat-auth" id="chatAuth">Vérifier le compte</button>
+            <button type="button" class="tb" id="chatKeyToggle" hidden>Clé API</button>
+          </div>
+          <div class="chat-shortcuts">
+            <input id="chatImageInput" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
+            <button type="button" class="tb" id="chatImageAttach" aria-label="Joindre des images" title="Joindre jusqu’à 4 images · PNG, JPEG, WebP · Coller avec Ctrl + V ou déposer dans le chat" disabled>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M4 19l5-5 3 3 5-6 4 5"/></svg><span>Images</span>
+            </button>
+            <button type="button" class="tb" id="chatAttach" aria-label="Joindre un fichier du projet" title="Joindre un fichier du projet">@<span>Fichiers</span></button>
+            <button type="button" class="tb" id="chatCommands" aria-label="Afficher les commandes du chat" title="Afficher les commandes du chat">/<span>Commandes</span></button>
+            <span>Maj + Entrée pour aller à la ligne</span>
+          </div>
+        </div>
+      </div>
+    </section>
+    <div id="codeDeck" class="code-deck">
+      <section class="code-panel" id="codePanel" aria-label="Configuration du profil"></section>
+      <section class="code-placeholder" id="codePlaceholder" hidden>
+        <span class="code-split-icon" aria-hidden="true"></span>
+        <h3>Deuxième session</h3>
+        <p>Ouvrez un autre profil dans un dossier distinct. Pour partager un projet avec Codex et Claude, utilisez Duo avant de démarrer.</p>
+        <button class="btn" data-code="add">Ajouter un profil</button>
+      </section>
+    </div>
+  </div>
+  <footer class="code-foot"><span class="ic" data-icon="shield"></span><span id="codeMessage" role="status" aria-live="polite"></span></footer>
+</dialog>
+
+<dialog id="projectDialog" class="chat-import project-dialog" aria-label="Projet et conversation">
+  <header class="code-row">
+    <div><h3 id="projectTitle">Projet</h3><small id="projectLocation"></small></div>
+    <button class="tb" type="button" id="projectClose">Fermer</button>
+  </header>
+  <nav class="project-tabs" aria-label="Outils du projet">
+    <button class="tb" data-project-tab="memory" type="button">Mémoire</button>
+    <button class="tb" data-project-tab="context" type="button">Contexte</button>
+    <button class="tb" data-project-tab="checks" type="button">Vérifications</button>
+    <button class="tb" data-project-tab="git" type="button">Git</button>
+  </nav>
+  <div id="projectStatus" aria-live="polite" hidden></div>
+  <section id="memoryPane" hidden>
+    <div class="code-row">
+      <strong>Consignes du projet</strong>
+      <label class="project-check"><input type="checkbox" id="memoryEnabled"> Activer pour ce projet</label>
+    </div>
+    <p>Ces consignes sont partagées avec les profils Codex et Claude Code qui utilisent ce projet, y compris leurs sous-agents. Vos notes privées restent séparées.</p>
+    <textarea id="memoryText" class="form-input" rows="10" maxlength="8000" aria-label="Consignes permanentes" placeholder="Par exemple, utiliser le français dans l’interface et lancer les tests après chaque modification."></textarea>
+    <div class="code-row project-note"><span>Stockage local chiffré · Évitez les secrets et les clés d’accès.</span><span id="memoryCount"></span></div>
+    <footer class="code-row">
+      <button type="button" class="tb" id="memoryClear">Effacer les consignes</button>
+      <button type="button" class="btn btn--primary" id="memorySave">Enregistrer la mémoire</button>
+    </footer>
+  </section>
+  <section id="contextPane" hidden>
+    <div class="code-row"><strong>Contexte de la discussion</strong><span id="contextCount"></span></div>
+    <progress id="contextProgress" max="100" value="0"></progress>
+    <p id="contextHelp"></p>
+    <div class="code-row context-prefs">
+      <label class="project-check"><input type="checkbox" id="contextAuto"> Résumé automatique</label>
+      <label>Seuil estimé <select id="contextLimit" class="form-input">
+        <option value="4000">4 000 jetons</option><option value="8000">8 000 jetons</option>
+        <option value="16000">16 000 jetons</option><option value="32000">32 000 jetons</option>
+        <option value="64000">64 000 jetons</option><option value="128000">128 000 jetons</option>
+      </select></label>
+      <button type="button" class="btn-sm" id="contextSave">Appliquer</button>
+    </div>
+    <p>Au seuil choisi, AI Manager extrait localement les points clés. Le prochain message ouvrira une session avec le résumé. L’historique complet restera ici.</p>
+    <div class="code-row"><strong id="summaryTitle">Résumé</strong><button class="btn-sm" type="button" id="summaryPreview">Préparer un résumé</button></div>
+    <textarea id="summaryText" class="form-input" rows="8" maxlength="6000" aria-label="Résumé de la discussion" placeholder="Le résumé pourra être relu et corrigé ici."></textarea>
+    <footer class="code-row">
+      <button id="summaryDismiss" type="button" class="tb">Annuler et désactiver</button>
+      <button id="summaryApply" type="button" class="btn btn--primary">Utiliser au prochain envoi</button>
+    </footer>
+  </section>
+  <section id="checksPane" hidden>
+    <p>Après chaque message en mode <strong>Modifications autorisées</strong> ou <strong>Équipe auto</strong>, vérifiez le travail avant de passer au message suivant.</p>
+    <div class="checks-group">
+      <strong>Tests automatiques</strong>
+      <div class="checks-options">
+        <label>Commande du projet
+          <select class="form-input" id="checksCommand"></select>
+        </label>
+        <label>Si les tests échouent
+          <select class="form-input" id="checksRetries">
+            <option value="0">Afficher les erreurs</option>
+            <option value="1">Corriger et relancer une fois</option>
+            <option value="2">Corriger et relancer deux fois</option>
+          </select>
+        </label>
+      </div>
+      <small>Les tests tournent sur ce PC, hors du bac à sable des agents. Utilisez un projet de confiance. Pour corriger, l’agent reçoit un extrait du journal et peut modifier les fichiers du projet.</small>
+    </div>
+    <div class="checks-group">
+      <label for="checksReviewer"><strong>Revue croisée</strong></label>
+      <select class="form-input" id="checksReviewer"></select>
+      <small id="checksOther"></small>
+    </div>
+    <p id="checksDetail"></p>
+    <small>Réglages propres à ce profil, cette source et ce projet jusqu’à la fermeture de l’application. Les appels supplémentaires utilisent les quotas des comptes concernés.</small>
+    <footer class="code-row">
+      <button type="button" class="tb" id="checksClear">Tout désactiver</button>
+      <button type="button" class="btn btn--primary" id="checksSave">Activer les vérifications</button>
+    </footer>
+  </section>
+  <div class="code-row" id="proposalProgress" hidden><span>Proposition en cours…</span><button class="btn-sm" id="proposalStop" type="button">Arrêter</button></div>
+  <section id="gitPane" hidden>
+    <div class="code-row git-head" id="gitHeading"><strong id="gitHead"></strong><button type="button" id="gitRefresh" class="btn-sm">Actualiser</button></div>
+    <div id="gitEmpty" hidden>
+      <p>Ce projet ne contient aucun dépôt Git. Initialisez-le pour suivre les fichiers et créer des commits locaux.</p>
+      <button id="gitInit" class="btn btn--primary" type="button">Initialiser Git</button>
+    </div>
+    <div id="gitRepo" hidden>
+      <div class="git-sync" id="gitMergeBar" hidden>
+        <strong id="gitMergeState"></strong>
+        <button id="gitNextConflict" type="button" class="btn-sm">Résoudre le suivant</button>
+        <button id="gitAbortMerge" type="button" class="btn-sm">Abandonner la fusion</button>
+      </div>
+      <div class="git-branches" id="gitBranchRow">
+        <select id="gitBranches" class="form-input" aria-label="Branches locales"></select>
+        <button id="gitSwitch" type="button" class="btn-sm">Changer</button>
+        <button id="gitMergeLocal" type="button" class="btn-sm">Fusionner</button>
+        <input id="gitName" class="form-input" placeholder="feature/galerie" maxlength="200" aria-label="Nom de la nouvelle branche">
+        <button id="gitCreate" type="button" class="btn-sm">Créer et activer</button>
+      </div>
+      <div class="git-sync" id="gitLinkRow" hidden>
+        <label for="gitAddress">Dépôt distant</label>
+        <input id="gitAddress" class="form-input" type="text" maxlength="1024" spellcheck="false" autocomplete="off" placeholder="Adresse HTTPS ou SSH du dépôt, sans jeton ni mot de passe">
+        <button id="gitLink" type="button" class="btn-sm">Relier origin</button>
+      </div>
+      <div class="git-sync" id="gitSyncRow" hidden>
+        <label for="gitRemote">Dépôt distant</label>
+        <select id="gitRemote" class="form-input" aria-label="Dépôt distant"></select>
+        <div class="git-tracking"><strong id="gitTarget"></strong><small id="gitTracking"></small></div>
+        <button id="gitMergeRemote" class="btn-sm" type="button" hidden>Fusionner…</button>
+        <button id="gitPull" class="btn-sm" type="button">↓ Pull</button>
+        <button id="gitPush" class="btn-sm" type="button">↑ Push</button>
+      </div>
+      <div class="git-grid">
+        <aside id="gitList"></aside>
+        <section>
+          <div class="code-row"><strong id="gitPath">Différences</strong><small id="gitStats"></small></div>
+          <div id="gitDiff" tabindex="0" aria-label="Différences Git"></div>
+        </section>
+      </div>
+      <div class="git-commit">
+        <input class="form-input" maxlength="4000" id="gitMessage" aria-label="Message du commit" placeholder="Décrire les changements dans l’index…">
+        <button type="button" class="btn btn--primary" id="gitCommit">Créer le commit</button>
+      </div>
+      <small id="gitHelp">Les commits restent locaux. Ajoutez les fichiers avec + et retirez-les de l’index avec −.</small>
+    </div>
+    <section id="gitResolver" hidden aria-labelledby="conflictFile">
+      <div class="code-row conflict-heading">
+        <button type="button" class="tb" id="conflictBack">← Dépôt</button>
+        <strong id="conflictFile"></strong>
+        <span id="conflictProgress" aria-live="polite"></span>
+        <button type="button" id="conflictPrev" aria-label="Conflit précédent" class="btn-sm">‹</button>
+        <button type="button" id="conflictNext" aria-label="Conflit suivant" class="btn-sm">›</button>
+      </div>
+      <div class="conflict-sides">
+        <section>
+          <div class="code-row"><strong id="conflictOursLabel">Version actuelle</strong><button class="btn-sm" type="button" id="conflictOurs">Garder</button></div>
+          <pre id="conflictLeft" tabindex="0"></pre>
+        </section>
+        <section>
+          <div class="code-row"><strong id="conflictTheirsLabel">Version entrante</strong><button class="btn-sm" type="button" id="conflictTheirs">Garder</button></div>
+          <pre id="conflictRight" tabindex="0"></pre>
+        </section>
+      </div>
+      <div class="code-row conflict-tools">
+        <label class="project-check"><input type="checkbox" id="conflictWhole"> Fichier entier</label>
+        <button class="btn-sm" type="button" id="conflictBoth">Garder les deux</button>
+        <button class="btn-sm" type="button" id="conflictSuggest">Proposer avec l’IA</button>
+        <button class="tb" type="button" id="conflictUndo">Annuler le choix</button>
+        <button class="tb" type="button" id="conflictReset">Recommencer</button>
+      </div>
+      <details id="conflictBase"><summary>Ancêtre commun</summary><pre id="conflictAncestor"></pre></details>
+      <div class="code-row conflict-result"><label for="conflictResult">Résultat de la fusion</label><small id="conflictInfo"></small></div>
+      <textarea class="form-input" id="conflictResult" aria-label="Résultat modifiable" wrap="off" spellcheck="false"></textarea>
+      <footer class="code-row">
+        <small id="conflictHint"></small>
+        <button type="button" class="btn btn--primary" id="conflictSave">Marquer comme résolu</button>
+      </footer>
+    </section>
+  </section>
+</dialog>
+<dialog id="branchCompare" class="chat-import" aria-labelledby="branchCompareTitle">
+  <div class="code-row">
+    <h3 id="branchCompareTitle">Comparer les réponses</h3>
+    <button class="tb" type="button" id="compareClose">Fermer</button>
+  </div>
+  <div id="branchColumns"></div>
+</dialog>
+<dialog id="branchDialog" class="chat-import" aria-labelledby="branchTitle">
+  <div class="code-row">
+    <h3 id="branchTitle">Créer une branche</h3>
+    <button class="tb" type="button" id="branchClose">Fermer</button>
+  </div>
+  <p id="branchOrigin"></p>
+  <blockquote id="branchQuestion"></blockquote>
+  <label for="branchName">Nom de la nouvelle discussion</label>
+  <input type="text" class="form-input" id="branchName" maxlength="100">
+  <label class="branch-option" id="branchOption"><input type="checkbox" id="branchNative"> Reprendre le contexte de la session dans une nouvelle branche</label>
+  <p id="branchExplanation"></p>
+  <p id="branchError" role="alert" hidden></p>
+  <div class="code-row branch-foot">
+    <small>Aucun envoi avant votre validation.</small>
+    <button type="button" class="btn btn--primary" id="branchCreate">Ouvrir le brouillon</button>
+  </div>
+</dialog>
+<dialog id="queueEditDialog" class="chat-import" aria-labelledby="queueEditTitle">
+  <h3 id="queueEditTitle">Modifier le message en attente</h3>
+  <textarea class="form-input" id="queueText" aria-label="Nouvelle instruction" maxlength="32000" rows="6"></textarea>
+  <p id="queueEditInfo"></p>
+  <div class="code-row">
+    <button type="button" id="queueCancel" class="tb">Annuler</button>
+    <button type="button" id="queueSave" class="btn btn--primary">Enregistrer</button>
+  </div>
+</dialog>
+<dialog id="goalDialog" class="chat-import goal-dialog" aria-labelledby="goalTitle">
+  <header class="code-row"><h3 id="goalTitle">Objectif de la mission</h3><button type="button" class="tb" id="goalClose">Fermer</button></header>
+  <label for="goalCriteria">Critères de réussite</label>
+  <textarea id="goalCriteria" maxlength="600" rows="4" placeholder="Par exemple, la scène se rouvre, le rendu est visible et les tests passent."></textarea>
+  <label for="goalBudget">Seuil de jetons des étapes principales</label>
+  <select id="goalBudget"><option value="0">Limiter par étapes et durée</option><option value="25000">25 000</option><option value="50000">50 000</option><option value="100000">100 000</option><option value="250000">250 000</option><option value="500000">500 000</option></select>
+  <small>Vérifié après chaque réponse, avec dépassement possible. Sans compteur fourni, la mission s’arrête si un seuil est actif. Les questions et les appels de vérification sont en supplément.</small>
+  <label><input id="goalTests" type="checkbox"> Tester avant chaque étape suivante</label>
+  <small>Choisissez une commande dans Vérifications. Un échec suspend la progression.</small>
+  <label><input id="goalLocal" type="checkbox"> Utiliser les logiciels locaux du projet</label>
+  <small>Chaque lancement reste soumis à confirmation. Laissez AI Manager ouvert pendant la mission.</small>
+  <footer class="code-row"><button type="button" class="tb" id="goalReset">Réinitialiser</button><button type="button" class="btn-sm" id="goalApply">Appliquer au prochain envoi</button></footer>
+</dialog>
+<dialog class="chat-import goal-dialog" id="asideDialog" aria-labelledby="asideTitle">
+  <header class="code-row"><h3 id="asideTitle">Question de suivi</h3><button type="button" class="tb" id="asideClose">Fermer</button></header>
+  <small>Réponse séparée en lecture seule à partir des derniers rapports. Jusqu’à trois appels supplémentaires par mission. Cet échange reste temporaire.</small>
+  <div id="asideLog" role="status"></div>
+  <textarea id="asideText" maxlength="1200" rows="3" placeholder="Quels points restent à vérifier ?" aria-label="Question de suivi"></textarea>
+  <button type="button" class="btn-sm" id="asideSend">Interroger le modèle</button>
+</dialog>
+<dialog id="blendDialog" class="chat-import crew-dialog" aria-labelledby="blendTitle">
+  <header class="code-row"><span class="crew-mark" aria-hidden="true"></span><h3 id="blendTitle">Blender Studio</h3>
+    <div class="topbar-spacer"></div><button id="blendRefresh" class="btn-sm" type="button">Actualiser</button>
+    <button id="blendClose" class="tb" type="button">Fermer</button></header>
+  <small id="blendProject"></small>
+  <p id="blendState" role="status"></p>
+  <div id="blendLink" class="crew-box">
+    <h4>Relier une scène</h4>
+    <label><input id="blendShared" type="checkbox"> Partager avec les agents de ce profil</label>
+    <small>Enregistrez Blender dans Logiciels locaux et activez son partage pour les équipes. Pour autoriser les actions sur la scène, ouvrez Équipe persistante → Modifications dans Blender Studio ou choisissez la durée lors de la première demande.</small>
+    <div class="code-row"><input type="text" maxlength="240" id="blendScene" aria-label="Scène relative au projet" placeholder="Scène du projet, par exemple models/camion.blend (facultatif)">
+      <button class="btn-sm" id="blendStart" type="button">Ouvrir Blender</button>
+      <button class="btn-sm" id="blendAttach" type="button">Relier Blender déjà ouvert</button></div>
+  </div>
+  <section id="blendGuide" class="crew-box" hidden><h4>Dans Blender</h4>
+    <p>Dans Scripting → Text Editor, ouvrez ce script avec Alt + O puis exécutez-le avec Alt + P. Un lien correspond à une seule instance.</p>
+    <input id="blendScript" type="text" readonly aria-label="Chemin du script de connexion">
+  </section>
+  <div id="blendConnected" class="code-row" hidden><span id="blendScope"></span>
+    <label><input id="blendLive" type="checkbox" checked> Suivre les actions des agents</label>
+    <button type="button" class="btn-sm" id="blendDetach">Déconnecter</button></div>
+  <div id="blendTools" hidden>
+    <div class="blend-grid">
+      <section class="crew-box"><h4>Objets de la scène</h4>
+        <select id="blendObjects" size="7" aria-label="Objets"></select><small id="blendDescription"></small>
+      </section>
+      <section class="crew-box"><h4>Transformation</h4>
+        <div class="code-row"><input type="text" id="blendName" maxlength="60" aria-label="Nom de l’objet" placeholder="Nom du nouvel objet">
+          <select id="blendShape" aria-label="Primitive"><option value="">Objet sélectionné</option><option value="cube">Cube</option><option value="sphere">Sphère</option><option value="cylinder">Cylindre</option><option value="plane">Plan</option></select></div>
+        <div id="blendXYZ"></div>
+        <div class="code-row"><label><input id="blendUseColor" type="checkbox"> Matériau</label><input id="blendColor" type="color" value="#09a6b0" aria-label="Couleur du matériau">
+          <button type="button" class="btn-sm" id="blendApply">Appliquer</button></div>
+        <small>Une version de la scène est enregistrée avant chaque modification.</small>
+      </section>
+    </div>
+    <div class="code-row"><button type="button" class="btn-sm" id="blendRender">Rendu rapide</button>
+      <button type="button" class="btn-sm" id="blendSave">Nouvelle version .blend</button>
+      <button type="button" class="btn-sm" id="blendExport">Exporter en GLB</button></div>
+    <small>Avec le mode Logiciels locaux ou une équipe autorisée, demandez à votre agent d’utiliser Blender Studio. Les versions restent séparées du projet et de ses copies.</small>
+  </div>
+  <div id="blendCompare" class="blend-grid"></div>
+  <div class="code-row"><h4>Versions et rendus</h4><div class="topbar-spacer"></div><button type="button" class="btn-sm" id="blendFolder">Ouvrir le dossier</button></div>
+  <div id="blendVersions"></div>
+</dialog>
+<dialog id="softwareDialog" class="chat-import" aria-labelledby="softwareTitle">
+  <header class="code-row">
+    <div><h3 id="softwareTitle">Logiciels locaux</h3><div id="softwareProject"></div></div>
+    <div class="topbar-spacer"></div><button type="button" class="tb" id="softwareClose">Fermer</button>
+  </header>
+  <p>Les agents travaillent dans leurs copies. Pour chaque mission multi-comptes, vous pouvez choisir les logiciels partagés à autoriser sans nouvelle demande.</p>
+  <div class="code-row software-toolbar">
+    <button class="btn-sm" id="softwareAdd" type="button">+ Ajouter un exécutable</button>
+    <button class="btn-sm" id="softwareBlender" type="button">Blender Studio</button>
+    <button class="tb" id="softwareScan" type="button"><span class="ic" data-icon="rotate"></span> Détecter</button>
+    <div class="topbar-spacer"></div><span id="softwareCount"></span>
+  </div>
+  <div id="softwareList"></div>
+  <div id="softwareInfo" role="status"></div>
+  <footer class="code-row">
+    <div>Dans le chat, choisissez « Logiciels locaux » pour un envoi. En équipe, seuls les logiciels partagés sont accessibles.</div>
+    <button class="btn btn--primary" id="softwareSave" type="button" disabled>Enregistrer</button>
+  </footer>
+</dialog>
+<dialog id="chatImageDialog" class="chat-import" aria-labelledby="chatImageTitle">
+  <div class="code-row"><strong id="chatImageTitle"></strong><button type="button" class="tb" id="chatImageClose">Fermer</button></div>
+  <div id="chatImageView"></div>
+</dialog>
+<dialog id="revisionDialog" class="chat-import revision-dialog" aria-labelledby="revisionTitle">
+  <div class="code-row revision-head">
+    <div><h3 id="revisionTitle">Checkpoints du projet</h3><small id="revisionOwner"></small></div>
+    <button id="revisionClose" class="tb" type="button">Fermer</button>
+  </div>
+  <label class="revision-pick">Point de restauration<select id="revisionTurn" class="form-input"></select></label>
+  <div class="revision-grid">
+    <aside><div id="revisionTotal"></div><div id="revisionFiles"></div></aside>
+    <section>
+      <div class="code-row revision-file"><strong id="revisionName"></strong><span id="revisionStats"></span></div>
+      <div id="revisionLines" tabindex="0" aria-label="Comparaison des lignes"></div>
+    </section>
+  </div>
+  <p id="revisionHint"></p>
+  <footer class="code-row">
+    <span id="revisionStatus" role="status"></span>
+    <button type="button" class="btn-sm" id="revisionRefresh">Actualiser</button>
+    <button type="button" class="btn-sm" id="revisionBlocks" hidden>Appliquer les blocs</button>
+    <button type="button" class="btn-sm" id="revisionBatch" hidden>Restaurer le point</button>
+    <button type="button" class="btn btn--primary" id="revisionApply">Annuler ce fichier</button>
+  </footer>
+</dialog>
+<dialog id="careDialog" class="chat-import crew-dialog" aria-labelledby="careTitle">
+  <header class="code-row"><h3 id="careTitle">Projet et reprise</h3><div class="topbar-spacer"></div><button id="careClose" class="tb" type="button">Fermer</button></header>
+  <small id="carePath"></small>
+  <nav class="code-row" aria-label="Gestion du projet">
+    <button id="careInfo" class="tb" type="button">Diagnostic</button>
+    <button id="careBackups" class="tb" type="button">Sauvegardes</button>
+  </nav>
+  <div id="careControls" class="code-row"><label for="careCount">Estimer l’espace pour</label>
+    <select id="careCount"><option value="1">1 copie</option><option value="2">2 copies · Duo</option><option value="3">3 copies</option><option value="4">4 copies</option></select>
+    <button id="careRefresh" class="btn-sm" type="button">Actualiser</button>
+  </div>
+  <p id="careMessage" role="status"></p><div id="careContent"></div>
+</dialog>
+<dialog id="accessDialog" class="chat-import crew-dialog" aria-labelledby="accessTitle">
+  <header class="code-row">
+    <span class="crew-mark" aria-hidden="true"></span><h3 id="accessTitle">Autorisations de l’équipe</h3>
+    <span class="topbar-spacer"></span><button type="button" class="tb" id="accessClose">Annuler</button>
+  </header>
+  <div id="accessBody">
+    <small id="accessContext"></small>
+    <div id="accessViews" class="code-row" hidden>
+      <button id="accessOverview" class="btn-sm" type="button" aria-pressed="true">Vue d’ensemble</button>
+      <button id="accessFine" class="btn-sm" type="button" aria-pressed="false">Accords individuels et accès pour un tour</button>
+    </div>
+    <p id="accessNotice" role="status" hidden></p>
+    <fieldset id="accessChoices">
+      <legend>Pour toute la conversation</legend>
+      <label class="access-check">
+        <input type="checkbox" id="accessProject">
+        <span><strong>Modifications du projet</strong><small>Envoyer sans confirmation lorsque tous les accès nécessaires sont autorisés. Les changements sans conflit sont intégrés après sauvegarde.</small></span>
+      </label>
+      <label class="access-check">
+        <input type="checkbox" id="accessAttachments">
+        <span><strong>Pièces jointes</strong><small>Transmettre aux modèles les fichiers @, images et captures ajoutés à vos messages, y compris ceux en file.</small></span>
+      </label>
+      <label class="access-check">
+        <input type="checkbox" id="accessHooks">
+        <span><strong>Hooks du projet</strong><small id="accessHookNames"></small></span>
+      </label>
+      <label class="access-check">
+        <input type="checkbox" id="accessChecks" aria-controls="accessCheckOptions">
+        <span><strong>Vérifications automatiques</strong><small>Exécuter les tests ou la revue sélectionnés après les fusions réussies, dès le premier tour.</small></span>
+      </label>
+      <div id="accessCheckOptions" hidden>
+        <div class="access-settings">
+          <label>Commande de test<select id="accessRunner"></select></label>
+          <label>Corrections par l’IA<select id="accessRetries">
+            <option value="0">Aucune</option><option value="1">1 maximum</option><option value="2">2 maximum</option>
+          </select></label>
+          <label>Revue croisée<select id="accessReviewer"></select></label>
+        </div>
+        <small id="accessCheckHint" role="status"></small>
+      </div>
+      <small id="accessProjectHint" hidden>Sans accord sur les modifications du projet, chaque envoi reste à confirmer.</small>
+      <div class="access-scene">
+        <label class="access-check"><input type="checkbox" id="accessStudio">
+          <span><strong>Scène Blender Studio</strong><small id="accessScene"></small></span>
+        </label>
+        <button type="button" id="accessConnect" class="btn-sm">Relier Blender</button>
+      </div>
+      <label id="accessSaved" class="access-check" hidden><input type="checkbox" id="accessKeep"><span id="accessKeepLabel"></span></label>
+      <div class="code-row"><h4>Logiciels locaux et scripts</h4><span class="topbar-spacer"></span>
+        <button type="button" id="accessCatalog" class="btn-sm">Gérer les logiciels</button></div>
+      <div id="accessList"></div>
+      <small>« Scripts seuls » inclut les scripts créés ou modifiés ensuite. L’accès complet au logiciel inclut ses scripts. Les programmes ont vos droits Windows et peuvent accéder au réseau et aux fichiers hors du projet.</small>
+    </fieldset>
+    <small id="accessScope"></small>
+    <section id="teamDetail" hidden>
+      <small id="accessFineStatus" role="status">Les changements individuels sont appliqués dès leur validation.</small>
+    <section class="crew-box" id="teamEdits" aria-labelledby="teamEditsTitle">
+      <div class="code-row">
+        <strong id="teamEditsTitle">Modifications du projet</strong>
+        <span id="teamEditsState"></span>
+        <button type="button" class="btn-sm" id="teamEditsToggle" aria-describedby="teamEditsHint">Autoriser pour ce fil</button>
+      </div>
+      <small id="teamEditsHint"></small>
+    </section>
+    <section class="crew-box" id="teamStudio" aria-labelledby="teamStudioTitle">
+      <div class="code-row">
+        <strong id="teamStudioTitle">Modifications dans Blender Studio</strong>
+        <span id="teamStudioState"></span>
+        <button type="button" class="btn-sm" id="teamStudioToggle" aria-describedby="teamStudioHint">Autoriser pour ce fil</button>
+      </div>
+      <small id="teamStudioHint"></small>
+      <button type="button" class="tb" id="teamStudioForget" hidden>Retirer l’accord mémorisé</button>
+    </section>
+    <details class="crew-box" id="teamScripts">
+      <summary>Scripts externes · <span id="teamScriptCount"></span></summary>
+      <small>Cochez les installations autorisées à exécuter tous les scripts du fil, y compris ceux créés ou modifiés par les agents. Pour un seul script, choisissez « Ce script pour le fil » à sa première exécution.</small>
+      <div id="teamScriptList" role="group" aria-label="Scripts de la conversation"></div>
+      <div class="code-row">
+        <button id="teamScriptSave" class="btn-sm" type="button" disabled>Autoriser la sélection pour ce fil</button>
+        <button id="teamScriptRevoke" class="btn-sm" type="button" hidden>Retirer les accords de scripts</button>
+      </div>
+      <small>Les scripts s’exécutent avec vos droits Windows. Le retrait prend effet au prochain lancement. Un logiciel déjà autorisé pour le fil couvre aussi ses scripts.</small>
+    </details>
+    <details class="crew-box" id="teamPrograms" hidden>
+      <summary>Logiciels locaux · <span id="teamGrantCount"></span></summary>
+      <small>Les logiciels cochés et leurs scripts pourront être lancés par toute l’équipe dans ce fil, même après redémarrage. Retirer un accès bloque les prochains lancements automatiques, sans arrêter ceux en cours.</small>
+      <div id="teamGrantList" role="group" aria-label="Autorisations pour toute la conversation"></div>
+      <div class="code-row">
+        <button type="button" class="btn-sm" id="teamGrantSave" disabled>Appliquer à la conversation</button>
+        <button type="button" class="btn-sm" id="teamGrantRevoke">Révoquer les logiciels</button>
+      </div>
+      <details id="teamOneTurn"><summary>Pour le prochain tour seulement</summary>
+        <small>Cochez les logiciels supplémentaires, puis choisissez « Pour ce tour » lors de l’envoi.</small>
+        <div id="teamProgramList"></div>
+      </details>
+      <button type="button" class="tb" id="teamSoftware">Gérer les logiciels du projet</button>
+    </details>
+    </section>
+  </div>
+  <footer class="code-row">
+    <button type="button" class="tb" id="accessReset">Tout remettre sur demande</button>
+    <span class="topbar-spacer"></span>
+    <button type="button" class="btn btn--primary" id="accessApply">Garder ces choix</button>
+  </footer>
+</dialog>
+<dialog id="teamDialog" class="chat-import crew-dialog" aria-labelledby="teamTitle">
+  <div class="code-row"><span class="crew-mark" aria-hidden="true"></span><h3 id="teamTitle">Équipe persistante</h3>
+    <div class="topbar-spacer"></div><button type="button" id="teamBlender" class="btn-sm">Blender Studio</button><button type="button" id="teamClose" class="tb">Fermer</button></div>
+  <p>Sans mention, le coordinateur répartit le travail. Utilisez @Coordination pour une réponse en lecture seule ou @Tous pour solliciter les participants disponibles.</p>
+  <div id="teamStatus" role="status" hidden></div>
+  <div id="teamAccessRow" class="access-row"><div><strong>Autorisations de l’équipe</strong><small id="teamAccessCount"></small></div>
+    <button id="teamAccess" class="btn-sm" type="button">Gérer les autorisations</button></div>
+  <details class="crew-box" id="teamWork">
+    <summary>Tâches et décisions · <span id="teamWorkCount"></span></summary>
+    <small>Le plan et les décisions sont partagés à chaque tour. Les notes épinglées ne sont envoyées qu’au membre choisi. Les rapports peuvent être partagés avec l’équipe.</small>
+    <div class="code-row">
+      <button type="button" class="btn-sm" id="teamDesign">Proposer un plan depuis le chat</button>
+      <button type="button" class="btn-sm" id="teamImport" hidden>Ajouter la proposition</button>
+    </div>
+    <div id="teamWorkBody"></div>
+    <div class="code-row">
+      <label for="teamWaves">Exécuter le tableau</label>
+      <select id="teamWaves"><option value="1">1 lot · validation manuelle</option><option value="2">2 lots maximum</option><option value="3">3 lots maximum</option><option value="6">6 lots maximum</option></select>
+      <button type="button" id="teamPrepare" class="btn-sm">Préparer dans le chat</button>
+    </div>
+    <label><input id="teamRebalance" type="checkbox"> Réaffecter les tâches des membres indisponibles</label>
+    <small>En mode automatique, l’équipe privilégie les spécialités et les quotas disponibles. À partir de deux lots, une fusion réussie sans conflit et les vérifications choisies valident les tâches du lot. Les tâches débloquées peuvent démarrer ensuite. Les lignes Coordination restent manuelles.</small>
+  </details>
+  <details class="crew-box" id="teamRoster"><summary>Modifier les participants</summary>
+    <small>Le nouveau membre recevra le contexte commun. Toute modification de l’équipe retire les autorisations du fil pour le projet, les logiciels, les scripts et la scène Blender.</small>
+    <div class="code-row"><select id="teamCandidate" aria-label="Profil à ajouter"></select>
+      <input id="teamSpecialty" type="text" maxlength="180" placeholder="Spécialité, par exemple Blender" aria-label="Spécialité">
+      <button id="teamJoin" class="btn-sm" type="button">Ajouter</button></div>
+    <div id="teamLeave" class="code-row"></div>
+  </details>
+  <div id="teamList"></div>
+  <details class="crew-box"><summary>Mémoire collective</summary><div id="teamShared"></div></details>
+  <small>Chaque tour utilise de nouvelles copies du projet. Gérez les accords pour les pièces jointes, les hooks, les vérifications et les logiciels dans les autorisations de l’équipe.</small>
+</dialog>
+<dialog id="crewDialog" class="chat-import crew-dialog" aria-labelledby="crewTitle">
+  <header class="code-row">
+    <span class="crew-mark" aria-hidden="true"></span><h3 id="crewTitle">Agents multi-comptes</h3>
+    <div class="topbar-spacer"></div><button type="button" id="crewClose" class="tb">Fermer</button>
+  </header>
+  <nav class="code-row" aria-label="Orchestration">
+    <button type="button" id="crewCompose" class="tb">Nouvelle mission</button>
+    <button type="button" id="crewMonitor" class="tb">Tableau de bord</button>
+  </nav>
+  <p id="crewNotice" role="status" hidden></p>
+  <form id="crewForm" hidden>
+    <div class="team-choice" role="group" aria-label="Durée de l’équipe">
+      <label><input type="radio" name="crewMode" id="crewOnce" checked>Mission ponctuelle</label>
+      <label><input type="radio" name="crewMode" id="crewPersistent">Équipe persistante</label>
+      <small id="teamHelp">Un objectif et un bilan dans un nouveau fil.</small>
+    </div>
+    <div class="crew-layout">
+      <section>
+        <div class="code-row"><h4>Coordination</h4><div class="topbar-spacer"></div><button type="button" id="crewInspect" class="btn-sm">Diagnostic</button><button type="button" id="crewSoftware" class="btn-sm">Logiciels locaux</button></div>
+        <div id="crewLeader" class="crew-box"></div>
+        <div id="crewSoftwareStatus" role="status" hidden></div>
+        <div id="crewAccessRow" class="access-row" hidden>
+          <div><strong>Autorisations du fil</strong><small id="crewAccessCount"></small></div>
+          <button type="button" class="btn-sm" id="crewAccess">Choisir les accès</button>
+        </div>
+        <label for="crewGoal">Objectif commun</label>
+        <textarea id="crewGoal" class="form-input" required maxlength="8000" rows="4" placeholder="Ajoute une galerie responsive, son API et les tests associés."></textarea>
+        <label class="crew-option"><input id="crewTrees" type="checkbox"> Utiliser les Git Worktrees</label>
+        <div class="crew-adaptive">
+          <label class="crew-option"><input id="crewLive" type="checkbox" checked> Coordination en direct</label>
+          <small>Les agents échangent pendant le travail. Le coordinateur peut revoir le plan deux fois. Chaque agent peut reprendre sa copie une fois si un message arrive tard.</small>
+        </div>
+        <p>Chaque agent travaille dans une copie séparée. Les changements sans conflit sont intégrés automatiquement après sauvegarde.</p>
+      </section>
+      <section>
+        <div class="code-row"><h4>Participants</h4><div class="topbar-spacer"></div><span id="crewTotal"></span></div>
+        <p>Choisissez jusqu’à quatre autres profils. Vous pouvez suggérer un domaine à chacun ou laisser le coordinateur répartir le travail.</p>
+        <div id="crewPeople"></div>
+        <section id="crewGrants" class="crew-box" aria-labelledby="crewGrantTitle" hidden>
+          <div class="code-row"><h4 id="crewGrantTitle">Autoriser pour cette mission</h4><span id="crewGrantCount" aria-live="polite"></span></div>
+          <small id="crewGrantHint">Tous les agents pourront lancer les logiciels cochés sans nouvelle demande. Vous validerez chaque lancement des autres logiciels.</small>
+          <div id="crewGrantList" role="group" aria-labelledby="crewGrantTitle" aria-describedby="crewGrantHint"></div>
+        </section>
+      </section>
+    </div>
+    <footer class="code-row">
+      <div><strong id="crewCost"></strong><small>La demande, la mémoire du projet et les notes sont partagées. Chaque profil utilise son abonnement.</small></div>
+      <button id="crewStart" type="submit" class="btn btn--primary" disabled>Lancer la mission</button>
+    </footer>
+  </form>
+  <section id="crewBoard" hidden>
+    <div class="code-row crew-picker">
+      <select class="form-input" id="crewSelect" aria-label="Mission à afficher"></select>
+      <select id="crewTurn" aria-label="Tour de l’équipe" hidden></select>
+      <button class="btn-sm" id="crewReload" type="button">Actualiser</button>
+    </div>
+    <div id="crewEmpty" hidden>Aucune mission pour ce profil. Lancez une mission pour suivre les agents et leurs échanges.</div>
+    <section id="crewResult" hidden>
+      <div class="crew-goal"><div><h4 id="crewQuestion"></h4><span id="crewStage" role="status"></span></div><strong id="crewClock"></strong></div>
+      <ol id="crewSteps"><li>Répartition</li><li>Concertation</li><li>Travail</li><li>Intégration</li><li>Bilan</li></ol>
+      <div class="crew-layout">
+        <section><div class="code-row crew-subhead"><h4>Activité par profil</h4><span id="crewReviewCount"></span></div><div id="crewCards"></div></section>
+        <section>
+          <h4 id="crewLogTitle">Échanges de la mission</h4>
+          <div class="code-row crew-subhead" id="crewTabs" hidden>
+            <button type="button" class="tb" id="crewFeedTab">En direct</button>
+            <button type="button" class="tb" id="crewPlanTab">Plan et rapports</button>
+          </div>
+          <div id="crewStream" hidden></div>
+          <div id="crewMessages"></div>
+        </section>
+      </div>
+      <footer class="code-row"><span id="crewOutcome"></span><div class="topbar-spacer"></div>
+        <button type="button" id="crewRetry" class="btn-sm" hidden>Reprendre la demande</button>
+        <button type="button" id="crewStop" class="btn-sm">Arrêter la mission</button>
+        <button type="button" id="crewChat" class="btn btn--primary">Ouvrir le chat</button>
+      </footer>
+    </section>
+  </section>
+</dialog>
+<dialog id="studioDialog" class="chat-import studio-dialog" aria-labelledby="studioTitle">
+  <header class="code-row">
+    <div><h3 id="studioTitle">Outils et agents</h3><div id="studioOwner"></div></div>
+    <button type="button" id="studioSoftware" class="btn-sm">Logiciels locaux</button>
+    <button class="tb" type="button" id="studioClose">Fermer</button>
+  </header>
+  <div class="studio-tabs">
+    <button type="button" data-studio="mcp">Outils MCP</button>
+    <button type="button" data-studio="agents">Sous-agents</button>
+    <button type="button" data-studio="skills">Skills</button>
+    <button type="button" data-studio="hooks">Hooks</button>
+    <button type="button" data-studio="automations">Automatisations</button>
+  </div>
+  <p id="studioStatus" role="status" hidden></p>
+  <section id="studioRules" hidden>
+    <div class="code-row rule-head">
+      <h4 id="ruleTitle"></h4>
+      <button class="btn-sm" id="ruleImport" type="button">Importer SKILL.md</button>
+      <input id="ruleFile" type="file" accept=".md,text/markdown" hidden>
+      <button class="btn btn--primary" id="ruleNew" type="button"></button>
+    </div>
+    <p id="ruleHelp"></p>
+    <div id="ruleList"></div>
+    <form id="ruleForm" hidden>
+      <div class="rule-grid">
+        <label><span id="ruleNameLabel"></span><input class="form-input" id="ruleName" required autocomplete="off"></label>
+        <label>Utilisable avec<select id="ruleTool" class="form-input">
+          <option value="both">Codex et Claude Code</option><option value="codex">Codex</option><option value="claude">Claude Code</option>
+        </select></label>
+        <label id="ruleScopeLabel">Portée<select id="ruleScope" class="form-input"><option value="project">Ce projet</option><option value="global">Tous les projets</option></select></label>
+      </div>
+      <div id="skillFields">
+        <label>Description<input class="form-input" id="skillDescription" maxlength="200" placeholder="Indication affichée dans le menu /"></label>
+        <label>Instructions<textarea class="form-input" id="skillText" rows="7" maxlength="12000" placeholder="Vérifie l’affichage mobile de $ARGUMENTS et propose des corrections."></textarea></label>
+        <div class="code-row"><small>Le texte après la commande remplace <code>$ARGUMENTS</code> ou est ajouté à la fin.</small>
+          <button type="button" id="skillArg" class="btn-sm">+ $ARGUMENTS</button></div>
+        <small id="skillExample"></small>
+      </div>
+      <div id="hookFields" hidden>
+        <div class="rule-grid">
+          <label>Déclencheur<select id="hookEvent" class="form-input"></select></label>
+          <label>Exécution<select id="hookRunner" class="form-input"><option value="npm">Script npm</option><option value="node">Fichier Node.js</option></select></label>
+        </div>
+        <label id="hookNpmLabel">Script de package.json<select id="hookScript" class="form-input"></select></label>
+        <label id="hookNodeLabel">Chemin relatif au projet<input class="form-input" id="hookFile" maxlength="480" placeholder="scripts/verifier.cjs"></label>
+        <p id="hookHint"></p>
+      </div>
+      <div class="code-row rule-actions">
+        <label><input id="ruleEnabled" type="checkbox" checked> Activer</label>
+        <button type="button" class="btn-sm" id="ruleCancel">Annuler</button>
+        <button type="submit" class="btn btn--primary" id="ruleSave">Enregistrer</button>
+      </div>
+    </form>
+    <p id="ruleStatus" role="status" hidden></p>
+  </section>
+  <section id="studioMcp">
+    <h4>Serveurs du profil</h4>
+    <p>Choisissez les outils accessibles pour le prochain message. Vous confirmerez chaque appel et ses paramètres.</p>
+    <div id="studioServers"></div>
+    <form class="studio-form" id="studioServerForm">
+      <label>Nom du serveur<input class="form-input" id="studioServerName" required maxlength="60" placeholder="Documentation"></label>
+      <label>Adresse MCP<input class="form-input" id="studioServerUrl" type="url" required maxlength="512" placeholder="https://exemple.fr/mcp"></label>
+      <button type="submit" class="btn">Connecter</button>
+    </form>
+    <p class="studio-hint">Serveurs Streamable HTTP sans authentification. HTTPS ou adresse locale. Aucun mot de passe ni jeton dans le lien.</p>
+  </section>
+  <section id="studioAgents" hidden>
+      <h4>Travail en parallèle</h4>
+      <label class="studio-check studio-write">
+        <input type="checkbox" id="studioAutoTeam">
+        <span><strong>Équipe auto</strong><small>Confier la répartition des missions et l’intégration des fichiers à l’agent principal.</small></span>
+      </label>
+      <div id="studioAutoInfo" hidden>
+        <ol>
+          <li><strong>Répartition</strong><small>L’agent principal choisit un à trois sous-agents et leur donne une mission.</small></li>
+          <li><strong>Travail en parallèle</strong><small>Chaque sous-agent travaille sur une copie locale du même projet.</small></li>
+          <li><strong>Intégration automatique</strong><small>Les ajouts, modifications et suppressions sans conflit sont appliqués au projet. Les fichiers remplacés ou supprimés sont sauvegardés.</small></li>
+        </ol>
+        <p>Les blocs indépendants sont réunis. Vous choisissez la version à garder pour les conflits restants.</p>
+      </div>
+      <label id="studioManual" class="studio-check studio-write">
+        <input type="checkbox" id="studioCopies">
+        <span><strong>Modifier des copies séparées</strong><small id="studioCopyInfo"></small></span>
+      </label>
+    <label class="studio-check" id="studioTreesOption" hidden>
+      <input type="checkbox" id="studioTrees"><span><strong>Git Worktrees</strong><small>Une branche locale par sous-agent. Le dépôt et son historique sont partagés. Les branches et les dossiers sont conservés.</small></span>
+    </label>
+    <div id="studioRoles"></div>
+    <p class="studio-hint">Chaque sous-agent utilise le compte et le modèle du chat. La demande, les pièces jointes et le contexte récent sont partagés. Chaque sous-agent consomme du quota.</p>
+  </section>
+  <section id="studioAutomations" hidden>
+    <div class="code-row"><h4>Tâches du profil</h4><button type="button" class="btn-sm" id="studioReload">Actualiser</button></div>
+    <p>Exécution en lecture seule sur le projet actif, avec l’abonnement du profil. Gardez AI Manager ouvert. Les résultats apparaissent dans de nouvelles discussions.</p>
+    <div id="studioTasks"></div>
+    <form id="studioTaskForm">
+      <div class="studio-form">
+        <label>Titre<input class="form-input" id="studioTaskName" maxlength="60" placeholder="Revue du matin" required></label>
+        <label>Fréquence<select class="form-input" id="studioFrequency">
+          <option value="once">Une fois</option><option value="daily">Chaque jour</option><option value="weekly">Chaque semaine</option>
+        </select></label>
+        <label>Première exécution · heure locale<input type="datetime-local" class="form-input" id="studioTime" required></label>
+      </div>
+      <label>Consigne<textarea class="form-input" id="studioPrompt" maxlength="1800" rows="3" placeholder="Relève les régressions possibles dans les fichiers du projet." required></textarea></label>
+      <div class="code-row"><small id="studioDefaults"></small><button type="submit" class="btn btn--primary">Planifier</button></div>
+    </form>
+  </section>
+  <footer class="code-row" id="studioFooter">
+    <span id="studioCount"></span>
+    <button class="btn btn--primary" id="studioApply" type="button">Appliquer au prochain message</button>
+  </footer>
+</dialog>
+
+<dialog id="duoDialog" class="chat-import duo-dialog" aria-labelledby="duoTitle">
+  <div class="code-row">
+    <div class="duo-heading"><span class="duo-mark" aria-hidden="true"></span><h3 id="duoTitle">Travailler en duo</h3></div>
+    <button id="duoClose" type="button" class="tb">Fermer</button>
+  </div>
+  <div id="duoOrigin" class="duo-origin"></div>
+  <div id="duoMembers"></div>
+  <div id="duoSetup">
+    <label class="studio-check"><input type="checkbox" id="duoTrees"><span><strong>Git Worktrees</strong><small>Créer une branche locale par agent à partir du dernier commit, avec les fichiers actuels. Historique Git partagé.</small></span></label>
+    <p>Chaque IA reçoit une copie du projet. Donnez une tâche à chaque profil dans son chat ou son terminal. Revenez ici pour comparer leurs fichiers et choisir les changements à intégrer.</p>
+    <p class="duo-muted">Les copies incluent les fichiers non suivis. Les dépendances courantes, les fichiers .env et certaines clés sont exclus. Vérifiez les données sensibles du projet.</p>
+  </div>
+  <p id="duoStatus" role="status" aria-live="polite"></p>
+  <div id="duoReview" hidden>
+    <div class="code-row duo-toolbar">
+      <strong id="duoSummary"></strong>
+      <button type="button" class="btn-sm" id="duoSafe">Sélectionner les changements sans conflit</button>
+    </div>
+    <div id="duoRows"></div>
+    <div id="duoCompare" hidden></div>
+    <p class="duo-muted" id="duoHelp">Seuls les fichiers sélectionnés seront intégrés. Les copies resteront sur le disque. Les versions remplacées et supprimées seront sauvegardées.</p>
+  </div>
+  <div class="code-row duo-footer">
+    <button class="tb" id="duoLeave" type="button" hidden>Terminer sans intégrer</button>
+    <div class="topbar-spacer"></div>
+    <button class="btn" type="button" id="duoRefresh" hidden>Actualiser</button>
+    <button class="btn btn--primary" type="button" id="duoSubmit">Créer le Duo</button>
+  </div>
+</dialog>
 
 <!-- Modal Compte -->
 <div class="modal-overlay" id="accountModal">
@@ -231,6 +1211,35 @@
 <script src="renderer/core.js"></script>
 <script src="renderer/diagnostics-ui.js"></script>
 <script src="renderer/editor.js"></script>
+<script src="node_modules/@xterm/xterm/lib/xterm.js"></script>
+<script src="node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
+<script src="renderer/code-terminal.js"></script>
+<script src="renderer/chat-tools.js"></script>
+<script src="renderer/chat-composer.js"></script>
+<script src="renderer/chat-live.js"></script>
+<script src="renderer/chat-images.js"></script>
+<script src="renderer/blender-studio.js"></script>
+<script src="renderer/local-software.js"></script>
+<script src="renderer/chat-queue.js"></script>
+<script src="renderer/chat-branches.js"></script>
+<script src="renderer/chat-checks.js"></script>
+<script src="renderer/merge-blocks.js"></script>
+<script src="renderer/git-conflicts.js"></script>
+<script src="renderer/chat-project.js"></script>
+<script src="renderer/studio-rules.js"></script>
+<script src="renderer/chat-studio.js"></script>
+<script src="renderer/agent-models.js"></script>
+<script src="renderer/team-access.js"></script>
+<script src="renderer/crew.js"></script>
+<script src="renderer/project-health.js"></script>
+<script src="renderer/persistent-crew.js"></script>
+<script src="renderer/chat-revisions.js"></script>
+<script src="renderer/code-chat.js"></script>
+<script src="renderer/code-duo.js"></script>
+<script src="renderer/preview-tools.js"></script>
+<script src="renderer/workbench.js"></script>
+<script src="renderer/code-space.js"></script>
+<script src="renderer/library.js"></script>
 <script src="renderer/layout.js"></script>
 <script src="renderer/storage-ui.js"></script>
 <script src="renderer/transfer-ui.js"></script>

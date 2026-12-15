@@ -41,7 +41,8 @@ test('lance les tests décidés (P9, + test:sign en P4), et pas test:perf', () =
     'npm run test:electron',
     'npm run test:fuses',
     'npm run test:cookies',
-    'npm run test:sign'
+    'npm run test:sign',
+    'npm run test:zip'
   ]);
   for (const r of runs) {
     const name = r.replace(/^npm (run )?/, '');

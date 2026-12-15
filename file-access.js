@@ -17,6 +17,8 @@
 const { dialog } = require('electron');
 const path = require('path');
 const fsp = require('fs').promises;
+const { createHash } = require('node:crypto');
+const digest = data => createHash('sha256').update(data).digest('hex');
 
 // Taille max d'un fichier ouvrable/enregistrable dans l'éditeur. Au-delà, lire
 // le fichier entier en mémoire + le transférer par IPC figerait main ET renderer.
@@ -33,12 +35,12 @@ const keyOf = p => (IS_WIN ? p.toLowerCase() : p);
 
 // Racines choisies par l'utilisateur pendant cette session (chemins réels).
 const roots = [];
-// Fichiers ouverts dans l'éditeur et enregistrables : clé (chemin réel) -> true.
+// Fichiers ouverts dans l'éditeur : chemin réel -> empreinte de la version lue.
 const editableFiles = new Map();
 
-function remember(map, key) {
+function remember(map, key, fingerprint) {
   map.delete(key);
-  map.set(key, true);
+  map.set(key, fingerprint);
   if (map.size > MAX_TRACKED_FILES) map.delete(map.keys().next().value);
 }
 
@@ -80,11 +82,19 @@ async function selectFolder(parentWindow) {
   const chosen = path.resolve(result.filePaths[0]);
   let real;
   try { real = await fsp.realpath(chosen); } catch (_) { return null; }
+  if (!await authorizeFolder(real)) return null;
+  return chosen;
+}
+
+// Appel interne après choix ou confirmation native, jamais depuis un IPC
+// prenant un chemin à autoriser. Vérifier à nouveau les jonctions.
+async function authorizeFolder(real) {
+  if (!normalizeInput(real) || path.relative(real, await fsp.realpath(real)) || !(await fsp.stat(real)).isDirectory()) return false;
   if (!roots.some(r => keyOf(r) === keyOf(real))) {
     roots.push(real);
     if (roots.length > MAX_ROOTS) roots.shift();
   }
-  return chosen;
+  return true;
 }
 
 async function listDirectory(dirPath) {
@@ -127,7 +137,7 @@ async function readFile(filePath) {
     }
     const key = keyOf(target.real);
     if (readOnly) editableFiles.delete(key);
-    else remember(editableFiles, key);
+    else remember(editableFiles, key, digest(buf));
     return { ok: true, content, readOnly };
   } catch (_) {
     return { ok: false, error: 'unreadable' };
@@ -142,7 +152,13 @@ async function saveFile(filePath, content) {
   try {
     const stat = await fsp.stat(target.real);
     if (!stat.isFile()) return { ok: false, error: 'denied' };
+    // Un agent ou un éditeur externe a pu changer le fichier depuis sa lecture.
+    const key = keyOf(target.real);
+    if (stat.size > MAX_EDITABLE_FILE_BYTES || digest(await fsp.readFile(target.real)) !== editableFiles.get(key)) {
+      return { ok: false, error: 'changed' };
+    }
     await fsp.writeFile(target.real, content, 'utf-8');
+    remember(editableFiles, key, digest(content));
     return { ok: true };
   } catch (err) {
     console.error('[files] erreur d\'enregistrement :', err.code || err.message);
@@ -151,7 +167,7 @@ async function saveFile(filePath, content) {
 }
 
 module.exports = {
-  selectFolder, listDirectory, readFile, saveFile,
+  selectFolder, authorizeFolder, listDirectory, readFile, saveFile,
   MAX_EDITABLE_FILE_BYTES,
   _test: { normalizeInput, isInside, roots, editableFiles }
 };

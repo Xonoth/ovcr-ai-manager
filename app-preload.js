@@ -26,6 +26,9 @@ const UI_COMMANDS = [
   'shortcuts', 'help', 'diagnostic'
 ];
 let uiSubscribed = false;
+let codeSubscribed = false;
+let outputSubscribed = false;
+let chatSubscribed = false;
 function onUiCommand(callback) {
   if (typeof callback !== 'function' || uiSubscribed) return false;
   uiSubscribed = true;
@@ -36,6 +39,90 @@ function onUiCommand(callback) {
 }
 
 contextBridge.exposeInMainWorld('ovcr', {
+  code: {
+    list: invoke('code:list'),
+    duoCreate: invoke('code:duo-create'),
+    duoReview: invoke('code:duo-review'),
+    duoRead: invoke('code:duo-read'),
+    duoFinish: invoke('code:duo-finish'),
+    add: invoke('code:add'),
+    rename: invoke('code:rename'),
+    archive: invoke('code:archive'),
+    project: invoke('code:project'),
+    forget: invoke('code:forget'),
+    note: invoke('code:note'),
+    memory: invoke('code:memory'),
+    git: invoke('code:git'),
+    check: invoke('code:check'),
+    run: invoke('code:run'),
+    editor: invoke('code:editor'),
+    workbench: invoke('code:workbench'),
+    care: invoke('code:care'),
+    blender: invoke('code:blender'),
+    software: invoke('code:software'),
+    input: invoke('code:input'),
+    resize: invoke('code:resize'),
+    ack: invoke('code:ack'),
+    stop: invoke('code:stop'),
+    focus: invoke('code:focus'),
+    onOutput(callback) {
+      if (outputSubscribed || typeof callback !== 'function') return false;
+      outputSubscribed = true;
+      ipcRenderer.on('code:output', (_event, id, token, text) => callback(id, token, text));
+      return true;
+    },
+    onClosed(callback) {
+      if (codeSubscribed || typeof callback !== 'function') return false;
+      codeSubscribed = true;
+      ipcRenderer.on('code:closed', (_event, id, success, token, failure) => callback(id, success, token, failure));
+      return true;
+    }
+  },
+  chat: {
+    favorite: invoke('chat:favorite'),
+    watch: invoke('chat:watch'),
+    history: invoke('chat:history'),
+    revision: invoke('chat:revision'),
+    restore: invoke('chat:restore'),
+    studio: invoke('chat:studio'),
+    rules: invoke('chat:rules'),
+    server: invoke('chat:server'),
+    task: invoke('chat:task'),
+    files: invoke('chat:files'),
+    models: invoke('chat:models'),
+    setModel: invoke('chat:set-model'),
+    usage: invoke('chat:usage'),
+    preview: invoke('chat:preview'),
+    applyImport: invoke('chat:import'),
+    send: invoke('chat:send'),
+    alerts: invoke('chat:alerts'),
+    steer: invoke('chat:steer'),
+    team: invoke('chat:team'),
+    decide: invoke('chat:decide'),
+    queue: invoke('chat:queue'),
+    branch: invoke('chat:branch'),
+    context: invoke('chat:context'),
+    checks: invoke('chat:checks'),
+    change: invoke('chat:change'),
+    cancel: invoke('chat:cancel'),
+    pauseMission: invoke('chat:pause-mission'),
+    aside: invoke('chat:aside'),
+    setKey: invoke('chat:key'),
+    onUpdate(callback) {
+      if (chatSubscribed || typeof callback !== 'function') return false;
+      chatSubscribed = true;
+      ipcRenderer.on('chat:event', (_event, id, thread, turn, update) => callback(id, thread, turn, update));
+      return true;
+    }
+  },
+  library: {
+    attach: invoke('library:attach'),
+    catalog: invoke('library:catalog'),
+    history: invoke('library:history'),
+    linked: invoke('library:linked'),
+    action: invoke('library:action'),
+    link: invoke('library:link')
+  },
   files: {
     // Boîte « Choisir un dossier » ; renvoie le chemin choisi (ou null).
     selectFolder: invoke('files:select-folder'),

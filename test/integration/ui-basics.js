@@ -252,7 +252,7 @@ scenario('Interface : palette, vue scindée, repli, comptes, préférences', {
   await js('document.querySelector(\'#moreMenu [data-cmd="open-diagnostic"]\').click(); true');
   check('« Diagnostic » : menu refermé, aide ouverte sur le diagnostic', !(await menuOpen()) && await js('document.getElementById("helpModal").classList.contains("open") && !document.getElementById("diagPanel").hidden && document.getElementById("helpList").hidden'));
   await cmd('close-help');
-  check('barre du haut : libellés Simple, Scindée, Éditeur, Fichiers, Aide', JSON.stringify(await js('[...document.querySelectorAll(".workspace-header .tb__lbl")].map(l => l.textContent)')) === JSON.stringify(['Fermer le panneau 2', 'Simple', 'Scindée', 'Éditeur', 'Fichiers', 'Aide']));
+  check('barre du haut : libellés Simple, Scindée, Historique, Espace Code, Éditeur, Fichiers, Aide', JSON.stringify(await js('[...document.querySelectorAll(".workspace-header .tb__lbl")].map(l => l.textContent)')) === JSON.stringify(['Fermer le panneau 2', 'Simple', 'Scindée', 'Historique', 'Espace Code', 'Éditeur', 'Fichiers', 'Aide']));
   await cmd('open-palette');
   check('bouton de recherche de la barre : palette ouverte', await js('document.getElementById("paletteOverlay").classList.contains("open") && document.activeElement === document.getElementById("paletteInput")'));
   await key('Escape');

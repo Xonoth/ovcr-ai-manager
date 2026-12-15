@@ -76,6 +76,7 @@
     };
     // Renvoie true si la commande a été exécutée.
     function run(name) {
+      if (document.getElementById('codeSpace').open) return false;
       const fn = ACTIONS[name];
       if (!fn) return false;
       if (NAV.has(name) && (modalOpen() || typing(document.activeElement))) return false;

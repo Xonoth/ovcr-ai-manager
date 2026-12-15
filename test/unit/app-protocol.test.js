@@ -22,6 +22,9 @@ test('resolveAppRequest : fichiers de l\'interface servis avec le bon type', () 
     'app://ovcr/renderer/pane-errors.js': ['renderer/pane-errors.js', 'text/javascript; charset=utf-8'],
     'app://ovcr/assets/icons.js': ['assets/icons.js', 'text/javascript; charset=utf-8'],
     'app://ovcr/assets/app.css': ['assets/app.css', 'text/css; charset=utf-8'],
+    'app://ovcr/node_modules/@xterm/xterm/css/xterm.css': ['node_modules/@xterm/xterm/css/xterm.css', 'text/css; charset=utf-8'],
+    'app://ovcr/node_modules/@xterm/xterm/lib/xterm.js': ['node_modules/@xterm/xterm/lib/xterm.js', 'text/javascript; charset=utf-8'],
+    'app://ovcr/node_modules/@xterm/addon-fit/lib/addon-fit.js': ['node_modules/@xterm/addon-fit/lib/addon-fit.js', 'text/javascript; charset=utf-8'],
     'app://ovcr/assets/fonts/Inter-latin-ext.woff2': ['assets/fonts/Inter-latin-ext.woff2', 'font/woff2'],
     'app://ovcr/node_modules/monaco-editor/min/vs/loader.js': ['node_modules/monaco-editor/min/vs/loader.js', 'text/javascript; charset=utf-8'],
     'app://ovcr/node_modules/monaco-editor/min/vs/editor/editor.main.css': ['node_modules/monaco-editor/min/vs/editor/editor.main.css', 'text/css; charset=utf-8'],
@@ -42,6 +45,8 @@ test('resolveAppRequest : fichiers de l\'interface servis avec le bon type', () 
 test('resolveAppRequest : tout ce qui n\'est pas dans la liste répond 404', () => {
   for (const url of ['app://ovcr/main.js', 'app://ovcr/accounts-store.js', 'app://ovcr/app-preload.js',
     'app://ovcr/package.json', 'app://ovcr/security-policy.js',
+    'app://ovcr/code-pty.js', 'app://ovcr/node_modules/node-pty/lib/index.js', 'app://ovcr/node_modules/@xterm/xterm/lib/xterm.js.map',
+    'app://ovcr/chat-runner.js', 'app://ovcr/code-chat.js',
     'app://ovcr/renderer/App.js', 'app://ovcr/INDEX.HTML', 'app://ovcr/renderer/sub/x.js',
     'app://ovcr/node_modules/monaco-editor/package.json', 'app://ovcr/node_modules/other/min/vs/x.js',
     'app://ovcr/node_modules/monaco-editor/min/vs/x.map', 'app://ovcr/assets/fonts/x.ttf',

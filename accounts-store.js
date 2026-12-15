@@ -663,7 +663,7 @@ function restoreBackup() {
 
 module.exports = {
   load, save, restoreBackup, skipLegacy, REVERT_FLAG,
-  isIdle, whenIdle, prepareKey,
+  isIdle, whenIdle, prepareKey, keyIsOnDisk,
   currentList, importAccounts, importDeps,
   SCHEMA,
   _test: {

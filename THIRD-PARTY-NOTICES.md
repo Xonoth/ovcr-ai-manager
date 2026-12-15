@@ -34,6 +34,20 @@ en 1.13.0 : `search`, `ellipsis`, `rotate`, `external`, `xmark`, `star`, `users`
 licence **MIT**, © Microsoft Corporation. Embarqué depuis `node_modules`
 dans le build packagé.
 
+## Terminaux intégrés
+
+- **xterm.js** (6.0.0) et **@xterm/addon-fit** (0.11.0), licence MIT.
+  © The xterm.js authors, SourceLair Private Company et Christopher Jeffrey.
+  <https://github.com/xtermjs/xterm.js>
+- **node-pty** (1.1.0), licence MIT. © Christopher Jeffrey et contributeurs.
+  <https://github.com/microsoft/node-pty>
+  Les composants ConPTY pour Windows (conpty.dll et OpenConsole.exe)
+  proviennent de la distribution de node-pty. © Microsoft Corporation.
+  <https://github.com/microsoft/terminal>
+
+Les licences de xterm.js, de son extension et de node-pty sont incluses
+dans leurs répertoires respectifs du paquet Windows.
+
 ## Runtime
 
 **Electron** (<https://www.electronjs.org>) — licence **MIT**. Le build packagé

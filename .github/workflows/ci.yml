@@ -66,3 +66,6 @@ jobs:
       # auto-signé créé puis retiré par le test (aucun vrai certificat, aucun secret).
       - name: Tests de la signature
         run: npm run test:sign
+
+      - name: Construire et tester le ZIP Windows sur un profil vierge
+        run: npm run test:zip

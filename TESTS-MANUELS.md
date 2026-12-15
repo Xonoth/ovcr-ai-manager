@@ -14,6 +14,163 @@ vrai profil. Cette liste est à dérouler **à la main** avant une diffusion.
 > 1.12.0). Les sections numérotées (1 à 7), en fin de fichier, valent pour la
 > version actuelle.
 
+## Espace Code · version de travail Windows
+
+### Saisie et fenêtres compactes
+
+- [ ] Avec Codex puis Claude, atteindre la saisie par Tab. Un seul contour entoure le bloc. La première ligne et les sélecteurs restent dégagés.
+- [ ] Coller un texte long, aller à la ligne avec Maj + Entrée, ouvrir puis fermer l’éditeur sans retaper. Vérifier la dernière ligne, le brouillon et le bouton d’envoi.
+- [ ] Réduire la fenêtre à 1 000 × 600, activer une mission puis essayer une file d’attente et une autorisation. Les panneaux doivent pouvoir défiler sans pousser la saisie ni les actions hors de la fenêtre.
+- [ ] Ouvrir Agents dans cette taille de fenêtre. La liste des participants et l’objectif défilent entre les commandes de fermeture et de lancement.
+
+### Mémoire, contexte et Git
+
+1. Utiliser un dossier temporaire avec deux profils de test, Codex et Claude Code. Enregistrer une consigne via `/memory`, l’activer et vérifier la confirmation au premier envoi de chaque profil. Changer de projet puis revenir. Vérifier que seules les consignes sont communes au projet et que la désactivation persiste après redémarrage.
+2. Ouvrir `/context`, régler le seuil à 4 000 et dépasser le seuil avec une discussion de test. Relire le résumé, corriger une décision, valider et envoyer un message. Vérifier la reprise et la présence des messages précédents. Tester aussi `/compact` et l’annulation du résumé avant le prochain envoi.
+3. Dans `/git`, initialiser le dépôt de test puis comparer deux fichiers. Ajouter les deux à l’index, en retirer un et vérifier son contenu sur disque. Annuler puis confirmer le premier commit. Vérifier les fichiers du commit, créer une branche et vérifier le refus de changer de branche avec des changements locaux. Vérifier le verrouillage pendant un travail du chat.
+4. Utiliser uniquement un dépôt distant de test. Vérifier **Relier origin**, le refus d’une adresse avec jeton, l’annulation de Push et le suivi au premier envoi confirmé. Modifier la deuxième copie puis publier depuis celle-ci. Vérifier que **Actualiser** reste local et que **Pull** récupère le commit uniquement après confirmation.
+5. Modifier les deux copies séparément et publier depuis une seule copie. Sur l’autre, vérifier le refus du Push et du Pull en cas de divergence et la conservation des deux historiques. Vérifier aussi les blocages pendant les travaux d’un autre profil et le refus du Pull en présence de fichiers modifiés.
+6. Après divergence, lancer **Fusionner…** et ouvrir un fichier comportant deux blocs en conflit. Tester les deux versions, les deux blocs ensemble, l’annulation du choix et la correction manuelle. Vérifier que les marqueurs empêchent la validation. Modifier le fichier depuis un éditeur externe pendant la confirmation et vérifier que la copie externe est préservée.
+7. Résoudre chaque fichier, fermer puis rouvrir le panneau avec l’autre profil. Contrôler l’index, terminer la fusion et vérifier les deux parents du commit sans modification du dépôt distant. Refaire le test sur un dépôt temporaire avec une suppression, un fichier binaire et l’abandon d’une fusion.
+
+### Vérifications et propositions de fusion
+
+1. Dans un projet temporaire de confiance, ouvrir `/checks`, choisir une commande avec un test qui échoue, une correction et un autre fournisseur. Confirmer l’envoi en mode modification. Vérifier le journal, la relance, les fichiers modifiés et la revue dans l’historique du profil d’origine. Refaire le parcours en inversant Codex et Claude.
+2. Tester un échec persistant avec une instruction en file. Vérifier la limite des corrections et la mise en pause. Recommencer en arrêtant un test long puis une revue. Vérifier que les deux profils et le dossier sont libérés.
+3. Dans un dépôt temporaire contenant deux blocs en conflit, résoudre le premier à la main. Demander une proposition pour le second. Vérifier que le premier choix et les lignes voisines restent intacts. Annuler la suggestion puis vérifier le fichier et l’index avant toute validation.
+
+### Éditeur de projet et aperçu Web
+
+#### Duo et tests de l’interface Web
+
+- [ ] Initialiser un dépôt de test avec un commit et une retouche locale. Activer **Git Worktrees** dans Duo puis dans les sous-agents. Contrôler les chemins avec `git worktree list`, les branches distinctes et l’absence de commit automatique.
+- [ ] Faire modifier des régions différentes du même fichier, puis proposer un changement concurrent sur une même ligne. Vérifier la fusion des régions indépendantes et les choix par bloc. Modifier une copie après aperçu et vérifier que l’intégration refuse une version périmée.
+- [ ] Lancer un script npm de confiance dans **Aperçu Web → Serveur**. Contrôler les étapes affichées, le port, la console et le bouton **Arrêter**. Vérifier la fermeture du processus en changeant de profil.
+- [ ] Cibler un titre et un bouton sans les activer. Vérifier le brouillon, puis annuler une nouvelle sélection avec Échap. Tester sur une page HTML et un serveur local.
+- [ ] Avec chaque outil, joindre le pilotage au prochain message, refuser une action puis autoriser un clic et une capture. Vérifier la nouvelle demande d’autorisation, la limite à une origine et la disparition du pilotage au message suivant.
+
+#### Édition et comparaison
+
+1. Ouvrir un projet de test avec Codex puis Claude Code. Refuser une première fois l’accès via **Éditeur**, puis confirmer le dossier. Ouvrir plusieurs onglets, créer `src/essai.js` avec **+** et enregistrer avec **Ctrl + S**.
+2. Sélectionner des lignes et utiliser **Demander à l’IA**. Vérifier le brouillon sans envoi. Changer de profil avec une modification non enregistrée. Vérifier que le brouillon reste propre au profil de départ.
+3. Modifier un fichier ouvert avec un autre éditeur. Vérifier que l’enregistrement est bloqué et que **Relire** demande confirmation avant d’abandonner un brouillon.
+4. Faire modifier deux lignes séparées par une ligne inchangée. Ouvrir le checkpoint, revenir à l’original pour un seul bloc, annuler puis confirmer. Contrôler le fichier et son onglet Monaco, rouvrir le checkpoint et inverser les choix.
+5. Ouvrir une page HTML avec feuille de style et script locaux. Tester les largeurs et la console. Modifier la feuille de style et enregistrer. Vérifier le rafraîchissement. Essayer un serveur local de test, vérifier la confirmation du port et le refus d’une adresse externe. Fermer la page et vérifier que la console se vide.
+
+### Logiciels locaux
+
+- [ ] Dans un projet temporaire, tester la détection et le sélecteur d’exécutables. Enregistrer un logiciel pour le chat et un autre pour les agents. Vérifier la persistance après relance et l’absence de ces choix dans un second projet.
+- [ ] En chat direct, choisir **Logiciels locaux**, annuler un premier lancement et contrôler l’absence de sortie sur disque. Confirmer le suivant et consulter son journal.
+- [ ] Avec Codex puis Claude Code en coordination, faire créer un script bpy, une scène et un rendu dans la copie d’un participant. Vérifier le PNG dans le chat, l’agrandissement et la présence du fichier après intégration. Refaire le test avec et sans coordination en direct.
+- [ ] Le scénario Electron `local-software` accepte la variable `OVCR_TEST_BLENDER` contenant le chemin absolu d’une installation de confiance. Il exécute la scène de test de ce dépôt dans un projet temporaire. Sans cette variable, le scénario utilise une image miniature et Node.js.
+
+### Agents multi-comptes
+
+Tester la coordination en direct avec des profils connectés. Faire poser une question à un agent et demander à un autre de signaler un blocage pendant une édition. Vérifier les destinataires, les heures, les missions révisées, la reprise des messages tardifs et la persistance dans le journal. Fermer puis rouvrir le tableau. Interrompre la mission pendant une révision et vérifier que les profils sont disponibles. Décocher la coordination et contrôler le plafond de la mission classique.
+
+1. Connecter deux profils distincts ou plus et préparer un projet jetable. Sélectionner un coordinateur puis **Agents**. Vérifier la liste des comptes et le coût annoncé. Annuler la demande et vérifier qu’aucune copie n’est créée.
+2. Avec deux à cinq profils autorisés, demander des changements sur des fichiers distincts. Vérifier le plan, les notes et les rapports dans le tableau. Fermer puis rouvrir le tableau, contrôler les réservations des profils et les compteurs si disponibles. Retrouver la mission depuis le chat du coordinateur. Vérifier que les fils et les projets des participants sont inchangés.
+3. Interrompre la mission pendant la concertation. Les profils doivent être libérés sans démarrer les écritures. En cas de conflit, vérifier la comparaison par numéro d’agent, choisir la version d’un bloc et contrôler le projet et le checkpoint après intégration.
+4. Refaire le parcours avec l’autre fournisseur en coordination et, sur un dépôt de test avec un commit initial, vérifier aussi l’option Git Worktrees. Contrôler que l’index de départ reste inchangé.
+
+5. Dans un projet vide, décrire un objectif créatif sans imposer de format de réponse. Essayer Codex puis Claude Code en coordination avec un seul participant. Contrôler que le tableau affiche une mission et que les annonces de progression ne figurent pas dans sa consigne.
+6. Sur un fil où la répartition a échoué, revenir au profil et au projet d’origine. Cliquer sur **Reprendre la demande**, contrôler le texte et les participants. Vérifier qu’aucun appel ne part avant confirmation et qu’un brouillon existant reste intact.
+
+### Skills et Hooks
+
+1. Utiliser un dossier temporaire et deux profils, Codex et Claude Code. Ouvrir `/skills`, créer une Skill globale `/design` contenant `$ARGUMENTS` puis une version projet réservée à Codex. Vérifier la priorité, le filtre et les historiques indépendants après redémarrage.
+2. Copier la Skill au format Markdown, importer un fichier `SKILL.md`, contrôler le brouillon puis annuler. Vérifier que les métadonnées supplémentaires n’installent aucun Hook. Modifier ou suspendre une Skill dont un message attend dans la file et vérifier l’arrêt avant envoi.
+3. Créer un script Node.js affichant `process.env.AI_MANAGER_EVENT` et un script npm qui l’appelle. Dans `/hooks`, tester les quatre événements du chat, l’annulation de la confirmation et la suspension. Vérifier le journal et les checkpoints. Aucune exécution en lecture seule.
+4. Modifier le fichier Node directement sélectionné ou la commande npm dans le manifeste. Vérifier le refus puis relire et enregistrer à nouveau le Hook. Contrôler que l’arrêt du chat interrompt un script long.
+5. Préparer un commit dans un dépôt de test avec un Hook qui retourne le code 1. Le commit doit être bloqué. Corriger le script, enregistrer de nouveau le Hook et vérifier le commit ainsi que le résultat dans le panneau Git.
+
+### Pilotage du chat et notifications
+
+1. Ouvrir un projet de test avec Codex puis Claude Code en **Validation interactive**. Demander une tâche en plusieurs étapes. Vérifier la liste de tâches si elle est fournie et la progression des actions.
+2. Utiliser **Ctrl + Entrée** pour préciser la demande en cours. Tester **Entrée** pour mettre une autre demande en file. Contrôler que chaque instruction n’est transmise qu’une fois et que le modèle et les droits restent identiques.
+3. Lors d’une demande d’autorisation, changer de profil et revenir via **Validation**. Refuser une première action. Dans un autre tour, autoriser une action bénigne. Vérifier le refus après deux minutes, la fermeture de la carte après arrêt et l’absence de commande dans le journal d’actions après redémarrage.
+4. Depuis la version portable, activer **Alertes** et accepter le raccourci. Réduire la fenêtre, attendre une validation ou la fin du travail et cliquer sur la notification. Contrôler le profil, la source et le fil, puis désactiver les alertes.
+
+### Missions autonomes et checkpoints
+
+1. Dans un projet de test avec Codex puis Claude Code, taper `/auto` et un objectif en plusieurs étapes. Vérifier les valeurs initiales, annuler le premier accord et confirmer qu’aucun fichier ne change. Relancer avec 2 étapes et 5 minutes.
+2. Demander une pause en cours de réponse, contrôler la fin de l’étape et préparer la reprise. Vérifier le retour en lecture seule après lancement, la conservation de la session et la nouvelle confirmation. Tester aussi **Arrêter** et la suspension de la file.
+3. Faire modifier un même fichier deux fois, en ajouter un et en supprimer un. Examiner `/checkpoints` puis **Mission entière**. Refuser une restauration puis l’accepter, contrôler les trois fichiers et les rétablir. Retoucher un fichier dans un éditeur et vérifier que la restauration groupée est bloquée.
+4. Sur une copie jetable du projet, fermer brutalement pendant une modification. Rouvrir la discussion. Vérifier le point récupéré, l’absence de reprise spontanée et la protection des fichiers créés depuis le dernier relevé.
+
+### Branches de conversation
+
+1. Dans un projet de test, envoyer deux demandes avec Codex puis lancer `/fork`. Renommer la branche, ouvrir le brouillon et vérifier que l’accès est en lecture seule et que le modèle et le niveau de raisonnement sont conservés. Aucun message ne doit partir avant validation.
+2. Envoyer une autre demande puis revenir au fil d’origine. Vérifier les deux historiques après redémarrage. Répéter avec un profil Claude Code.
+3. Utiliser **Modifier et réessayer** sur une ancienne demande. Vérifier le texte prérempli, l’absence des réponses ultérieures dans l’extrait et la possibilité de joindre de nouveaux fichiers. Envoyer puis comparer les deux réponses et sélectionner un autre échange dans chaque colonne.
+4. Tester une copie importée et une session dont la discussion a progressé après la création d’un brouillon. Vérifier la confirmation de reprise par extrait. Supprimer l’original et contrôler que la branche reste consultable.
+
+### File d’attente du chat
+
+1. Démarrer une réponse lente sur Codex. Pendant la réponse, ajouter deux instructions avec **Entrée** puis **Mettre en file**. Choisir deux modes d’accès différents. Contrôler l’ordre, le mode et la présence du bouton **Arrêter** séparé.
+2. Remonter le deuxième message, modifier son texte puis laisser la réponse finir. Vérifier que la file reste en pause, reprendre et passer sur Claude. Vérifier l’absence du contenu Codex dans ce profil et le départ unique des messages sur le bon fil.
+3. Refaire le test sur Claude Code avec une image et un fichier **@**. Retirer un message, arrêter le travail puis vérifier que la suite attend **Reprendre**. Refuser l’accès à une pièce jointe et contrôler que le message reste en tête.
+4. Provoquer un conflit de copies, le résoudre et reprendre la suite. Vérifier qu’aucun nouveau message ne part avant l’arbitrage. Tester la fermeture de l’application avec une file en pause et choisir de rester.
+
+### Images dans le chat
+
+1. Sélectionner un profil et un projet de test. Capturer une zone avec Windows + Maj + S, coller avec Ctrl + V dans le champ de saisie et vérifier la miniature. Ajouter un JPEG avec **Images** et déposer un WebP. Vérifier l’aperçu agrandi et le retrait individuel.
+2. Changer de profil puis revenir. Vérifier l’isolation des brouillons, y compris entre abonnement et API Claude. Refuser un envoi et contrôler que le brouillon reste disponible.
+3. Envoyer un exemple sans texte avec un modèle compatible. Vérifier la confirmation, la miniature après redémarrage et l’absence d’images automatiquement jointes au message suivant. Répéter avec un texte et plusieurs captures dans une discussion existante.
+4. Essayer de joindre cinq images, un fichier corrompu et un format non pris en charge. Vérifier l’erreur locale et l’absence d’envoi.
+
+### Comparaison et restauration
+
+1. Dans un projet de test sans Git, demander avec **Modifications autorisées** de modifier, créer et supprimer trois fichiers texte distincts. Vérifier les trois entrées, les lignes colorées et la numérotation dans **Checkpoint**.
+2. Annuler puis rétablir un fichier. Contrôler le chemin du dialogue natif, le contenu sur disque et la conservation des deux autres fichiers. Refuser une suppression et vérifier que le fichier reste en place.
+3. Modifier le fichier dans un éditeur pendant que la comparaison est ouverte. Vérifier le refus de restauration puis **Actualiser**. Changer de projet et vérifier que seule la consultation est possible.
+4. Redémarrer puis utiliser `/diff`, `/undo` et `/rewind` dans la même conversation. Vérifier le choix du message et l’absence de nouvel envoi. Changer de profil et de source Claude pour contrôler l’isolation.
+5. Faire intégrer deux fichiers de sous-agents dont un en conflit. Résoudre le conflit puis vérifier que les deux changements figurent sous la demande initiale.
+
+### Outils et agents
+
+- [ ] Avec Codex puis Claude Code, activer **Équipe auto** pour une demande et contrôler le premier accord Windows. Vérifier la répartition des missions, les copies distinctes, le bilan du chat et la libération automatique du projet en l’absence de conflit. Refaire une demande avec `/equipe` sans ajout de pièce jointe et contrôler l’absence de nouvelle confirmation.
+- [ ] Créer plusieurs changements, dont deux versions différentes d’un même fichier, une suppression et une modification extérieure. Vérifier que les fichiers sans conflit sont intégrés et sauvegardés, que les versions divergentes sont préservées et que seules celles-ci restent à trancher après redémarrage. Vérifier le refus d’un choix devenu périmé.
+- [ ] Interrompre la répartition puis le travail des sous-agents. Contrôler que les copies incomplètes ne sont pas intégrées automatiquement. Vérifier que les modes Plan, Revue, Duo, MCP et les tâches planifiées ne déclenchent pas ce mode.
+
+- [ ] Avec Codex puis Claude Code, préparer une demande avec **Modifier des copies séparées**, les trois rôles et des consignes distinctes. Annuler la confirmation et vérifier l’absence de copies. Envoyer à nouveau et confirmer. Contrôler les dossiers de travail, la synthèse en lecture seule et l’absence de modification de l’original.
+- [ ] Modifier le même fichier dans les trois copies, créer deux fichiers différents, supprimer un fichier et modifier un original depuis l’éditeur. Comparer les quatre versions, vérifier la sélection groupée, choisir une version en conflit et contrôler la sauvegarde. Vérifier la réouverture du même chat et le retour à la lecture seule.
+- [ ] Arrêter une réponse en cours. Relancer l’application et retrouver la comparaison depuis le profil. Vérifier que les fichiers des copies incomplètes restent exclus de la sélection groupée et que **Terminer sans intégrer** libère le projet. Contrôler les incompatibilités avec Duo, Plan, Revue et MCP.
+
+1. Sur un projet de test, ouvrir `/mcp`, connecter un serveur Streamable HTTP de test et cocher un seul outil. Vérifier la destination et les paramètres. Refuser un appel, puis en accepter un autre et contrôler les requêtes sur le serveur. Vérifier que la sélection est vide au tour suivant et que les autres profils ne voient pas ce serveur.
+2. Ouvrir `/agents` et cocher deux rôles. Envoyer une demande, suivre la progression, déplier les rapports et rouvrir le fil. Vérifier que les fichiers restent intacts en lecture seule. Refaire le test en arrêtant les analyses avant la synthèse.
+3. Créer une tâche depuis `/automations` à quelques minutes de l’heure locale. Laisser AI Manager ouvert sur un autre profil. Vérifier qu’une seule discussion apparaît dans le bon historique. Tester **Suspendre**, **Lancer maintenant**, **Actualiser**, **Voir le chat** et **Réactiver**.
+4. Quitter puis rouvrir plus de 90 secondes après une échéance. Vérifier l’absence de rattrapage. Vérifier le refus sur un autre projet, la suspension après déconnexion, puis la suppression de la tâche sans perte de la discussion. Refaire les essais avec l’autre fournisseur.
+
+- [ ] Avec Codex puis Claude, ouvrir la palette avec **/**, lancer **Plan**, filtrer les fichiers avec **@** et en joindre deux. Retirer un fichier, changer de profil puis revenir. Annuler la confirmation et vérifier que le brouillon reste intact. Envoyer puis suivre les actions et vérifier l’absence de modifications.
+- [ ] Vérifier que **Préparer la mise en œuvre** ne déclenche aucun envoi. Ouvrir un autre fil et retrouver le plan dans le bon historique. Vérifier la revue de code, les réglages et le statut depuis les commandes.
+
+- [ ] Préparer un Duo Codex et Claude sur un petit projet local avec des changements non validés. Confier une tâche à chaque profil. Contrôler que les deux réponses avancent et que le projet ne change pas. Vérifier la reprise après redémarrage.
+- [ ] Modifier le même fichier dans les deux copies et un autre dans le projet initial. Vérifier les trois versions, le conflit et la protection du changement extérieur. Sélectionner les modifications sans conflit. Vérifier que les suppressions restent exclues. Choisir la version d’un profil et vérifier le projet et sa sauvegarde après intégration.
+
+- [ ] Dans Chat, envoyer deux demandes sur un projet jetable et vérifier la reprise du contexte. Tester Entrée, Maj + Entrée, le copier-coller des blocs de code et l’arrêt en cours de réponse.
+- [ ] Changer de profil pendant une réponse. Vérifier les brouillons, la recherche par titre, le renommage, la suppression locale et la reprise après redémarrage. Un autre profil ne doit voir aucun message du premier.
+- [ ] Pour Codex puis Claude Code, choisir un modèle sous le message, envoyer une question puis changer de modèle et relancer dans le même fil. Vérifier le contexte, les étiquettes des réponses et le blocage du sélecteur pendant la réponse. Changer encore de modèle sans envoyer, redémarrer et vérifier que seul ce fil garde le choix. Ouvrir une nouvelle discussion sur un autre profil et contrôler le mode **Auto**.
+- [ ] Pour chaque outil, choisir deux niveaux de raisonnement dans le même fil et vérifier l’étiquette propre à chaque réponse. Changer de modèle et vérifier la conservation du niveau compatible ou le retour annoncé en **Auto**. Choisir un niveau sans envoyer puis redémarrer. Vérifier la restauration du niveau et son indépendance entre discussions, comptes et modes de connexion.
+- [ ] Ajouter deux profils Claude. Vérifier le choix **Abonnement Claude** par défaut. Connecter un compte Pro différent par profil avec le bouton du chat et contrôler les indices d’adresse. Envoyer un message puis une relance par profil. Aucune clé ne doit être demandée et aucun terminal ne doit s’ouvrir lors des échanges. Contrôler les historiques après redémarrage.
+- [ ] Déconnecter le premier profil et tenter une reconnexion avec l’autre compte. Si Claude fournit son identité, l’historique initial et l’envoi doivent rester bloqués. Reconnecter le premier compte et reprendre la conversation.
+- [ ] Comparer les compteurs d’un compte connecté avec les limites affichées par son outil officiel. Vérifier le pourcentage utilisé, la remise à zéro locale, les valeurs manquantes et l’actualisation après une réponse.
+- [ ] Ouvrir deux discussions Web sur des comptes distincts, renommer un fil sur le site et changer de discussion sans recharger la page. Contrôler les titres et les favoris par compte dans **Historique** après redémarrage. Vérifier que le lien ouvre la bonne session et que les pages de connexion ne sont jamais proposées.
+- [ ] Associer un profil Claude Code puis un profil Codex. Vérifier les filtres et la barre du chat. Changer d’association et vérifier que seul le nouveau compte rassemble les deux historiques associés.
+- [ ] Reprendre un fil dans le terminal, le fermer puis vérifier la suite dans l’historique. Suivre un dossier externe dédié, ajouter une discussion de test, arrêter le suivi et confirmer que les nouveaux fichiers ne sont plus copiés.
+- [ ] Synchroniser un terminal du profil puis reprendre ce fil. Importer aussi des copies depuis un autre dossier local et les exports JSON de Claude.ai et ChatGPT. Refaire l’opération et vérifier l’absence de doublon. Contrôler que **Préparer la suite** laisse le texte modifiable sans envoi et que les autres comptes restent inchangés.
+- [ ] Basculer explicitement sur **API Anthropic**. Contrôler l’historique, les brouillons et le rappel de facturation séparés. Retirer la clé ou recharger la fenêtre pour l’oublier. Vérifier l’absence de bascule automatique en cas d’erreur d’abonnement.
+
+- [ ] Sur un projet jetable, créer trois profils Codex et deux Claude Code pour des comptes existants autorisés. Confirmer l’identité dans chaque outil après connexion, puis dans l’ordre inverse après fermeture et redémarrage. Vérifier aussi les installations habituelles, hors AI Manager.
+- [ ] Démarrer et reprendre une session dans un dossier dont le nom contient des espaces, des accents et des crochets. Vérifier les touches, les demandes d’autorisation et la fermeture du terminal.
+- [ ] Ouvrir les cinq sessions dans cinq dossiers distincts. Afficher deux profils du même outil puis un de chaque. Changer de vue, passer aux comptes web et revenir. Vérifier que les brouillons, les notes et les réponses restent associés à leur compte.
+- [ ] Contrôler le collage simple et multiligne, Ctrl+C, Échap et Ctrl+Entrée. Vérifier que chaque validation dans le terminal concerne le bon profil. Arrêter une session et contrôler les quatre autres. Annuler un rechargement, puis le confirmer et tester la reprise.
+- [ ] Vérifier que déconnecter un profil ne déconnecte aucun autre compte. Tester une connexion expirée et une installation absente, sans déclencher de dépense.
+- [ ] Avec un chemin de profil Windows long, tester **Nouvelle session** et **Reprendre…**. Sur les CLI compatibles, vérifier que les deux commandes Codex utilisent `--no-daemon`. Vérifier que le détail d’un échec reste limité au profil concerné et que **Masquer** l’efface.
+- [ ] Pour Codex, vérifier la case MXC du dialogue natif au lancement et à la reprise. La décocher doit conserver les réglages habituels du CLI. Sur une machine compatible, vérifier avec la case cochée qu’une commande de test s’exécute dans MXC. Claude Code et les procédures de connexion ne doivent pas afficher cette case.
+- [ ] Modifier un fichier ouvert dans l’éditeur depuis un autre programme. Ctrl+S doit conserver le contenu du disque et le brouillon de l’éditeur.
+- [ ] Contrôler que les chemins des projets, les notes et les sorties des CLI sont absents des diagnostics et de l’export web. Ne jamais joindre les dossiers de profils à un rapport.
+
 ## Version 1.13.0 (refonte de l'interface) — publiée le 29/11/2026, à valider
 
 Vérifié automatiquement (pages factices, fenêtres sans focus) : liste compacte,

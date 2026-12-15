@@ -148,7 +148,8 @@ async function initApp() {
   // Éditeur de fichiers (renderer/editor.js) : Monaco chargé à la demande,
   // éditeur de secours, ouverture d'un dossier et des fichiers, Ctrl+S.
   // Définit selectLocalFolder et loadFileInEditor (appelées par les boutons).
-  OVCR.editor.init({ api });
+  const editor = OVCR.editor.init({ api });
+  const codeSpace = OVCR.codeSpace.init({ api, editor });
 
   // Panneaux de service (renderer/panes.js) : vue simple / scindée, ouverture
   // d'un service, webview et écrans d'erreur, bandeau « hors ligne »,
@@ -156,6 +157,7 @@ async function initApp() {
   // Depuis la 1.13.0, chaque panneau a un en-tête dont la pastille de
   // cooldown suit la liste des comptes (pillFor, onRender).
   OVCR.panes.init({ api, SERVICES, renderAccounts, saveCollapsed, pillFor, onAccountsRender: onRender });
+  OVCR.library.init({ api, codeSpace });
 
   // Onglets Comptes / Services de la barre latérale, vue « Services » et
   // fenêtre « Services affichés… » (renderer/services-ui.js, 1.13.0).
@@ -241,6 +243,7 @@ async function initApp() {
   // Boutons STATIQUES de index.html : plus aucun attribut onclick/oninput (la
   // CSP interdit tout script inline). Chacun porte data-cmd, lu ici.
   const COMMANDS = {
+    'open-code':        () => codeSpace.open(),
     'toggle-dashboard': () => toggleDashboard(),
     'toggle-all-cards': () => toggleAllCards(),
     'add-account':      () => openModal(),

@@ -193,9 +193,340 @@ BON A SAVOIR
   saisir l'heure de remise a zero affichee par le service. Si tu reviens a une version plus ancienne, un cooldown de
   plus de 24 h y apparait "Echeance incoherente" : rien n'est perdu.
 
-- Tes donnees restent sur TA machine. L'application n'envoie rien a la
-  communaute ni a un serveur OverCreep ; elle ouvre juste les sites des
-  IA dans des panneaux isoles.
+- L'application n'envoie rien a la communaute ni a un serveur OverCreep.
+  Les sites et les outils de developpement communiquent avec les
+  fournisseurs que tu choisis.
+
+- Espace Code regroupe les profils de developpement et les projets.
+  Dans Chat, choisis un profil par compte et un dossier de confiance.
+  Envoie un message avec Entree. Maj + Entree ajoute une ligne.
+  Les discussions creees ici sont chiffrees par profil sur cet appareil.
+  Codex utilise la connexion ChatGPT du profil. Pour Claude Pro, installe
+  une version recente de Claude Code et garde "Abonnement Claude".
+  Clique sur "Se connecter a Claude" et termine la connexion officielle.
+  Cree un profil distinct pour chaque compte et verifie le compte dans
+  le navigateur. Claude Code repond en arriere-plan, sans cle API.
+  Les limites et options de consommation du compte s'appliquent.
+  Le mode API Anthropic reste accessible sur demande, avec une cle,
+  un historique independant et une facturation separee.
+
+  Sous la zone de saisie, ouvre le menu Modele pour changer de modele
+  des le prochain message. Chaque discussion garde son choix.
+  Auto laisse l'outil ou la session choisir. Le compte determine les
+  modeles accessibles. Actualiser recharge la liste.
+  Juste a droite du modele, le menu Raisonnement propose les niveaux
+  disponibles. Chaque discussion memorise son niveau. Si un autre
+  modele ne le propose pas, le chat indique le retour en Auto.
+
+  Le chat affiche le temps ecoule pendant le travail et garde la duree
+  de chaque nouvelle reponse. Les outils et les attentes d'autorisation
+  pendant le travail sont inclus.
+
+  Quand le brouillon est vide, le chat peut proposer une suite a partir
+  de la reponse ou du contexte du fil, sans appel supplementaire.
+  Appuie sur Tab ou clique sur Tab pour reprendre la suggestion. Tu peux
+  la modifier avant de l'envoyer avec Entree. Echap masque la suggestion.
+
+  Les jauges indiquent la part utilisee sur 5 h et 7 jours quand le
+  fournisseur la communique. La fleche actualise les valeurs.
+  Ouvre Historique pour retrouver les liens Claude.ai et ChatGPT vus
+  dans AI Manager. Avec Associer les profils, choisis les profils de
+  code du meme compte. Les liens rouvrent le site dans le profil Web
+  d'origine. Garde des profils distincts pour tes differents comptes.
+  Les discussions du terminal du profil se mettent a jour automatiquement.
+  Dans le chat, clique sur Synchroniser puis Autre dossier du PC pour
+  choisir des fils ou suivre un dossier reserve a ce seul compte.
+  Pour copier le texte des conversations Claude.ai ou ChatGPT,
+  decompresse ton export et choisis les fichiers de conversations JSON.
+  Verifie le compte puis coche les discussions. Repete l'import pour
+  actualiser les copies. Preparer la suite cree un brouillon a relire.
+
+- Pour travailler sur le meme projet avec Codex et Claude, choisis le
+  projet puis clique sur Duo avant de demarrer les agents. Choisis le
+  modele et le raisonnement de chaque profil pour ses nouvelles discussions
+  sur abonnement et ses nouveaux terminaux pendant le Duo. Donne une
+  tache a chaque profil dans sa copie. Active les modifications si besoin.
+  Quand les deux ont fini, ferme les terminaux et ouvre Duo actif.
+  Clique sur un fichier pour comparer les versions. Choisis les fichiers
+  a integrer et confirme. Les copies et sauvegardes restent sur le disque
+  dans le dossier AI-Duo voisin du projet. Verifie les donnees sensibles
+  avant la copie. node_modules, dist, build et .env sont exclus du scan.
+  Les blocs independants peuvent etre fusionnes. En cas de conflit,
+  choisis la version de chaque bloc puis retiens les choix du fichier.
+  Git Worktrees est facultatif dans Duo et Sous-agents. Un depot avec
+  un premier commit est requis. Historique Git partage, branches locales
+  et dossiers conserves. Pas de commit ni de publication automatique.
+  Limites par copie de 8 000 fichiers et 4 Gio, 32 Mio par fichier
+  ou 1 Gio pour les scenes Blender et autres medias reconnus.
+
+- Chat > Projet > Diagnostic estime l'espace necessaire et indique
+  les exclusions, les fichiers bloquants et les logiciels disponibles.
+  Verifie les donnees sensibles et les besoins des futurs rendus.
+- Equipe persistante > Taches et decisions permet de conserver le plan,
+  les responsables et les notes par membre. Enregistre le tableau.
+  Le coordinateur peut retenter une repartition invalide une fois.
+  Active Verifications dans le chat pour tester apres une fusion.
+- Projet > Sauvegardes propose les discussions de cet abonnement et
+  de ce projet apres le dernier tour, avant la derniere suppression
+  et au dernier enregistrement manuel. Supprime les copies ici.
+  La restauration ouvre un nouveau fil, sans les accords d'execution.
+  Garde une sauvegarde distincte de tes fichiers et scenes Blender.
+
+- Dans le chat, tape @ pour joindre des fichiers texte du projet
+  (8 maximum, 192 Ko en tout). Le contenu sera transmis au fournisseur
+  apres confirmation. Verifie les donnees sensibles avant l'envoi.
+  Tape / pour afficher les commandes. /plan et /review utilisent
+  la lecture seule. Apres un plan, Preparer la mise en oeuvre cree un
+  brouillon a relire avant envoi. Le suivi des actions est depliable.
+
+- Dans le chat Codex ou Claude Code, ouvre Editeur et confirme ton projet.
+  Explore les fichiers, cree un onglet avec + et enregistre avec Ctrl + S.
+  Demander a l'IA ajoute le code selectionne au brouillon sans l'envoyer.
+  Les brouillons de l'editeur restent en memoire jusqu'a la fermeture.
+- Dans un checkpoint, choisis les blocs a garder ou a restaurer puis
+  confirme Appliquer. Les changements de l'agent sont deja sur disque.
+- Apercu Web ouvre du HTML ou un serveur, par exemple http://localhost:5173.
+  Serveur permet de lancer un script npm dev, start, serve ou preview.
+  Verifie le script et le port. Le script peut utiliser tes droits Windows.
+  Fermer l'editeur arrete le processus lance depuis ce panneau.
+  Cibler un element ajoute un descriptif au brouillon, sans l'envoyer.
+  Pilotage IA donne acces a la page pour un message, apres confirmation
+  de chaque appel. Les captures, textes et journaux peuvent etre transmis
+  au fournisseur. Utilise des donnees de test sans secrets.
+
+- Espace Code > Agents > Nouvelle mission propose Mission ponctuelle
+  et Equipe persistante. Choisis Equipe persistante pour conserver les
+  memes profils, leurs reglages et les comptes rendus dans une discussion.
+  Apres redemarrage, reviens au projet du coordinateur et ouvre le fil
+  marque Equipe dans son historique. Les travaux interrompus ne sont pas
+  relances automatiquement.
+
+  Sans mention, le coordinateur choisit les participants utiles. Ecris
+  @Claude1 ou @Codex1 pour cibler un participant, @Tous pour les profils
+  disponibles ou @Coordination pour discuter en lecture seule.
+  Pendant le travail, Ctrl + Entree transmet une precision aux agents
+  actifs via leur canal. Entree prepare un nouveau tour dans la file.
+  Le journal indique quels agents ont recupere le message.
+
+  Clique sur Equipe persistante au-dessus du message pour consulter les
+  memoires, modifier les modeles et le raisonnement, mettre un profil en
+  pause ou verifier les quotas.
+- Agents > Nouvelle mission > Equipe persistante > Choisir les acces
+  regroupe les autorisations du fil. Aucun accord permanent par defaut.
+  Coche "Modifications du projet" pour les envois ordinaires et en file.
+  Les agents utilisent leurs abonnements. Les changements et suppressions
+  sans conflit sont integres apres sauvegarde. Pour eviter une nouvelle
+  confirmation, coche aussi les acces necessaires a chaque envoi.
+  "Pieces jointes" autorise les fichiers @, images et captures que tu
+  joins aux messages, y compris dans la file. Verifie leur contenu.
+  "Hooks du projet" couvre les hooks actifs pour le coordinateur dans le
+  chat. Configure-les avec /hooks. Les hooks de commit restent separes.
+  "Verifications automatiques" permet de choisir la commande de test,
+  0 a 2 corrections et un profil de revue apres une fusion reussie.
+  Les corrections peuvent modifier directement le projet. Le profil de
+  revue recoit les differences de texte. Les hooks et les tests utilisent
+  tes droits Windows. Le code teste et les dependances peuvent changer.
+  Une autre configuration demande un nouvel accord. "Tout revoquer"
+  bloque aussi les hooks et verifications qui restent a lancer.
+  Utilise "Gerer les logiciels" pour enregistrer et partager une installation.
+  Choisis "Sur demande", "Premier tour seulement" ou un accord pour le fil.
+  Pour Python, Node.js et Blender, "Scripts seuls" couvre aussi les futurs
+  scripts et "Logiciel et scripts" couvre en plus les autres operations.
+  Git reste en lecture seule dans cet outil. Pour autoriser la modification
+  de la scene partagee, utilise "Relier Blender" puis "Scene Blender Studio".
+  "Garder ces choix" prepare la selection. Clique sur "Creer l'equipe et
+  envoyer", verifie les membres, le dossier et les chemins dans Windows
+  puis confirme avec "Creer et envoyer".
+- Dans le chat, Equipe persistante > Gerer les autorisations permet de
+  modifier les choix avec "Appliquer au fil" ou de tout revoquer.
+  L'onglet "Accords individuels et acces pour un tour" permet aussi de
+  retirer l'accord d'un seul script ou de choisir un logiciel pour un tour.
+  Les accords du fil sont conserves apres redemarrage. Leur retrait bloque
+  les prochains lancements automatiques. Une operation lancee peut finir.
+
+- Espace Code > Agents permet de confier une mission a 2 a 5 profils.
+  Selectionnez le coordinateur et son projet, choisissez les participants,
+  puis reglez le modele et le raisonnement de chacun, coordinateur inclus.
+  Verifiez les comptes avant de confirmer. Chaque profil utilise son
+  abonnement. La coordination en direct est active par defaut. Les
+  participants echangent pendant le travail par un relais MCP local.
+  Les messages arrivent a la prochaine consultation du canal. Le plan
+  peut etre reexamine deux fois. Une reprise par participant est possible
+  avant la fusion. Avec cinq profils, comptez au maximum 16 appels IA,
+  ou 10 avec la coordination en direct desactivee. Les agents partagent
+  l'objectif, la memoire active du projet et leurs notes. Ils ecrivent
+  dans des copies distinctes. Les changements sans conflit, suppressions
+  comprises, sont integres automatiquement avec sauvegarde. Consultez le
+  tableau de bord ou le fil du coordinateur pour retrouver les echanges.
+  Fermer le tableau laisse la mission en cours. Arreter une mission
+  n'annule pas les changements deja appliques.
+- Dans Agents > Logiciels locaux, cochez "Partager avec les agents"
+  pour les logiciels voulus et enregistrez. Dans "Nouvelle mission",
+  cochez les installations sous "Autoriser pour cette mission".
+  Verifiez les chemins puis choisissez "Autoriser la selection pour
+  la mission" ou "Valider chaque lancement". L'accord unique couvre
+  tous les participants jusqu'a la fin ou l'arret de la mission.
+  Les logiciels et scripts utilisent vos droits Windows et peuvent
+  acceder au reseau et aux fichiers hors du projet. Reservez cet
+  accord aux projets de confiance. Les autres logiciels partages
+  continuent a demander une confirmation par lancement.
+- Dans Outils et agents, /skills permet de creer des commandes pour
+  Codex, Claude Code ou les deux. Choisissez un projet ou tous les
+  projets. Le texte apres /nom remplace $ARGUMENTS. L'import de SKILL.md
+  propose un brouillon avec le nom, la description et les instructions.
+- /hooks associe un script npm ou un fichier Node.js du projet a une
+  demande en ecriture ou a un commit du panneau Git. Verifiez scripts
+  et dependances avant de confirmer. Le lancement utilise vos droits
+  Windows hors du bac a sable, avec une limite de 60 secondes par Hook.
+  Les regles sont gerees par AI Manager et partagees entre les profils
+  concernes. Elles ne modifient pas les reglages natifs des outils.
+- Pendant une reponse, Ctrl + Entree envoie une precision en direct
+  quand le bouton Envoyer maintenant est disponible. Entree met le
+  message en file. Verifie la reception avant de renvoyer une precision.
+- Choisis Validation interactive pour recevoir les demandes de l'outil
+  dans le chat. Controle la commande et son dossier avant d'autoriser.
+  Les commandes peuvent agir en dehors du projet. Sans reponse, les
+  demandes sont refusees apres deux minutes.
+- Le plan et les actions se mettent a jour selon les informations de
+  l'outil. Les extraits de commandes et resultats sont temporaires.
+  Alertes active les notifications Windows en arriere-plan et propose
+  de creer un raccourci dans le menu Demarrer pour la version portable.
+- Dans Chat, ouvre Outils et agents pour le profil actif.
+  /mcp connecte un serveur Streamable HTTP de confiance sans compte,
+  en HTTPS ou en HTTP local. Choisis les outils du prochain message.
+  Verifie chaque appel. Meme en lecture seule, le serveur peut modifier
+  des donnees distantes. Aucun secret dans l'adresse du serveur.
+  /equipe suivi de ta demande active Equipe auto pour ce message.
+  L'agent principal repartit les missions entre 1 a 3 sous-agents.
+  Apres accord initial pour le profil et le projet, les ajouts,
+  modifications et suppressions sans conflit sont integres au projet.
+  Les fichiers remplaces ou supprimes sont sauvegardes. Les copies
+  restent sur disque. Seuls les conflits de fichiers sont a trancher.
+  Les pieces jointes exigent toujours un accord pour leur envoi.
+  /agents lance jusqu'a trois sous-agents en lecture seule par defaut.
+  Pour les autoriser a ecrire en parallele, coche Modifier des copies
+  separees. Choisis les roles et indique la mission de chacun.
+  Apres la synthese, utilise Comparer les copies et choisis les versions
+  des fichiers a integrer. Le projet reste reserve jusque-la.
+  Les copies et sauvegardes restent dans AI-Agents-... pres du projet.
+  Cette option est disponible hors Duo, Plan, Revue et MCP.
+  Chaque sous-agent consomme du quota et partage le contexte recent.
+  /automations planifie une tache unique, quotidienne ou hebdomadaire.
+  Garde AI Manager ouvert et le projet selectionne, hors Duo, avec
+  l'abonnement connecte. Les taches sont en lecture seule. Consulte
+  les discussions Auto et le journal. Les echeances manquees de plus
+  de 90 secondes sont ignorees. Aucune tache active par defaut.
+
+- Dans Espace Code, ouvre Memoire ou /memory pour enregistrer et activer
+  les consignes du projet. Elles sont partagees entre les profils Codex
+  et Claude Code du projet, y compris leurs sous-agents. Evite les secrets.
+- /context permet de regler le resume automatique de la discussion.
+  Le seuil initial est de 32 000 jetons estimes. /compact prepare un
+  resume local a relire. Le prochain envoi lance une nouvelle session
+  avec le resume et conserve tout l'historique dans AI Manager.
+- /git ouvre les differences, l'index, les commits et les branches locales.
+  Git doit etre installe. Choisis la racine d'un projet de confiance.
+  Verifie tout l'index avant de confirmer un commit.
+- Choisis un depot distant ou utilise Relier origin avec une adresse
+  HTTPS ou SSH sans secret. Git utilise les acces configures sur le PC.
+  Push publie les commits de la branche apres confirmation. Pull exige
+  un dossier propre et s'arrete si les historiques divergent.
+  Les compteurs indiquent le dernier etat connu. Actualiser reste local.
+- En cas de divergence, choisis Fusionner puis ouvre chaque fichier en
+  conflit. Compare les blocs, choisis une version ou les deux et corrige
+  le resultat. Marquer comme resolu ecrit le fichier et prepare le commit.
+  Verifie l'index puis termine la fusion. Le Push reste separe.
+  Abandonner la fusion peut faire perdre les corrections en cours.
+- Proposer avec Codex ou Claude Code transmet les blocs en conflit et
+  leur contexte au profil choisi. Relis le brouillon avant validation.
+- /checks active les tests et la revue croisee pour ce profil et ce
+  projet en mode modification ou equipe auto. Les tests sont executes
+  sur le PC hors du bac a sable. Utilise un projet de confiance.
+  Choisis jusqu'a deux corrections avec relance. La revue utilise
+  l'abonnement de l'autre profil. Consulte les resultats sous la reponse.
+- Dans Equipe persistante, ouvre Taches et decisions puis choisis
+  Proposer un plan depuis le chat. Envoie ton objectif. Ajoute la
+  proposition, verifie les dependances, les fichiers et les responsables,
+  puis enregistre. Prepare 1 lot a valider ou jusqu'a 6 lots enchaines.
+  Les reservations sont controlees a la fusion des copies.
+- Dans Logiciels locaux, enregistre Blender puis ouvre Blender Studio.
+  Lance une scene ou suis les instructions pour relier Blender ouvert.
+  Active le partage du logiciel et de la liaison pour ton equipe.
+  Dans Equipe persistante > Gerer les autorisations, coche
+  Scene Blender Studio ou choisis Autoriser pour la conversation
+  lors de la premiere demande. Les membres de cette equipe pourront
+  modifier la scene, creer des copies, des rendus et des exports GLB.
+  Redemander a chaque action retire cet accord, meme en cours de travail.
+  Une scene enregistree est reconnue par son chemin et son nom apres
+  reconnexion. Sans fichier, l'accord expire a la deconnexion.
+  Le lancement de scripts et l'ecriture du projet restent independants.
+  Les copies .blend, les rendus et les GLB restent dans le dossier
+  des versions du profil et du projet. Surveille l'espace disque.
+- Dans Equipe persistante > Gerer les autorisations, choisis Scripts seuls
+  pour Blender, Python ou Node.js afin d'autoriser tous leurs scripts,
+  y compris ceux que les agents vont creer. Confirme une seule fois.
+  Pour un seul script, choisis Ce script pour le fil lors du lancement.
+  Un changement de contenu ou de parametres demande un nouvel accord.
+  Les dependances importees peuvent changer. Les scripts ont tes droits
+  Windows et peuvent acceder au reseau et aux fichiers hors du projet.
+  Retirer un accord bloque les prochains lancements automatiques.
+  Un logiciel autorise dans Logiciels locaux couvre deja ses scripts.
+- Choisis Autonome dans le chat Codex ou Claude Code, ou tape /auto
+  suivi de ton objectif. Regle la limite (4 etapes et 10 min par defaut)
+  puis confirme le lancement (jusqu'a 80 etapes et 4 heures).
+  Objectif et budget permet de definir les criteres, les tests entre
+  etapes et les logiciels locaux. Le seuil de jetons est verifie apres
+  chaque reponse principale et peut etre depasse. Les questions de suivi
+  et les controles supplementaires peuvent aussi utiliser le quota.
+  Garde AI Manager ouvert. Tu peux demander une pause en fin d'etape
+  ou arreter immediatement. Les changements restent sur le disque.
+- Checkpoints ou /checkpoints affiche les versions locales chiffrees.
+  Verifie les differences et les suppressions avant de restaurer un point
+  ou une mission entiere. Seuls les textes admissibles sont couverts.
+  Apres une coupure, rouvre le chat pour examiner le point recupere.
+- Dans le chat, utilise Creer une branche ou /fork pour explorer une
+  autre piste. Modifier et reessayer ou /retry prepare une variante
+  de la demande. Nomme la branche puis verifie le brouillon. Les deux
+  discussions partagent les fichiers du projet. Pour un ancien message,
+  le contexte reprend au plus 24 000 caracteres de texte. Ajoute les
+  pieces utiles avant envoi. Comparer les reponses affiche les deux
+  versions cote a cote.
+- Pendant une reponse Codex ou Claude Code, ecris la suite puis utilise
+  Entree ou Mettre en file. Jusqu'a 10 messages peuvent attendre dans
+  une discussion. Ils partent dans l'ordre apres chaque reponse reussie.
+  Les fleches changent l'ordre. Clique sur un message pour le modifier.
+  Pause laisse finir la reponse. Arreter interrompt le travail en cours.
+  Apres un arret, une erreur ou un conflit, clique sur Reprendre quand
+  tu es pret. Les files des abonnements sont chiffrees sur ce PC et
+  retrouvees en pause au redemarrage. La file API disparait en quittant.
+  Verifie les copies et les fichiers avant de reprendre une mission.
+- Dans le chat Codex ou Claude Code, clique sur Images, depose tes
+  fichiers ou colle une capture avec Ctrl + V (Windows + Maj + S).
+  Ajoute jusqu'a 4 images PNG, JPEG ou WebP. Clique sur la miniature
+  pour verifier le contenu avant envoi. Le bouton x la retire.
+  Sans consigne, le chat demande une analyse des images. Chaque agent
+  du message peut voir les captures. Verifie les donnees sensibles.
+  Les miniatures recentes restent dans l'historique local chiffre.
+- Apres un nouveau message qui modifie le projet, clique sur Checkpoint
+  ou tape /diff. Choisis le message puis le fichier.
+  /undo et /rewind ouvrent aussi cette vue. Confirme pour annuler ou
+  retablir un fichier entier. La discussion reste intacte.
+  Le suivi local est limite aux fichiers texte admissibles. Les retouches
+  faites par un autre outil pendant le travail peuvent aussi apparaitre.
+  Un changement ulterieur incompatible bloque la restauration.
+  Conserve une sauvegarde de tes projets.
+- Dans Projet et terminal, tu peux utiliser les outils interactifs.
+  Installe separement Codex CLI ou Claude Code. Ajoute un profil, clique
+  sur Se connecter puis Verifier, et choisis ton projet avec Parcourir.
+  La connexion se fait dans une fenetre Windows externe. Nouvelle
+  session et Reprendre ouvrent un terminal dans AI Manager.
+  Un profil peut garder une session ouverte. Utilise des dossiers
+  distincts pour travailler en parallele et active Cote a cote.
+  Inserer place le brouillon dans le terminal. Valide dans l'outil.
+  Verifie le compte actif avant ta premiere demande. Ces outils peuvent
+  modifier les fichiers et transmettre du contexte au fournisseur.
+  Quitter AI Manager interrompt les sessions. Archiver un profil
+  conserve sa connexion et ses notes. Deconnecte-le si necessaire.
 
 
 --------------------------------------------------------

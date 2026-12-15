@@ -21,6 +21,8 @@
   // Chargement PARESSEUX (audit perf) : ~8 Mo de JS Monaco ne sont plus parsés
   // au démarrage mais au premier clic sur l'éditeur (qui démarre replié).
   var monacoRequested = false;
+  let resolveMonaco;
+  const ready=new Promise(resolve=>{resolveMonaco=resolve;});
   function ensureMonacoLoaded() {
     if (monacoRequested) return;
     monacoRequested = true;
@@ -58,6 +60,7 @@
           function () {
             console.log('[editor] Monaco chargé OK');
             if (window.__initMonacoEditor) window.__initMonacoEditor();
+            resolveMonaco(window.monaco);
           },
           function (err) {
             // Échec du chargement du module Monaco.
@@ -74,6 +77,7 @@
   }
 
   function onMonacoUnavailable() {
+    resolveMonaco(null);
     // Monaco indisponible : on bascule sur l'éditeur de secours (textarea).
     if (window.__initFallbackEditor) window.__initFallbackEditor();
   }
@@ -160,6 +164,7 @@
       binary: 'Fichier binaire : il ne peut pas être ouvert dans l\'éditeur.',
       unreadable: 'Fichier illisible (droits insuffisants, ou fichier déplacé/supprimé).',
       write_failed: 'Erreur d\'enregistrement.',
+      changed: 'Ce fichier a changé sur le disque. Copiez vos modifications avant de le rouvrir.',
       too_large: 'Contenu trop volumineux (limite : 20 Mo).',
       invalid: 'Contenu invalide.'
     };
@@ -182,10 +187,13 @@
     window.selectLocalFolder = async function() {
       // Le dossier choisi dans la boîte de dialogue devient, côté processus
       // principal, une racine autorisée : seuls ses fichiers seront accessibles.
-      let folderPath, res;
+      const dir = await api.files.selectFolder().catch(() => null);
+      if (dir) return showFolder(dir);
+    }
+
+    async function showFolder(folderPath) {
+      let res;
       try {
-        folderPath = await api.files.selectFolder();
-        if (!folderPath) return;
         res = await api.files.listDirectory(folderPath);
       } catch (e) {
         console.error('[files] ouverture du dossier impossible :', e && e.message);
@@ -234,7 +242,8 @@
 
       setEditorContent(content, lang, currentFileReadOnly);
     }
+    return { showFolder };
   }
 
-  OVCR.editor = { init, ensureMonacoLoaded };
+  OVCR.editor = { init, ensureMonacoLoaded, load:()=>{ensureMonacoLoaded();return ready;} };
 })();

@@ -10,6 +10,8 @@ window.OVCR_ICONS = {"bolt":{"vb":"0 0 448 512","p":"M349.4 44.6c5.9-13.7 1.5-29
 // licence tierce), grille de 24 px, trait de 2 px. « r: 1 » = règle de
 // remplissage evenodd (formes évidées : loupe, cadre, clavier…).
 Object.assign(window.OVCR_ICONS, {
+  "history": { vb: "0 0 24 24", r: 1, p: "M3 11a9 9 0 1 1 2.4 7.2l1.5-1.4A7 7 0 1 0 5 11h3l-4 4-4-4h3zm8-4h2v5l3 2-1 1.7-4-2.7z" },
+  "terminal": { vb: "0 0 24 24", r: 1, p: "M2 3h20v18H2zM4 5v14h16V5zM7 8l4 4-4 4-1.4-1.4L8.2 12 5.6 9.4zM12 14h6v2h-6z" },
   "search": { vb: "0 0 24 24", r: 1, p: "M10.5 3a7.5 7.5 0 0 1 5.96 12.05l4.25 4.24-1.42 1.42-4.24-4.25A7.5 7.5 0 1 1 10.5 3zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z" },
   "ellipsis": { vb: "0 0 24 24", p: "M5 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm7 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm7 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4z" },
   "rotate": { vb: "0 0 24 24", r: 1, p: "M16 5.07A8 8 0 1 1 12 4v2a6 6 0 1 0 3 .8zM13.5 2.5H20V9z" },

@@ -75,7 +75,7 @@
       });
     }
 
-    window.openService = function(accId, svcId) {
+    window.openService = function(accId, svcId, destination) {
       const acc = state.accounts.find(a => a.id === accId);
       const svc = SERVICES.find(s => s.id === svcId);
       if (!acc || !svc) return;
@@ -88,7 +88,7 @@
       state.activePaneId = nextPaneId();
       state.targetChosen = false;
       const pane = document.getElementById(`pane${state.activePaneId}`);
-      mountService(pane, acc, svc);
+      mountService(pane, acc, svc, destination);
       state.lastPaneId = state.activePaneId; // panneau « actif » : le dernier utilisé (raccourcis)
       renderAccounts(); // après le montage : la ligne du service ouvert est surlignée
 
@@ -186,7 +186,7 @@
     // écouteurs. Un remontage (« Recharger le service ») recrée la webview sur
     // la MÊME partition persist:<profil> : la session de connexion est conservée.
     const PE = window.OVCRPaneErrors;
-    function mountService(pane, acc, svc) {
+    function mountService(pane, acc, svc, destination) {
       pane.innerHTML = '';
       pane.dataset.acc = acc.id;
       pane.dataset.svc = svc.id;
@@ -213,7 +213,8 @@
 
       const webview = document.createElement('webview');
       webview.setAttribute('partition', `persist:${acc.profile}`);
-      webview.setAttribute('src', svc.url);
+      const start = destination || svc.url;
+      webview.setAttribute('src', start);
       webview.setAttribute('allowpopups', '');
       webview.style.width = '100%';
       webview.style.height = '100%';
@@ -286,9 +287,9 @@
         failed = false;
         hideError();
         showLoading();
-        webview.loadURL(url || svc.url).catch(e => console.warn('[panneau] nouvel essai :', e && e.message));
+        webview.loadURL(url || start).catch(() => console.warn('[panneau] échec du nouvel essai'));
       };
-      const remount = () => mountService(pane, acc, svc);
+      const remount = () => mountService(pane, acc, svc, destination);
       pane.ovcrReload = () => reload(); // F5 / Ctrl+R (menu de l'application, 1.13.0)
       // « Recharger » de l'en-tête : la page du site est rechargée dans la MÊME
       // webview (rien n'est recréé) ; après un plantage, la webview est recréée.
@@ -305,6 +306,12 @@
 
       webview.addEventListener('did-start-loading', () => { if (!failed) showLoading(); });
       webview.addEventListener('dom-ready', () => { clearTimeout(safety); hideLoading(); });
+      if (svc.id === 'claude' || svc.id === 'chatgpt') {
+        webview.addEventListener('dom-ready', () => {
+          if (!webview.isConnected) return;
+          api.library.attach(acc.id,svc.id,webview.getWebContentsId()).catch(() => {});
+        });
+      }
       webview.addEventListener('did-stop-loading', hideLoading);
 
       webview.addEventListener('did-fail-load', (e) => {
