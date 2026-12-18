@@ -28,6 +28,9 @@ function environment(source, tool, home) {
 }
 
 const powershell = () => path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+// Chaque commande PowerShell porte le nom de son module. Sans lui, PowerShell
+// analyse tous les modules installés avant de la trouver : plus de 20 s sur un
+// PC qui en a beaucoup, donc au-delà de nos délais.
 const psArgs = ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command'];
 const hidden = { windowsHide: true, timeout: 12000, maxBuffer: 32768, shell: false };
 
@@ -79,7 +82,7 @@ async function detect() {
   let codex = found;
   if (!codex) {
     try {
-      const query = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; (Get-AppxPackage -Name OpenAI.Codex | Where-Object PackageFamilyName -eq 'OpenAI.Codex_2p2nqsd0c76g0' | Select-Object -First 1).InstallLocation";
+      const query = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; (Appx\\Get-AppxPackage -Name OpenAI.Codex | Microsoft.PowerShell.Core\\Where-Object PackageFamilyName -eq 'OpenAI.Codex_2p2nqsd0c76g0' | Microsoft.PowerShell.Utility\\Select-Object -First 1).InstallLocation";
       const { stdout } = await execute(powershell(), [...psArgs, query], {
         ...hidden, cwd: process.env.SystemRoot, env: environment(process.env)
       });
@@ -161,7 +164,7 @@ const LAUNCH = [
   '$env:OVCR_PROGRAM=$null', '$env:OVCR_PROJECT=$null', '$env:OVCR_OPTIONS=$null',
   '$params=@{FilePath=$file;WorkingDirectory=[System.Management.Automation.WildcardPattern]::Escape($dir);PassThru=$true;WindowStyle="Normal"}',
   'if($opts){$params.ArgumentList=$opts}',
-  '$child=Start-Process @params',
+  '$child=Microsoft.PowerShell.Management\\Start-Process @params',
   '[Console]::WriteLine("READY")',
   '$child.WaitForExit()', 'exit $child.ExitCode'
 ].join('; ');
@@ -202,7 +205,7 @@ async function version({tool,exe,home,neutral}) {
 // Lire les ressources de version Windows sans lancer les programmes du projet.
 async function fileVersions(files) {
   if (!files.length || process.platform!=='win32') return [];
-  const script='$paths=ConvertFrom-Json $env:OVCR_PROGRAMS; foreach ($f in $paths) {try {$v=[Diagnostics.FileVersionInfo]::GetVersionInfo($f).ProductVersion; [Console]::WriteLine([string]$v)} catch {[Console]::WriteLine("")}}';
+  const script='$paths=Microsoft.PowerShell.Utility\\ConvertFrom-Json $env:OVCR_PROGRAMS; foreach ($f in $paths) {try {$v=[Diagnostics.FileVersionInfo]::GetVersionInfo($f).ProductVersion; [Console]::WriteLine([string]$v)} catch {[Console]::WriteLine("")}}';
   const result=await execute(powershell(),[...psArgs,script],{...hidden,timeout:4500,cwd:process.env.SystemRoot,
     env:{...environment(process.env),OVCR_PROGRAMS:JSON.stringify(files)}});
   return result.stdout.split(/\r?\n/).map(s=>s.match(/^\d+(?:\.\d+){1,4}/)?.[0]);

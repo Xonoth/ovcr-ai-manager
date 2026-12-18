@@ -363,6 +363,13 @@ test('vérification prudente du mode de connexion et du dossier de Claude', () =
   assert.equal(parseStatus('codex',dir,1,'','Error'),'unknown');
 });
 
+test('Windows : chaque commande PowerShell précise son module', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../../code-tools.js'), 'utf8');
+  const found = source.match(/[\w.\\]*\b(?:Get|Start|Select|Where|ForEach|Sort|ConvertFrom|ConvertTo|New|Import|Test|Write|Out)-[A-Z]\w+/g);
+  assert.ok(found.length >= 5);
+  assert.deepEqual(found.filter(name => !name.includes('\\')), []);
+});
+
 test('Windows : console interactive, nom du dossier littéral et fin de session', {
   skip: process.platform !== 'win32', timeout: 25000
 }, async t => {
@@ -379,6 +386,8 @@ test('Windows : console interactive, nom du dossier littéral et fin de session'
     assert.ok(!opts.shell);
     assert.ok(!args.join(' ').includes(ctx.local));
     const cmd = args.map(arg => arg.replace('WindowStyle="Normal"', 'WindowStyle="Hidden"'));
+    // Une commande sans nom de module échoue ici au lieu de fouiller tous les modules.
+    cmd.push("$PSModuleAutoLoadingPreference='ModuleQualified'; " + cmd.pop());
     return require('node:child_process').spawn(file, cmd, opts);
   };
   let finish;
