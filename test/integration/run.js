@@ -19,6 +19,7 @@ const electron = require('electron'); // depuis Node : chemin du binaire
 const SCENARIOS = [
   ['smoke.js'],
   ['code-space.js'],
+  ['code-onboarding.js', { OVCR_TEST_NODE: process.execPath }],
   ['code-terminal.js', { OVCR_TEST_NODE: process.execPath }],
   ['code-chat.js', { OVCR_TEST_NODE: process.execPath }],
   ['code-duo.js', { OVCR_TEST_NODE: process.execPath }],

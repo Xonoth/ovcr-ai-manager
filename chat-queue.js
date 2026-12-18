@@ -104,7 +104,7 @@ function createQueue({operation,profile,allowed,running,sendTurn,validText,root,
   const advance=operation(async(data,q)=>{
     if (get(q.owner,q.source,q.thread)!==q || q.paused) return {ok:true};
     return dispatch(data,q);
-  });
+  },{background:true});
   async function completed(id,task,error) {
     const q=get(id,task.source,task.threadId);
     if (!q) return;

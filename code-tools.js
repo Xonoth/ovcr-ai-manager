@@ -1,7 +1,7 @@
 // Outils interactifs de l’Espace Code. Aucune commande, option libre ou
 // variable d’environnement n'est acceptée depuis la page Electron.
 const path = require('node:path');
-const fs = require('node:fs/promises');
+const { locate, firstExecutable } = require('./code-locate');
 const { execFile, spawn } = require('node:child_process');
 const { promisify } = require('node:util');
 const { createHash } = require('node:crypto');
@@ -71,38 +71,20 @@ async function terminalArguments({ tool, action, exe, home, neutral, preferMxc, 
   return args;
 }
 
-async function firstExecutable(files) {
-  for (const file of files) {
-    try {
-      const actual = await fs.realpath(file);
-      if (path.extname(actual).toLowerCase() === '.exe' && (await fs.stat(actual)).isFile()) return actual;
-    } catch { /* installation absente, essayer l’emplacement suivant */ }
-  }
-  return null;
-}
-
 // Pas de recherche dans le dossier du projet ni d'exécution des scripts .cmd
 // de npm. Le chemin de l'application du Store change à chaque mise à jour.
 async function detect() {
   if (process.platform !== 'win32') return { codex: null, claude: null };
-  const { USERPROFILE, LOCALAPPDATA, APPDATA, SystemRoot } = process.env;
-  const bin = path.join(USERPROFILE, '.local', 'bin');
-  const claude = await firstExecutable([path.join(bin, 'claude.exe')]);
-  const npm = path.join(APPDATA, 'npm', 'node_modules', '@openai', 'codex');
-  const vendor = path.join('vendor', 'x86_64-pc-windows-msvc', 'codex', 'codex.exe');
-  let codex = await firstExecutable([
-    path.join(LOCALAPPDATA, 'Programs', 'OpenAI', 'Codex', 'bin', 'codex.exe'),
-    path.join(bin, 'codex.exe'), path.join(npm, vendor),
-    path.join(npm, 'node_modules', '@openai', 'codex-win32-x64', vendor)
-  ]);
+  const [claude, found] = await Promise.all([locate('claude'), locate('codex')]);
+  let codex = found;
   if (!codex) {
     try {
       const query = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; (Get-AppxPackage -Name OpenAI.Codex | Where-Object PackageFamilyName -eq 'OpenAI.Codex_2p2nqsd0c76g0' | Select-Object -First 1).InstallLocation";
       const { stdout } = await execute(powershell(), [...psArgs, query], {
-        ...hidden, cwd: SystemRoot, env: environment(process.env)
+        ...hidden, cwd: process.env.SystemRoot, env: environment(process.env)
       });
       const dir = stdout.trim();
-      if (path.isAbsolute(dir) && /^OpenAI\.Codex_[\d.]+_x64__2p2nqsd0c76g0$/i.test(path.basename(dir))) {
+      if (path.isAbsolute(dir) && /^OpenAI\.Codex_[\d.]+_(?:x64|arm64)__2p2nqsd0c76g0$/i.test(path.basename(dir))) {
         codex = await firstExecutable([path.join(dir, 'app', 'resources', 'codex.exe')]);
       }
     } catch { /* Windows sans Appx ou stratégie bloquant PowerShell */ }

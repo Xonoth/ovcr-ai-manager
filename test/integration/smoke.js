@@ -13,7 +13,7 @@ scenario('Démarrage et sécurité (profil vide)', {}, async ({ win, js, check, 
   check('pas de process dans la page', await js('typeof process === "undefined"'));
   const api = await js(`JSON.stringify(Object.fromEntries(Object.entries(window.ovcr).map(([k, v]) => [k, Object.keys(v).sort()])))`);
   check('API window.ovcr exposée (liste fermée, une méthode par opération)', api === JSON.stringify({
-    code: ['ack', 'add', 'archive', 'blender', 'care', 'check', 'duoCreate', 'duoFinish', 'duoRead', 'duoReview', 'editor', 'focus', 'forget', 'git', 'input', 'list', 'memory', 'note', 'onClosed', 'onOutput', 'project', 'rename', 'resize', 'run', 'software', 'stop', 'workbench'],
+    code: ['ack', 'add', 'archive', 'blender', 'care', 'check', 'duoCreate', 'duoFinish', 'duoRead', 'duoReview', 'editor', 'focus', 'forget', 'git', 'input', 'installHelp', 'list', 'memory', 'note', 'onClosed', 'onOutput', 'project', 'rename', 'resize', 'run', 'software', 'stop', 'workbench'],
     chat: ['alerts', 'applyImport', 'aside', 'branch', 'cancel', 'change', 'checks', 'collect', 'context', 'decide', 'favorite', 'files', 'history', 'models', 'onUpdate', 'pauseMission', 'preview', 'queue', 'restore', 'revision', 'rules', 'send', 'server', 'setKey', 'setModel', 'steer', 'studio', 'task', 'team', 'usage', 'watch'],
     library: ['action', 'attach', 'catalog', 'history', 'link', 'linked'],
     files: ['listDirectory', 'readFile', 'saveFile', 'selectFolder'],

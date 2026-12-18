@@ -84,7 +84,7 @@ function createStudio({operation,save,confirm,context,projectReady,allowed,runni
     run.threadId = threadId;
     if (['auth','accountChanged','signedOut'].includes(error)) task.enabled = false;
     return save(data);
-  });
+  },{background:true});
   async function execute(data,t,manual) {
     const at = now(), owner = generation(), runTime = t.next;
     const run = {id:randomUUID(),at,status:'running'};
@@ -161,7 +161,7 @@ function createStudio({operation,save,confirm,context,projectReady,allowed,runni
     if (!list.length) return {ok:true};
     const result = await execute(data,list[0],false);
     return {...result,more:list.length>1 && !['storage','key','cancelled','limit'].includes(result.error)};
-  });
+  },{background:true});
   async function tick() {
     // Laisser passer les demandes de l’interface entre deux échéances.
     const owner = generation();

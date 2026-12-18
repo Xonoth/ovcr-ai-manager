@@ -42,6 +42,14 @@ Pensé à l'origine pour la communauté [OverCreep](https://overcreep.ovh), publ
 
 Ouvrez **Espace Code** dans la barre du haut ou recherchez « Espace Code » avec **Ctrl+K**. Les sessions Codex et Claude Code s’affichent directement dans AI Manager. Les deux outils sont facultatifs et s’installent séparément.
 
+### Première utilisation
+
+1. Créez un profil pour Codex ou Claude Code. Un profil correspond à un compte.
+2. Suivez la carte **Préparer** dans le chat : installer l’outil officiel, se connecter, choisir un dossier de projet. Les étapes déjà faites sont cochées.
+3. Envoyez votre premier message. Le chat démarre en lecture seule.
+
+AI Manager trouve les outils installés avec leur installateur officiel, winget ou npm, l’application Codex du Microsoft Store et les programmes accessibles par le PATH. La recherche reprend quand vous revenez dans la fenêtre. Claude Code demande un abonnement Claude payant.
+
 ### Logiciels locaux et rendus 3D
 
 1. Sélectionnez votre projet dans **Espace Code**. Ouvrez **Outils et agents → Logiciels locaux**, ou **Agents → Nouvelle mission → Logiciels locaux**.

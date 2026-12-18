@@ -47,7 +47,7 @@ async function readResult(s) {
     return JSON.parse(await fs.readFile(file,'utf8'));
   } catch {return null;}
 }
-function create({root,operation,confirm,projectReady,generation,running,thumbnail,openFolder,launch=spawn,save,cliPaths}) {
+function create({root,operation,decision=fn=>fn,confirm,projectReady,generation,running,thumbnail,openFolder,launch=spawn,save,cliPaths}) {
   const sessions=new Map();
   const key=(id,project)=>id+'/'+project;
   function detach(s) {
@@ -208,32 +208,57 @@ function create({root,operation,confirm,projectReady,generation,running,thumbnai
     return {active:!!link?.active,available:!!link,label:link?.identity.label,temporary:link?.identity.temporary,token:link?.s.temporary,
       saved:saved && (!saved.temporary || link?.active)?saved.label:undefined};
   }
-  async function permit(data,project,thread,request) {
-    const owner=generation();
-    const link=await binding(project,thread);
-    const current=()=>owner===generation() && (!request || request.allowed()) &&
-      link && sessions.get(link.s.key)===link.s && !link.s.uncertain && (!request || request.s===link.s);
-    if (!current()) return fail('studioWaiting');
-    if (link.active) return {ok:true};
+  const usable=(link,request)=>link && sessions.get(link.s.key)===link.s && !link.s.uncertain &&
+    (!request || request.allowed() && request.s===link.s);
+  function ask(project,thread,{s,identity},request) {
     const {leader}=thread.squad;
-    const {s,identity,scope}=link;
-    const response=await confirm({action:request?'studioEdit':'studioGrant',name:request?.actor || leader.name,
+    return confirm({action:request?'studioEdit':'studioGrant',name:request?.actor || leader.name,
       dir:project.dir,detail:request?JSON.stringify(request.input,null,2):'',exe:s.entry.file,
       crew:{title:thread.title,roster:teamEdits.describe(thread.squad),label:identity.label,temporary:identity.temporary}});
-    if (!current()) return fail('cancelled');
-    if (request && response===true) return {ok:true};
-    if (response?.approveStudioThread!==true) return fail('cancelled');
+  }
+  // Accord demandé depuis le panneau de l'équipe, pendant une opération.
+  async function permit(data,project,thread) {
+    const owner=generation();
+    const link=await binding(project,thread);
+    const current=()=>owner===generation() && usable(link);
+    if (!current()) return fail('studioWaiting');
+    if (link.active) return {ok:true};
+    const {scope}=link;
+    const response=await ask(project,thread,link);
+    if (!current() || response?.approveStudioThread!==true) return fail('cancelled');
     if (!await projectReady(project.dir) || scope!==await teamEdits.scope(project,thread,await cliPaths()) ||
         !current()) return fail('studioWaiting');
     if (!grant(project,thread,link)) return fail('studioWaiting');
     return save(data);
   }
-  const checkTeam=operation(async(data,thread,request)=>{
+  async function examine(data,thread,request) {
     const id=thread.squad.leader.id;
     const project=data.projects.find(v=>v.id===thread.projectId);
     if (!project || running.get(id)?.threadId!==thread.id || !request.allowed() ||
         !data.profiles.some(p=>p.id===id && !p.archived && p.projectId===project.id)) return fail('cancelled');
-    return permit(data,project,thread,request);
+    const link=await binding(project,thread);
+    if (!usable(link,request)) return fail('studioWaiting');
+    return link.active?{ok:true}:{ok:true,ask:true,project,link};
+  }
+  const check=operation(examine,{background:true});
+  const record=operation(async(data,thread,request,asked)=>{
+    const now=await examine(data,thread,request);
+    if (!now.ok || !now.ask) return now;
+    if (!await projectReady(now.project.dir) || !usable(now.link,request) || now.link.scope!==asked.scope ||
+        now.link.identity.scene!==asked.identity.scene || !grant(now.project,thread,now.link)) return fail('studioWaiting');
+    return save(data);
+  },{background:true});
+  // Demande d'un agent : la question est posée hors du verrou, puis la scène,
+  // le fil et le projet sont contrôlés à nouveau avant d'enregistrer l'accord.
+  const checkTeam=decision(async(thread,request)=>{
+    const owner=generation();
+    const asked=await check(thread,request);
+    if (!asked.ok || !asked.ask) return asked;
+    const response=await ask(asked.project,thread,asked.link,request);
+    if (owner!==generation() || !usable(asked.link,request)) return fail('cancelled');
+    if (response===true) return {ok:true};
+    if (response?.approveStudioThread!==true) return fail('cancelled');
+    return record(thread,request,asked.link);
   });
   function access(p,project,team,programs,getThread) {
     const s=sessions.get(key(p.id,project.id));

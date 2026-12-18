@@ -441,6 +441,7 @@ const previews=require('./project-preview').create({session:require('electron').
       buttons:['Ouvrir','Annuler'],defaultId:1,cancelId:1,noLink:true});
     return choice.response===0 && !win.isDestroyed();
   }});
+const consent = require('./chat-consent');
 const codeSpace = require('./code-space').createCodeSpace({
   ...privateFiles, tools: require('./code-tools'),preview:previews,
   chooseSoftware: async () => {
@@ -476,10 +477,6 @@ const codeSpace = require('./code-space').createCodeSpace({
         buttons:['Conserver une copie et restaurer','Annuler'],cancelId:1,defaultId:1,noLink:true});
       return result.response===0 && !win.isDestroyed();
     }
-    const editsWarning='L’accord pour la conversation couvre les prochains envois ordinaires et ceux de la file, même après redémarrage. '+
-      'Les profils utilisent leurs abonnements et partagent le contexte du projet. Les modifications et suppressions sans conflit sont intégrées après sauvegarde. '+
-      'Les pièces jointes, les hooks, les vérifications et les logiciels locaux ont chacun leur accord dans le panneau. '+
-      'Vous pouvez rétablir la confirmation avant chaque envoi dans Équipe persistante → Gérer les autorisations.';
     const mxcChoice={checkboxLabel:'Privilégier l’isolation Windows MXC si disponible (sans installation administrateur)',checkboxChecked:true};
     if (action==='teamAccess' || action==='chat' && crew?.access) {
       const win=mainWindow;
@@ -500,7 +497,7 @@ const codeSpace = require('./code-space').createCodeSpace({
       if (!win || win.isDestroyed()) return false;
       const answer=await dialog.showMessageBox(win,{type:'warning',title:'Équipe persistante · '+name,
         message:'Autoriser cette équipe à modifier le projet pour toute la conversation ?',
-        detail:dir+'\n\n'+crew.title+'\n'+crew.roster.join('\n')+'\n\n'+editsWarning+
+        detail:dir+'\n\n'+crew.title+'\n'+crew.roster.join('\n')+'\n\n'+consent.edits+
           '\n\nLes agents peuvent exécuter des commandes. Les copies '+(worktrees?'Git Worktrees ':'')+
           'incluent les fichiers non suivis et restent sur disque. Réservez cet accès aux projets de confiance.'+
           (memory?'\nMémoire du projet partagée · '+memory+' caractères.':''),
@@ -508,15 +505,12 @@ const codeSpace = require('./code-space').createCodeSpace({
       return answer.response===0 && !win.isDestroyed()?
         {approveProjectEdits:true,preferMxc:crew.usesCodex && answer.checkboxChecked===true}:false;
     }
-    const conversationWarning='Tous les participants de ce fil pourront lancer les logiciels sélectionnés et leurs scripts sans validation à chaque tour, même après redémarrage. '+
-      'Ces programmes ont vos droits Windows et peuvent accéder au réseau et aux fichiers hors du projet. Les sorties texte sont transmises aux agents. '+
-      'Retirez l’accès dans Équipe persistante → Gérer les autorisations. Réservez ce choix aux projets de confiance.';
     if (action==='conversationSoftware') {
       const win=mainWindow;
       if (!win || win.isDestroyed()) return false;
       const result=await dialog.showMessageBox(win,{type:'warning',title:'Équipe persistante · '+name,
         message:'Autoriser ces logiciels pour toute la conversation ?',
-        detail:dir+'\n\n'+args+'\n\n'+conversationWarning,
+        detail:dir+'\n\n'+args+'\n\n'+consent.software,
         buttons:['Autoriser pour la conversation','Annuler'],cancelId:1,defaultId:1,noLink:true});
       return result.response===0 && !win.isDestroyed()?{approveForConversation:true}:false;
     }
@@ -697,56 +691,8 @@ const codeSpace = require('./code-space').createCodeSpace({
     const offerConversation=offerMission && crew.persistent;
     const offerEdits=action==='chat' && crew?.offerEdits===true;
     const verb = { start: 'Démarrer', resume: 'Reprendre', login: 'Se connecter', logout: 'Se déconnecter', editor: 'Ouvrir dans l’éditeur', chat: 'Autoriser et envoyer', watch:'Associer ce dossier' }[action];
-    const detail = action === 'chat' ? dir + '\n\n'
-      + (diagnostic?diagnostic+'\n\n':'')
-      + (offerEdits?(offerConversation?'Seul « Projet et logiciels pour la conversation » mémorise aussi les modifications du projet.\n':'')+
-        editsWarning+'\n\nParticipants du fil\n'+crew.roster.join('\n')+'\n\n':
-        crew?.projectEdits?'Les modifications du projet sont déjà autorisées dans ce fil. Cet envoi demande un accord supplémentaire.\n\n':'')
-      + (offerConversation?'Nouvelle sélection · '+crew.selectedFiles.length+'\n'+crew.selectedFiles.join('\n')+
-        (offerEdits?'':'\n\nParticipants du fil\n'+crew.roster.join('\n'))+'\n\n'+conversationWarning+'\n\n':
-        offerMission?'Sélection pour toute la mission · '+crew.selectedFiles.length+'\n'+crew.selectedFiles.join('\n')+
-        '\n\nSi vous autorisez la sélection, tous les agents pourront lancer ces programmes et leurs scripts sans nouvelle demande jusqu’à la fin ou l’arrêt de la mission. '+
-        'Ils ont vos droits Windows et peuvent accéder au réseau et aux fichiers hors du projet. Les sorties texte sont transmises aux agents. Réservez ce choix aux projets de confiance.\n\n':'')
-      + (crew?.approved?.length?'Déjà autorisés dans cette conversation · '+crew.approved.join(', ')+'.\n\n':'')
-      + (software?'Logiciels locaux · '+software+'\n'+(offerMission || crew?.approved?.length?'Les autres logiciels nécessitent votre accord à chaque lancement. ':'Chaque lancement sera soumis à votre accord. ')+
-        'Claude Code utilise le relais local en mode restreint, avec les hooks natifs désactivés.\n\n':'')
-      + (interactive?'Validation interactive · Les demandes de l’outil apparaîtront dans le chat. Certaines opérations déjà autorisées pourront avoir lieu sans demande. '+
-        (tool==='claude'?'Bash est disponible pour cet envoi. Les commandes peuvent s’exécuter avec vos droits sur le PC.':'Une commande approuvée peut sortir du bac à sable.')+' Utilisez un projet de confiance.\n\n':'')
-      + (mission?'Mission autonome · '+mission.steps+' étapes maximum · '+mission.minutes+' min maximum. Chaque étape peut consommer votre quota sans nouvel accord. Des points de restauration partiels sont créés pour les fichiers texte admissibles.'+
-        (mission.budget?'\nSeuil de '+mission.budget+' jetons des étapes principales, contrôlé après chaque réponse. Dépassement possible. Les questions et vérifications sont supplémentaires.':'')+
-        (mission.verify?'\nLes tests seront aussi exécutés avant chaque nouvelle étape. Un échec suspend la mission.':'')+'\n\n':'')
-      + (crew?.persistent && !folder?'Réponse du coordinateur en lecture seule.':autoTeam ? 'Autoriser l’équipe à modifier ce projet automatiquement.' : mode==='plan' ? 'Préparer un plan en lecture seule.' : mode==='review' ? 'Relire le code en lecture seule.'
-        : edit ? 'Autoriser la lecture et la modification des fichiers du projet.' : 'Demander une analyse en lecture seule.')
-      + (tool === 'codex' ? ' Codex peut exécuter des commandes dans son bac à sable avec la connexion ChatGPT du profil.'
-        : source === 'subscription' ? ' Claude Code utilisera l’abonnement Claude de ce profil. Les limites et options de consommation du compte s’appliquent.'
-        : ' Les appels à l’API Anthropic sont facturés séparément de Claude Pro.')
-      + treesInfo + (edit || folder || autoTeam ? '\nLes versions des fichiers texte modifiés sont conservées dans l’historique local chiffré du profil.' : '')
-      + (memory ? '\nLe fournisseur recevra les consignes partagées du projet ('+memory+' caractères) pour chaque message de ce profil et de ses sous-agents.' : '')
-      + (summary ? '\nLa discussion continuera dans une session séparée avec son résumé ('+summary+' caractères).' : '')
-      + (skill?'\n\nSkill /'+skill.name+' · '+skill.prompt.length+' caractères après remplacement des arguments. Les instructions seront transmises au fournisseur.':'')
-      + (hooks || '') + (checks?'\n\n'+checks:'')
-      + (branch ? '\n\nNouvelle branche de conversation. '+(branch.native ? 'L’outil reprendra le contexte de la session d’origine dans une session séparée.'
-        : branch.length ? 'Le fournisseur recevra aussi un extrait de '+branch.length+' caractères de la discussion d’origine.' : 'La session commencera sans historique.') : '')
-      + (images?.length ? '\n\nImages envoyées au fournisseur'+(autoTeam || agents?.length ? ' pour chaque agent de cette équipe' : '')+
-        '\n'+images.join('\n')+'\nVérifiez les données visibles. Une miniature restera dans l’historique local chiffré.' : '')
-      + (files?.length ? '\n\nContenu envoyé au fournisseur avec ce message\n'+files.join('\n')+'\nVérifiez que ces fichiers ne contiennent aucun secret.' : '')
-      + (crew?'\n\n'+crew.detail+'\n'+folder:autoTeam ? '\n\nL’agent principal répartit les missions entre un à trois sous-agents. AI Manager applique les ajouts, modifications et suppressions sans conflit au projet, avec sauvegarde des fichiers remplacés ou supprimés. Les conflits vous seront présentés. Chaque appel consomme du quota et partage le contexte récent et les fichiers joints.'
-        +'\nLes copies incluent les fichiers non suivis. Elles restent sur disque à côté du projet, dans un dossier distinct par demande. Vérifiez les données sensibles.\n'+folder
-        : folder ? '\n\nSous-agents autorisés à modifier leurs copies · '+agents.join(', ')+'. L’agent principal reste en lecture seule. Vous choisirez les changements à intégrer. Chaque sous-agent partage le contexte récent et les fichiers joints et utilise du quota.'
-        +'\nLes copies locales incluent les fichiers non suivis. Vérifiez les données sensibles. Les copies resteront dans\n'+folder
-        : agents?.length ? '\n\nSous-agents en lecture seule · '+agents.join(', ')+'. Chaque analyse utilise le même profil, le contexte récent, les fichiers joints et du quota supplémentaire.' : '')
-      + (mcp ? (mcp.local?'\n\nPilotage de l’aperçu Web pour ce message · ':'\n\nServeur MCP · ')+mcp.url+'\nOutils · '+mcp.tools.join(', ')+'. Les descriptions seront envoyées au fournisseur. Chaque appel nécessite votre accord.'
-        +(tool==='claude' && source==='subscription'?' Pour ce tour, Claude Code quitte son mode de dépannage. Le mode restreint reste actif et les hooks natifs de Claude Code sont désactivés.':'') : '')
-      + (skill || hooks && !crew?.persistent?'\n\nLes Skills et Hooks d’AI Manager nécessitent une nouvelle confirmation à chaque demande.':'')
-      + '\n\nLe fournisseur recevra vos messages et du contexte du projet. '+(crew?'':software?'Cette autorisation vaut uniquement pour cet envoi.':autoTeam?'Cette autorisation couvre les envois en équipe automatique de ce profil sur ce projet pour la session. Les pièces jointes nécessitent un nouvel accord.'
-        :mission?'Cette autorisation vaut uniquement pour cette mission et ses vérifications éventuelles.'
-        :interactive || folder?'Cette autorisation vaut uniquement pour ce message.'
-        :'Les droits sur le projet sont mémorisés pour ce profil et ce mode jusqu’à la fermeture. Fichiers joints, sous-agents et outils MCP nécessitent une confirmation à chaque envoi.')
-      : action === 'watch' ? dir + '\n\nLes discussions actuelles et futures de ce dossier seront copiées dans l’historique de ce profil. Vérifiez que le dossier contient uniquement les sessions de ce compte.'
-      : action === 'editor' ? dir + '\n\nAutoriser la lecture et la modification des fichiers de ce dossier dans l’éditeur local ?'
-      : (dir ? dir + '\n\nL’outil pourra modifier des fichiers, lancer des commandes et transmettre du contexte au fournisseur. Ouvrez uniquement un projet de confiance.\n\n'
-        : 'La connexion est gérée par l’outil officiel dans un terminal Windows.\n\n')
-        + 'Le nom du profil est un repère local. Vérifiez le compte dans le terminal.\n' + exe;
+    const detail = consent.detail({tool,action,dir,exe,edit,source,folder,files,images,mode,agents,autoTeam,mcp,branch,memory,summary,
+      checks,mission,interactive,worktrees,skill,hooks,crew,software,diagnostic});
     const win = mainWindow;
     if (!win || win.isDestroyed()) return false;
     const buttons=offerConversation?['Demander à chaque lancement','Pour ce tour','Logiciels pour la conversation',
@@ -839,6 +785,14 @@ handle('code:forget', codeSpace.forget);
 handle('code:note', codeSpace.note);
 handle('code:check', codeSpace.check);
 handle('code:run', codeSpace.run);
+// Pages d'installation officielles, adresses fixes : l'interface ne fournit que
+// le nom de l'outil.
+handle('code:install-help', async tool => {
+  const url = { codex: 'https://developers.openai.com/codex/cli', claude: 'https://code.claude.com/docs/fr/setup' };
+  if (!Object.hasOwn(url, tool)) return false;
+  await shell.openExternal(url[tool]);
+  return true;
+});
 handle('code:editor', codeSpace.editor);
 handle('code:workbench',codeSpace.workbench);
 handle('code:care',codeSpace.care);

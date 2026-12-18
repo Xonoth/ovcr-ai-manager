@@ -209,7 +209,7 @@ scenario('Espace Code · conversations directes', {
   await chooseEffort('high');
   await send('Comment organiser la documentation ?');
   await when('chatFeed.textContent.includes("guide de démarrage") && !chatSource.disabled','abonnement C');
-  check('envoi direct avec l’abonnement Claude', !launches[3].hasKey && launches[3].source === 'subscription' && confirmations.at(-1).detail.includes('abonnement Claude'));
+  check('envoi direct avec l’abonnement Claude', !launches[3].hasKey && launches[3].source === 'subscription' && confirmations.at(-1).detail.includes('Abonnement Claude'));
   check('modèle Claude du profil', launches[3].model==='sonnet' && await js('chatModel.value==="sonnet" && !chatModel.textContent.includes("GPT")'));
   await when('chatMeters.textContent.includes("32 %") && chatMeters.textContent.includes("48 %")','limites de Claude');
   check('compteurs et jetons du tour',await js('chatMeters.querySelectorAll("progress").length===2 && chatTokens.textContent.includes("395") && !chatSync.hidden'));

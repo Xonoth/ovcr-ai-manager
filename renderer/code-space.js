@@ -180,7 +180,7 @@
       dialog.querySelector('[data-code="terminal-view"]').setAttribute('aria-pressed',String(!chatMode));
       chatPane.hidden = history.hidden = !chatting;
       deck.hidden = splitButton.hidden = chatting;
-      chat.show(chatting ? p : null, data.projects, tools[p?.tool]);
+      chat.show(chatting ? p : null, data.projects, tools[p?.tool], data.tools[p?.tool]);
       if (chatting) { panel.hidden = true; return; }
       const live = !editing && !settings && sessions.get(selected);
       if (!sessions.has(peer) || peer === selected) peer = [...sessions.keys()].find(id => id !== selected);
@@ -240,10 +240,11 @@
       const p = profile();
       panel.innerHTML = `<form id="codeForm">
         <h3>${rename ? 'Renommer le profil' : (data.profiles.length ? 'Nouveau profil' : 'Créez votre premier profil')}</h3>
-        <p>Un profil possède son propre dossier de configuration. L’outil officiel vous demandera de vous connecter séparément.</p>
+        <p>${data.profiles.length ? 'Un profil possède son propre dossier de configuration. L’outil officiel vous demandera de vous connecter séparément.'
+          : 'Un profil correspond à un compte. AI Manager vous guide ensuite pour installer l’outil officiel, vous connecter et choisir un projet.'}</p>
         <fieldset ${disabled(rename)}><legend>Outil</legend><div class="code-choice">
         ${Object.entries(tools).map(([id, name]) => `<label><input type="radio" name="tool" value="${id}"${tool === id ? ' checked' : ''}>
-          <span class="code-dot ${id}"></span>${name}</label>`).join('')}</div></fieldset>
+          <span class="code-dot ${id}"></span><span>${name}<small>${data.tools[id] ? 'Détecté sur ce PC' : 'À installer'}</small></span></label>`).join('')}</div></fieldset>
         <label for="codeName">Nom du profil</label>
         <input id="codeName" class="form-input" maxlength="60" autocomplete="off" placeholder="Par exemple, Perso ou Studio" required>
         <div class="code-actions"><button type="submit" class="btn btn--primary">${rename ? 'Enregistrer' : 'Créer le profil'}</button>
@@ -251,6 +252,7 @@
         </form>`;
       const field = panel.querySelector('#codeName');
       if (rename) field.value = p.name;
+      else if (!data.profiles.length) field.value = 'Perso';
       field.focus();
       field.select();
     }
@@ -282,7 +284,7 @@
       const login = p.auth === 'subscription' || p.auth === 'other'
         ? '<button class="btn-sm" data-code="logout"' + noCli + '>Se déconnecter</button>'
         : '<button class="btn-sm" data-code="login"' + noCli + '>Se connecter</button>';
-      const hint = p.tool === 'codex' ? 'Installez Codex CLI ou l’application officielle du Microsoft Store.' : 'Installez la version native de Claude Code dans votre dossier personnel.';
+      const hint = p.tool === 'codex' ? 'Installez Codex CLI ou l’application officielle du Microsoft Store.' : 'Installez Claude Code avec la commande officielle, winget ou npm.';
       panel.innerHTML = `<div class="code-row">
         <div class="code-identity"><span class="code-muted">${tools[p.tool]}</span><h3>${esc(p.name)}</h3></div>
         <div class="code-actions"><button class="tb" data-code="rename"${disabled(active)}>${icon('pen')}Renommer</button>
@@ -296,7 +298,7 @@
           <span class="${active || p.auth === 'subscription' ? 'code-ok' : ''}">${auth}</span>
           <div class="code-actions"><button class="btn-sm" data-code="check"${noCli}>Vérifier</button>${login}</div>
         </div>
-        ${!installed ? '<p class="code-warning">' + hint + ' Puis cliquez sur Actualiser.</p>' : ''}
+        ${!installed ? '<p class="code-warning">' + hint + ' La détection reprend à votre retour. <button class="tb" data-code="install-page">Page officielle</button></p>' : ''}
         ${p.running === 'chat' ? '<p>Une réponse est en cours. Revenez dans Chat pour la suivre ou l’arrêter.</p>' :
           p.running==='crew' ? '<p>Ouvrez Agents pour suivre la mission ou l’arrêter.</p>' :
           active && !p.sessionId ? '<p>Terminez la procédure dans la fenêtre de l’outil officiel.</p>' : ''}
@@ -374,6 +376,16 @@
       if (caret && next) { next.focus(); next.setSelectionRange(...caret); }
     }
 
+    // Après une connexion ou une déconnexion, lire l'état du compte sans
+    // demander un clic sur « Vérifier ».
+    const unchecked = new Set();
+    async function sync() {
+      for (const id of [...unchecked]) {
+        unchecked.delete(id);
+        await client.check(id);
+      }
+      return refresh(false, true);
+    }
     let reload = false;
     async function transaction(fn) {
       if (pending) return;
@@ -389,7 +401,7 @@
           focusRequest=null;
           reload=false;
           focusChat(id,thread,source);
-        } else if (reload && dialog.open) { reload = false; transaction(() => refresh(false, true)); }
+        } else if (reload && dialog.open) { reload = false; transaction(sync); }
         else if (showConflicts) {
           const owner=showConflicts;
           showConflicts=null;
@@ -405,6 +417,7 @@
       if (!result.ok) {
         if (method === 'run' || method === 'project') await refresh();
         if (result.error === 'cancelled') tell();
+        else if (result.error === 'connected') tell('Ce compte est déjà connecté.');
         else tell(errors[result.error] || errors.storage, true);
         return;
       }
@@ -461,7 +474,7 @@
         return;
       }
       if (cmd === 'split') { split = !split; explicitLayout = true; layout(); return; }
-      if (cmd === 'refresh') { transaction(() => refresh(true, true)); return; }
+      if (cmd === 'refresh') { detect(true); return; }
       if (!data) return;
       if (cmd === 'chat-view' || cmd === 'terminal-view') {
         work.close();
@@ -491,6 +504,7 @@
           case 'chat-auth':
             return p.auth === 'signedOut' ? change('run', [...pair, 'login'], 'Terminez la connexion dans l’outil officiel.')
               : change('check', [p.id]);
+          case 'install-page': return client.installHelp(p.tool);
           case 'archive': return change('archive', [p.id, !p.archived]);
           case 'choose': return change('project', [p.id, null]);
           case 'forget':
@@ -523,8 +537,27 @@
         const message = token ? 'Terminal fermé.' : closed.running === 'logout' ? 'Déconnexion terminée.' : 'Connexion terminée.';
         tell(tools[closed.tool] + ' · ' + closed.name + ' — ' + (success ? message : 'Arrêt inattendu. Consultez le détail dans ce profil.'), !success);
       }
+      if (!token && success) unchecked.add(id);
       if (pending) reload = true;
-      else transaction(() => refresh(false, true));
+      else transaction(sync);
+    });
+
+    // Retour d'une installation : l'outil manquant est recherché sans clic.
+    let searched = 0;
+    function detect(asked) {
+      transaction(async () => {
+        await refresh(true, true);
+        const p = profile();
+        if (asked && data && p && !p.archived && !data.tools[p.tool]) {
+          tell(tools[p.tool] + ' n’est pas encore détecté. Vérifiez que l’installation est terminée, puis réessayez.', true);
+        }
+      });
+    }
+    window.addEventListener('focus', () => {
+      const p = profile();
+      if (!dialog.open || pending || !p || p.archived || data.tools[p.tool] || Date.now() - searched < 3000) return;
+      searched = Date.now();
+      detect(false);
     });
     return {
       current: () => selected,

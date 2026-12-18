@@ -52,7 +52,7 @@ test('gardés dans le .exe : code de l\'app, interface, licence, Monaco min', ()
     '/node_modules/node-pty/prebuilds/win32-x64/conpty/conpty.dll', '/node_modules/node-pty/prebuilds/win32-x64/conpty/OpenConsole.exe',
     '/node_modules/@xterm/xterm/lib/xterm.js', '/node_modules/@xterm/addon-fit/lib/addon-fit.js',
     '/code-space.js', '/code-pty.js', '/code-terminal.js', '/renderer/code-terminal.js',
-    '/chat-runner.js', '/code-chat.js', '/renderer/code-chat.js',
+    '/chat-runner.js', '/code-chat.js', '/renderer/code-chat.js', '/code-locate.js', '/chat-consent.js', '/renderer/chat-setup.js',
     '/chat-live.js', '/chat-live-codex.js', '/chat-notifications.js', '/renderer/chat-live.js',
     '/project-workbench.js','/project-preview.js','/line-blocks.js','/renderer/workbench.js',
     '/duo-blocks.js','/duo-worktrees.js','/project-server.js','/preview-pilot.js','/renderer/preview-tools.js',

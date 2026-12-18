@@ -606,6 +606,20 @@ webview { width: 100%; height: 100%; border: none; display: inline-flex; flex: 1
 .chat-ideas { margin-top:16px; display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
 .chat-ideas .btn { background:var(--surface); color:#d8d1e8; font-size:12px; border-radius:16px; }
 .chat-ideas .btn:hover { background:var(--surface-3); }
+.chat-welcome.is-setup { width:min(560px,100%); justify-items:stretch; }
+.chat-welcome.is-setup h3 { font-size:24px; letter-spacing:-.4px; }
+.setup-steps { list-style:none; margin:14px 0 0; padding:0; display:grid; gap:10px; text-align:left; }
+.setup-steps li { display:grid; grid-template-columns:26px minmax(0,1fr); gap:14px; padding:14px 16px; border:1px solid var(--line); border-radius:12px; color:var(--fg-muted); font-size:14px; }
+.setup-steps li.active { border-color:var(--accent); background:var(--surface); color:var(--fg); }
+.setup-steps li > div { display:grid; gap:10px; justify-items:start; align-content:center; min-height:26px; min-width:0; }
+.setup-steps p { color:var(--fg-muted); line-height:1.55; }
+.setup-mark { display:grid; place-items:center; width:26px; height:26px; border-radius:50%; border:1px solid var(--line-2); font:600 12px var(--f-mono); }
+.setup-steps .active .setup-mark { background:var(--accent); border-color:var(--accent); color:#fff; }
+.setup-steps .done .setup-mark { color:var(--ok); background:var(--ok-dim); border-color:transparent; }
+.setup-command { display:flex; gap:10px; align-items:center; justify-content:space-between; width:100%; padding:8px 8px 8px 12px; border-radius:8px; background:var(--bg); border:1px solid var(--line); }
+.setup-command code { font:12px/1.5 var(--f-mono); overflow-wrap:anywhere; user-select:text; min-width:0; }
+.setup-command .chat-copy { flex:none; color:var(--fg); font-size:12px; border:1px solid var(--line-2); border-radius:6px; padding:6px 10px; }
+.setup-actions { display:flex; gap:8px; flex-wrap:wrap; }
 .chat-turn { font-size:14px; line-height:1.75; overflow-wrap:anywhere; user-select:text; }
 .branch-actions { display:flex; flex-wrap:wrap; gap:4px; margin-top:10px; }
 .branch-actions .tb { font-size:12px; color:var(--fg-muted); min-height:28px; padding:3px 8px; border:1px solid var(--border); }
@@ -1526,7 +1540,7 @@ webview { width: 100%; height: 100%; border: none; display: inline-flex; flex: 1
   .chat-symbol { width:40px; margin:0; font-size:16px; }
 }
 @container (max-height:175px) {
-  .chat-welcome .chat-symbol,.chat-welcome p { display:none; }
+  .chat-welcome .chat-symbol,.chat-welcome:not(.is-setup) p { display:none; }
 }
 @media (max-height:740px) {
   .code-space .code-bar,.code-space .code-foot { padding-block:6px; }
@@ -1674,6 +1688,7 @@ webview { width: 100%; height: 100%; border: none; display: inline-flex; flex: 1
 .code-choice label { border: 1px solid var(--line-2); padding: var(--sp-4); cursor: pointer; border-radius: var(--r-2); }
 .code-choice label:has(:checked) { border-color: var(--accent); background: var(--accent-dim); }
 .code-choice input { accent-color: var(--accent); }
+.code-choice label small { display: block; margin-top: 2px; font-weight: 400; font-size: 12px; color: var(--fg-muted); }
 .code-panel form .code-actions { margin-top: var(--sp-3); }
 .code-space :disabled { opacity: 0.55; cursor: default; }
 .code-space[aria-busy=true] :is(.code-side, .code-panel) { pointer-events: none; }

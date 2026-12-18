@@ -38,7 +38,7 @@ function view(project,thread,scope) {
     grants:(project.scriptGrants || []).filter(g=>g.thread===thread.id && g.installation===e.key)
       .map(g=>({id:g.id,path:g.path,active:!!scope && g.scope===scope}))}));
 }
-function create({operation,running,confirm,generation,cliPaths,projectReady,save}) {
+function create({operation,decision,running,confirm,generation,cliPaths,projectReady,save}) {
   const scope=async(project,thread)=>edits.scope(project,thread,await cliPaths());
   const crew=thread=>({title:thread.title,roster:edits.describe(thread.squad)});
   async function change(data,project,thread,action) {
@@ -69,10 +69,12 @@ function create({operation,running,confirm,generation,cliPaths,projectReady,save
     for (const installation of action.keys) assign(project,thread,key,installation);
     return save(data);
   }
-  // La décision et sa sauvegarde sont sérialisées entre agents. L'exécution du
-  // programme a lieu ensuite, hors verrou, dans la copie propre au participant.
-  const permit=operation(async(data,thread,request)=>{
-    const {entry,dir,actor,input,hashes,alive,verify,prompt}=request;
+  // Trois temps : contrôle, question, enregistrement. La question est posée hors
+  // du verrou et les demandes des agents se suivent. Tout est contrôlé à nouveau
+  // sur des données relues avant d'enregistrer l'accord. L'exécution du programme
+  // a lieu ensuite dans la copie propre au participant.
+  async function examine(data,thread,request) {
+    const {entry,input,hashes,alive}=request;
     const id=thread?.squad?.leader.id,task=running.get(id);
     const project=data.projects.find(p=>p.id===thread?.projectId);
     if (!project || !task?.crew || task.threadId!==thread.id || !alive() ||
@@ -87,18 +89,30 @@ function create({operation,running,confirm,generation,cliPaths,projectReady,save
       g.installation===program.key && (g.path===null || g.path===input.script && g.signature===signature));
     const approved=g=>({ok:true,grant:g.path===null?'program':'script',current:()=>!task.revokedScripts?.has(g.id)});
     if (found) return approved(found);
+    return {ok:true,ask:true,project,program,key,signature,approved};
+  }
+  const check=operation(examine,{background:true});
+  const record=operation(async(data,thread,request,asked,kind)=>{
+    try {await request.verify();} catch {return fail('changed');}
+    const now=await examine(data,thread,request);
+    if (!now.ok || !now.ask) return now;
+    if (!request.alive() || now.key!==asked.key || now.program.key!==asked.program.key || now.signature!==asked.signature) return fail('cancelled');
+    const grant=kind==='program'?assign(now.project,thread,now.key,now.program.key):
+      assign(now.project,thread,now.key,now.program.key,request.input.script,now.signature);
+    const result=await save(data);
+    return result.ok?now.approved(grant):fail('scriptStorage');
+  },{background:true});
+  const permit=decision(async(thread,request)=>{
+    const {dir,actor,input,alive,prompt}=request;
+    const asked=await check(thread,request);
+    if (!asked.ok || !asked.ask) return asked;
     prompt();
-    const decision=await confirm({action:'scriptRun',name:actor,dir,exe:program.file,method:program.label,
+    const choice=await confirm({action:'scriptRun',name:actor,dir,exe:asked.program.file,method:asked.program.label,
       crew:crew(thread),detail:JSON.stringify(input,null,2)});
     if (!alive()) return fail('cancelled');
-    if (decision===true) return {ok:true};
-    if (!['script','program'].includes(decision?.approveScripts)) return fail('denied');
-    try {await verify();} catch {return fail('changed');}
-    if (!alive() || key!==await scope(project,thread) || !alive()) return fail('cancelled');
-    const grant=decision.approveScripts==='program'?assign(project,thread,key,program.key):
-      assign(project,thread,key,program.key,input.script,signature);
-    const result=await save(data);
-    return result.ok?approved(grant):fail('scriptStorage');
+    if (choice===true) return {ok:true};
+    if (!['script','program'].includes(choice?.approveScripts)) return fail('denied');
+    return record(thread,request,asked,choice.approveScripts);
   });
   return {change,permit};
 }

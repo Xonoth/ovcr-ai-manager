@@ -170,7 +170,7 @@
     resize.observe(prompt);
     const chosen = new Map(), drafts = new Map(), modes = new Map(), sources = new Map();
     const model = $('chatModel'), effort = $('chatEffort'), draftChoices = new Map();
-    let p, projects, label, state, threadId, request = 0, selectedTurn, busy = false;
+    let p, projects, label, state, threadId, installed = true, request = 0, selectedTurn, busy = false;
     const awaiting = new Map();
     const project = id => projects.find(x => x.id === id);
     const current = () => state?.threads.find(t => t.id === threadId);
@@ -438,8 +438,17 @@
       prompt.dispatchEvent(new Event('input'));
       prompt.focus();
     }
-    function welcome() {
+    function setupSteps() {
+      return state.turns.length || state.branch ? null : OVCR.chatSetup.steps({p,state,installed,
+        dir:!!project(p.projectId),api:source()==='api'});
+    }
+    function welcome(setup) {
       const area = el('div','chat-welcome');
+      if (setup) {
+        OVCR.chatSetup.draw(area,setup,{p,label,el,button,copyButton});
+        feed.append(area);
+        return;
+      }
       if (state.blocked) {
         const signedOut = state.blocked === 'signedOut';
         area.append(el('span','chat-symbol claude','✳'),
@@ -723,10 +732,13 @@
       showThreads();
       linkedThreads();
       branches.links(feed);
+      const setup=setupSteps();
       if (state.turns.length) for (const m of state.turns) drawTurn(m);
-      else if (!state.branch) welcome();
+      else if (!state.branch) welcome(setup);
       notice();
-      if (external(thread)) {
+      // La carte de préparation donne déjà la consigne du moment.
+      if (setup && !state.active) { /* aucun message en double */ }
+      else if (external(thread)) {
         notice('Copie locale · Reprenez jusqu’aux 24 000 derniers caractères dans un nouveau brouillon. ');
         $('chatNotice').append(button('Préparer la suite','btn-sm',prepareCopy));
       } else if (thread && thread.projectId !== p.projectId) {
@@ -772,7 +784,7 @@
       if (external(thread)) prompt.placeholder='Discussion importée en lecture seule';
       else if (state.blocked) prompt.placeholder='Connectez ce profil pour écrire à Claude…';
       controls();
-      scroll.scrollTop = scroll.scrollHeight;
+      scroll.scrollTop = setup ? 0 : scroll.scrollHeight;
     }
     async function open(id, focus = true, resume = false) {
       const serial = ++request;
@@ -842,7 +854,7 @@
       $('chatKeyBar').hidden = $('chatKeyToggle').hidden = $('chatAuth').hidden = true;
       notice();
     }
-    function show(profile, allProjects, title) {
+    function show(profile, allProjects, title, ready = true) {
       if (!profile) {
         request++;
         p = state = null;
@@ -858,6 +870,7 @@
       p = profile;
       projects = allProjects;
       label = title;
+      installed = ready;
       open(chosen.get(scope()) || null, false,!chosen.has(scope()));
     }
 

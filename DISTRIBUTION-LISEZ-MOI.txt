@@ -529,8 +529,8 @@ BON A SAVOIR
   Un changement ulterieur incompatible bloque la restauration.
   Conserve une sauvegarde de tes projets.
 - Dans Projet et terminal, tu peux utiliser les outils interactifs.
-  Installe separement Codex CLI ou Claude Code. Ajoute un profil, clique
-  sur Se connecter puis Verifier, et choisis ton projet avec Parcourir.
+  Dans Chat, la carte Preparer donne la commande pour installer Codex
+  ou Claude Code, puis guide la connexion et le choix du projet.
   La connexion se fait dans une fenetre Windows externe. Nouvelle
   session et Reprendre ouvrent un terminal dans AI Manager.
   Un profil peut garder une session ouverte. Utilise des dossiers

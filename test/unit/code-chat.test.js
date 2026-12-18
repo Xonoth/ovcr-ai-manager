@@ -1451,6 +1451,73 @@ test('Scripts du fil · un accord pour deux agents, isolation, redémarrage, cha
   assert.ok((await app.chat.team(a.id,first.id,{type:'software',member:a.id,keys:[]})).ok);
   assert.deepEqual((await read(first.id)).scripts[0].grants,[]);
 });
+test('Scripts du fil · une demande d’accord sans réponse ne bloque pas les autres conversations',async t=>{
+  const {space,ctx,a,c,d}=await fixture(t);
+  const configure=(action,items)=>space.software(a.id,a.projectId,{action,items});
+  await configure('scan');
+  const entry=(await configure('browse')).items.find(x=>x.file===fs.realpathSync(process.execPath));
+  assert.ok((await configure('save',[{token:entry.token,shared:true}])).ok);
+  const team=await coordinate(space,a,[c],{persistent:true});
+  assert.ok(team.ok,team.error);
+  t.after(()=>space.chat.cancel(a.id,team.id,team.turnId));
+  ctx.launches[0].resolve({answer:'{"agent1":"Contrôler le projet"}'});
+  (await nextCheck(ctx,2)).resolve({answer:'Prêt'});
+  const worker=await nextCheck(ctx,3);
+  fs.writeFileSync(path.join(worker.options.cwd,'controle.cjs'),'console.log("essai")');
+  const other=await space.chat.send(d.id,d.projectId,null,'Première demande');
+  const alone=await nextCheck(ctx,4);
+  assert.ok((await space.chat.queue(d.id,'subscription',other.id,{type:'add',turnId:other.turnId,text:'Suite',edit:false,
+    options:{mode:'chat',files:[]}})).ok);
+  const run=args=>fetch(worker.options.relay,{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({jsonrpc:'2.0',id:10,method:'tools/call',params:{name:'local_run',arguments:{program:'node',script:'controle.cjs',args}}})})
+    .then(async res=>(await res.json()).result);
+  // La fenêtre reste ouverte : l'utilisateur est parti.
+  let answer;
+  const asked=ctx.calls;
+  ctx.accept=new Promise(resolve=>{answer=resolve;});
+  const first=run([]);
+  while (ctx.calls===asked) await new Promise(r=>setTimeout(r,10));
+  // Une deuxième demande attend son tour sans ouvrir une autre fenêtre.
+  const second=run(['bis']);
+  ctx.accept=true;
+  alone.resolve({answer:'Fait',remote:randomUUID()});
+  const next=await nextCheck(ctx,5);
+  assert.ok(next.options.text.includes('Suite'));
+  const list=await space.list();
+  assert.ok(list.ok && list.profiles.find(p=>p.id===d.id).running==='chat');
+  const note=await space.note(d.id,d.projectId,'Enregistré pendant la demande');
+  assert.ok(note.ok,note.error);
+  answer({approveScripts:'script'});
+  assert.ok(!(await first).isError);
+  await second;
+  next.resolve({answer:'Fin',remote:randomUUID()});
+  // L'accord s'ajoute aux données enregistrées entre-temps, sans les écraser.
+  const squad=(await space.chat.history(a.id,team.id)).squad;
+  assert.equal(squad.scripts[0].grants[0].path,'controle.cjs');
+  assert.equal((await space.list()).profiles.find(p=>p.id===d.id).notes[0].text,'Enregistré pendant la demande');
+});
+test('File · la suite n’est pas refusée quand l’interface multiplie les appels pendant une fenêtre ouverte',async t=>{
+  const {space,ctx,a,b}=await fixture(t);
+  const first=await space.chat.send(a.id,a.projectId,null,'Première demande');
+  assert.ok((await space.chat.queue(a.id,'subscription',first.id,{type:'add',turnId:first.turnId,text:'Suite',edit:false,
+    options:{mode:'chat',files:[]}})).ok);
+  let answer;
+  const asked=ctx.calls;
+  ctx.accept=new Promise(resolve=>{answer=resolve;});
+  const editor=space.editor(b.id,b.projectId);
+  while (ctx.calls===asked) await new Promise(r=>setTimeout(r,10));
+  const calls=Array.from({length:12},()=>space.list());
+  ctx.launches[0].resolve({answer:'Fait',remote:randomUUID()});
+  await new Promise(r=>setTimeout(r,150));
+  ctx.accept=true;
+  answer(false);
+  assert.equal((await editor).error,'cancelled');
+  assert.ok((await Promise.all(calls)).some(r=>r.error==='busy'));
+  assert.ok((await nextCheck(ctx,2)).options.text.includes('Suite'));
+  ctx.launches[1].resolve({answer:'Fin',remote:randomUUID()});
+  await space.whenIdle();
+  assert.equal((await space.chat.history(a.id,first.id)).turns.length,2);
+});
 test('Persistante · mémoire, mentions ciblées, direct, reprise et coordinateur seul',async t=>{
   const {space,ctx,a,c,b,make}=await fixture(t);
   const start=await coordinate(space,a,[b,c],{persistent:true});

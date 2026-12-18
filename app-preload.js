@@ -55,6 +55,7 @@ contextBridge.exposeInMainWorld('ovcr', {
     git: invoke('code:git'),
     check: invoke('code:check'),
     run: invoke('code:run'),
+    installHelp: invoke('code:install-help'),
     editor: invoke('code:editor'),
     workbench: invoke('code:workbench'),
     care: invoke('code:care'),

@@ -52,11 +52,11 @@ function valid(data, id) {
     && new Set(data.threads.map(t => t.id)).size === data.threads.length;
 }
 
-function createChat({ root, storage, keyReady, operation, running, states, context, tools, projectReady, overlap, reserved,prepareTeam,
+function createChat({ root, storage, keyReady, operation, decision, running, states, context, tools, projectReady, overlap, reserved,prepareTeam,
   confirm, chooseImport, generation, emit = () => {}, launch = runChat,saveSpace,now,startAuto,mergeAuto,preview:browserPreview,thumbnail,cliPaths,blender }) {
   const keys = new Map(), approvals = new Map(), jobs = new Set();
   const teamApprovals=new Map();
-  const scripts=scriptGrants.create({operation,running,confirm,generation,cliPaths,projectReady,save:saveSpace});
+  const scripts=scriptGrants.create({operation,decision,running,confirm,generation,cliPaths,projectReady,save:saveSpace});
   const sessions = new Map();
   const meters = new Map();
   const catalogs = new Map();
@@ -515,7 +515,7 @@ function createChat({ root, storage, keyReady, operation, running, states, conte
     }
     group.completed=(reports || []).filter(r=>r.state==='done').map(r=>r.role);
     return saveSpace(data);
-  });
+  },{background:true});
   async function quotaFor(seat,ctx,force=false) {
     if (!force && persistent.paused(seat)) return true;
     const cached=meters.get(seat.id);
@@ -1299,7 +1299,7 @@ function createChat({ root, storage, keyReady, operation, running, states, conte
             return sendTurn(fresh,id,projectId,thread.id,'Poursuis le tableau avec les tâches débloquées. Respecte les décisions et les réservations.',
               false,'subscription',undefined,undefined,{team:true,mode:'chat',files:[],workflow:policy,checks:options.checks},
               undefined,undefined,{...flow,turn:turn.id,snapshot:JSON.stringify(squad),scope,granted:!!editGrant || rememberEdits});
-          })();
+          },{background:true})();
           if (next.ok) {publish({type:'done',error:null});return;}
           publish({type:'done',error:next.error,alert:'attention'});
           return;

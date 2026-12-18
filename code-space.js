@@ -120,9 +120,12 @@ function createCodeSpace({ root, storage, keyReady, choose, chooseImport, choose
 
   // Sérialiser aussi la vérification d'identité et la réservation du projet.
   // Un double clic ne doit jamais démarrer deux agents dans le même dossier.
-  function operation(fn) {
+  // « background » : suite d'un travail déjà lancé (file, bilan d'équipe, tâche
+  // planifiée, demande d'un agent). Elle attend son tour mais n'est jamais
+  // refusée parce que l'interface a déjà beaucoup d'appels en attente.
+  function operation(fn, { background = false } = {}) {
     return (...args) => {
-      if (pending >= 8) return Promise.resolve(fail('busy'));
+      if (!background && pending >= 8) return Promise.resolve(fail('busy'));
       pending++;
       const owner = generation;
       tail = tail.then(async () => {
@@ -133,6 +136,18 @@ function createCodeSpace({ root, storage, keyReady, choose, chooseImport, choose
         return generation===owner?fn(data,...args):fail('cancelled');
       }).catch(() => fail('storage')).finally(() => { pending--; });
       return tail;
+    };
+  }
+
+  // Accords demandés par un agent pendant son travail. Une seule fenêtre à la
+  // fois, hors du verrou : l'utilisateur peut être absent et les autres
+  // conversations doivent pouvoir continuer et s'enregistrer.
+  let asking = Promise.resolve();
+  function decision(fn) {
+    return (...args) => {
+      const job = asking.then(() => fn(...args));
+      asking = job.catch(() => {});
+      return job;
     };
   }
 
@@ -244,8 +259,11 @@ function createCodeSpace({ root, storage, keyReady, choose, chooseImport, choose
   const cleaned=new Map();
   async function context(p) {
     if (!detected) detected = await tools.detect();
+    const present = async () => !!detected[p.tool] && !!(await fs.stat(detected[p.tool]).catch(() => null))?.isFile();
+    // Une mise à jour de l'outil peut déplacer son programme pendant la session.
+    if (detected[p.tool] && !await present()) detected = await tools.detect();
+    if (!await present()) return null;
     const exe = detected[p.tool];
-    if (!exe || !(await fs.stat(exe).catch(() => null))?.isFile()) return null;
     const parent = path.join(root, 'code-profiles', p.id);
     const home = path.join(parent, 'config');
     const neutral = path.join(parent, 'connexion');
@@ -422,9 +440,9 @@ function createCodeSpace({ root, storage, keyReady, choose, chooseImport, choose
   const workbench=require('./project-workbench').create({operation,projectReady,reserved:duo.reserved,running,overlap,generation:()=>generation,confirm,preview});
   const catalog=software.create({operation,projectReady,save,choose:chooseSoftware,confirm,running,overlap,generation:()=>generation});
   const cliPaths=async()=>detected ||= await tools.detect();
-  const blender=require('./blender-studio').create({root,operation,confirm,projectReady,generation:()=>generation,running,thumbnail,openFolder,launch:studioLaunch,save,cliPaths});
+  const blender=require('./blender-studio').create({root,operation,decision,confirm,projectReady,generation:()=>generation,running,thumbnail,openFolder,launch:studioLaunch,save,cliPaths});
   const chat = require('./code-chat').createChat({
-    root, storage, keyReady, operation, running, states, context, tools, projectReady, overlap, confirm, chooseImport,
+    root, storage, keyReady, operation, decision, running, states, context, tools, projectReady, overlap, confirm, chooseImport,
     generation: () => generation, emit: chatEvent, launch: chatLaunch, reserved:duo.reserved, prepareTeam:duo.prepareTeam,
     startAuto:duo.startAuto,mergeAuto:duo.mergeAuto,saveSpace:save,now,preview,thumbnail,blender,
     cliPaths

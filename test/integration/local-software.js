@@ -277,6 +277,7 @@ scenario('Logiciels locaux · activation, relais direct, équipe en direct et re
     (!blender || calls.at(-1).ctx.text.includes('"program":"blender","state":"done"')));
   calls.at(-1).resolve({answer:'Le camion est prêt. Le rendu est enregistré dans camion.png.',remote:randomUUID()});
   await when('crewStage.textContent.includes("Terminé")','fin');
+  await when('crewCards.textContent.includes("Accord de mission terminé")','fin de l’autorisation');
   check('fin de l’autorisation visible',await js('crewCards.textContent.includes("Accord de mission terminé")'));
   await click('#crewChat');
   await when('!!chatFeed.querySelector(".software-picture img") && chatStop.hidden','aperçu dans le chat');
