@@ -3,7 +3,7 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
-const { writeAtomicText } = require('./atomic-file');
+const { writeAtomicText, copyAtomic } = require('./atomic-file');
 const {createDuo,validDuos,member,team,paths} = require('./code-duo');
 const {validStudio,pause} = require('./code-studio');
 const projectMemory=require('./project-memory');
@@ -45,8 +45,21 @@ function valid(data) {
     && require('./studio-rules').valid(data,uuid);
 }
 
+// Une copie de secours peut précéder une révocation. Ne jamais faire revivre
+// un accord ni une tâche planifiée : l'utilisateur les redonne s'il le souhaite.
+function withoutGrants(data) {
+  for (const p of data.projects) {
+    for (const key of ['teamEdits','studioEdits','scriptGrants']) delete p[key];
+    for (const entry of p.software || []) delete entry.conversations;
+  }
+  for (const task of data.tasks || []) task.enabled=false;
+  return data;
+}
+
 function createCodeSpace({ root, storage, keyReady, choose, chooseImport, chooseSoftware, thumbnail, confirm, notify, tools, openEditor, session, output, chatEvent, chatLaunch, now, preview,openFolder,studioLaunch }) {
   const file = path.join(root, 'code-space.dat');
+  const backup = file + '.bak';
+  let restored = false;
   const running = new Map();
   const states = new Map();
   let detected;
@@ -54,19 +67,40 @@ function createCodeSpace({ root, storage, keyReady, choose, chooseImport, choose
   let pending = 0;
   let generation = 0;
 
-  async function read() {
+  // « damaged » : contenu indéchiffrable ou tronqué. Un fichier lisible mais
+  // refusé par valid() peut venir d'une version plus récente, et un accès
+  // refusé peut être passager : dans ces deux cas, ne rien restaurer.
+  async function decode(target) {
     let raw;
     try {
-      if ((await fs.stat(file)).size > 4 * 1024 * 1024) return null;
-      raw = await fs.readFile(file, 'utf8');
+      if ((await fs.stat(target)).size > 4 * 1024 * 1024) return {};
+      raw = await fs.readFile(target, 'utf8');
     } catch (e) {
-      return e.code === 'ENOENT' ? { version: 1, profiles: [], projects: [] } : null;
+      return e.code === 'ENOENT' ? {missing:true} : {};
     }
+    let data;
     try {
       const { result } = await storage.decryptStringAsync(Buffer.from(raw, 'base64'));
-      const data = JSON.parse(result);
-      return valid(data) ? data : null;
+      data = JSON.parse(result);
+    } catch { return {damaged:true}; }
+    return valid(data) ? {data} : {};
+  }
+  async function read() {
+    const main = await decode(file);
+    if (main.data) return main.data;
+    if (!main.missing && !main.damaged) return null;
+    const copy = await decode(backup);
+    if (main.missing && copy.missing) return { version: 1, profiles: [], projects: [] };
+    if (!copy.data || !(await keyReady())) return null;
+    const data = withoutGrants(copy.data);
+    try {
+      if (main.damaged) await fs.copyFile(file,file+'.'+randomUUID()+'.damaged',fs.constants.COPYFILE_EXCL);
+      const sealed = await storage.encryptStringAsync(JSON.stringify(data));
+      await writeAtomicText(file, sealed.toString('base64'));
     } catch { return null; }
+    restored = true;
+    console.warn('[code] état illisible ou absent : copie de secours restaurée');
+    return data;
   }
 
   async function save(data) {
@@ -75,6 +109,11 @@ function createCodeSpace({ root, storage, keyReady, choose, chooseImport, choose
     if (Buffer.byteLength(text) > 2500000) return fail('limit');
     if (!(await keyReady())) return fail('key');
     const sealed = await storage.encryptStringAsync(text);
+    // Chaque opération a relu et validé le fichier courant avant d'arriver ici.
+    // Une copie impossible ne doit pas empêcher l'enregistrement lui-même.
+    await copyAtomic(file, backup).catch(e => {
+      if (e.code !== 'ENOENT') console.warn('[code] copie de secours impossible :', e.code || e.message);
+    });
     await writeAtomicText(file, sealed.toString('base64'));
     return { ok: true };
   }
@@ -101,7 +140,7 @@ function createCodeSpace({ root, storage, keyReady, choose, chooseImport, choose
     if (!detected || refresh === true) detected = await tools.detect();
     if (refresh === true) for (const p of data.profiles) chat.invalidate(p.id);
     return {
-      ok: true, projects: data.projects.map(({id,dir})=>({id,dir})), tools: { codex: !!detected.codex, claude: !!detected.claude },
+      ok: true, ...(restored ? {restored:true} : {}), projects: data.projects.map(({id,dir})=>({id,dir})), tools: { codex: !!detected.codex, claude: !!detected.claude },
       profiles: data.profiles.map(p => {
         const d = member(data,p.id);
         const pair = d && {id:d.id,source:d.source,folder:paths(data,d).container,peer:p.tool==='codex'?d.claude:d.codex};

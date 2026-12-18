@@ -1024,7 +1024,7 @@ webview { width: 100%; height: 100%; border: none; display: inline-flex; flex: 1
 @media (max-width:680px) { .conflict-sides { grid-template-columns:minmax(0,1fr); } .conflict-heading { flex-wrap:wrap; } }
 @media (max-height:750px) { .project-dialog { max-height:96vh; padding:14px 18px; } .git-grid { height:36vh; } }
 .revision-open { align-self:flex-start; margin:10px 0 4px; }
-.revision-note, #revisionOwner, #revisionHint { color:var(--fg-muted); font-size:12px; }
+.revision-note, #revisionOwner, #revisionHint, #revisionKept { color:var(--fg-muted); font-size:12px; }
 .revision-note { margin-top:8px; }
 .revision-dialog { width:min(1040px,94vw); }
 .revision-head { justify-content:space-between; }
@@ -1041,6 +1041,10 @@ webview { width: 100%; height: 100%; border: none; display: inline-flex; flex: 1
 .revision-entry span { overflow-wrap:anywhere; }
 .revision-entry b { width:16px; flex:none; text-align:center; }
 .revision-entry:hover { background:var(--surface-2); }
+.revision-missed-title { padding:12px 8px 4px; color:var(--fg-muted); font-size:12px; font-weight:600; }
+.revision-entry.revision-missed, .revision-entry.revision-missed:hover { background:none; color:var(--fg-muted); }
+.revision-missed small { display:block; font-size:11px; }
+#revisionKept { display:block; margin:-6px 0 12px; }
 .revision-entry[aria-pressed=true] { background:var(--surface-3); box-shadow:inset 3px 0 var(--accent); }
 .rev-edit { color:#b598ff; }
 .rev-add { color:var(--ok); }

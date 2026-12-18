@@ -66,6 +66,7 @@
     liveLimit:'Limite du direct atteinte. Utilisez la file ou réduisez la consigne à 4 000 caractères.',
     missionPaused:'Mission interrompue. Vérifiez le dernier résultat avant de relancer la file.',
     checkpointPending:'Un checkpoint reste à récupérer. Vérifiez que le dossier du projet est disponible et que le stockage est accessible.',
+    checkpointRead:'Impossible de lire le projet pour préparer son checkpoint. Rien n’a été envoyé. Vérifiez que le dossier est accessible.',
     checkpointWrite:'Impossible d’enregistrer le checkpoint chiffré. L’écriture n’a pas démarré.',
     checkpointPartial:'La restauration a été interrompue et certains fichiers ont changé. Vérifiez les différences avant de continuer.',
     branchChanged:'La session d’origine a changé. Actualisez la discussion ou utilisez un extrait de texte.',
@@ -632,11 +633,15 @@
       line.append(checks);
       if (m.autoTeam && (m.merge || m.teamFolder && !m.pending)) line.append(integration(m));
       if (m.recovered) line.append(el('div','revision-note','Checkpoint récupéré après interruption. Vérifiez aussi les changements effectués depuis l’arrêt.'));
-      if (m.revision?.count) {
-        const n=m.revision.count;
-        const see=button('Checkpoint · '+n+' fichier'+(n>1?'s':'')+(m.revision.partial?' · partiel':''),'btn-sm revision-open',()=>revisions.open(m.id));
-        see.title='Comparer les versions, annuler ou rétablir un fichier';
+      if (m.revision?.count || m.revision?.missed) {
+        const n=m.revision.count,lost=m.revision.missed || 0;
+        const label=[...(n?['Checkpoint · '+n+' fichier'+(n>1?'s':'')]:[]),...(m.revision.partial && n?['partiel']:[]),
+          ...(lost?[lost+(n?'':lost>1?' changements':' changement')+(lost>1?' non restaurables':' non restaurable')]:[])].join(' · ');
+        const see=button(label,'btn-sm revision-open',()=>revisions.open(m.id));
+        see.title=n?'Comparer les versions, annuler ou rétablir un fichier':'Voir les fichiers modifiés que le checkpoint ne peut pas restaurer';
         line.append(see);
+      } else if (m.checkpointCount>0 && !m.revision) {
+        line.append(el('div','revision-note','Checkpoint expiré. Les points les plus anciens sont supprimés pour laisser place aux nouveaux.'));
       } else if (m.revisionUnavailable || m.revision?.partial || m.checkpointCount>0 || m.checkpointPartial) {
         line.append(el('div','revision-note','Comparaison indisponible pour ce tour. Vérifiez la taille, les liens ou les formats des fichiers.'));
       }

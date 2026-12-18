@@ -422,7 +422,7 @@ Gardez AI Manager ouvert. Les missions ne démarrent ni depuis une tâche planif
 
 #### Checkpoints automatiques
 
-Avant chaque étape, AI Manager enregistre localement un point chiffré des textes admissibles. À la fin de l’étape, il conserve les différences dans l’historique du profil. Le suivi s’applique aussi aux messages ordinaires en écriture lorsque l’analyse du dossier est possible.
+Avant chaque étape, AI Manager enregistre localement un point chiffré des textes admissibles. À la fin de l’étape, il conserve les différences dans l’historique du profil. Le suivi s’applique aussi aux messages ordinaires en écriture. Un lien ou un gros fichier n’empêche pas de couvrir le reste du projet. La confirmation d’envoi indique combien de fichiers sont restaurables et nomme des exemples de ceux qui ne le sont pas. Un nouvel accord est demandé si un fichier texte sort ensuite du point.
 
 Ouvrez **Checkpoints** ou tapez `/checkpoints`. Choisissez un fichier, une étape ou **Mission entière** si les versions enregistrées permettent de reconstituer les changements cumulés. Contrôlez les différences et les suppressions puis confirmez **Restaurer le point**. **Rétablir tout** remet les modifications. Une retouche incompatible bloque la restauration groupée. Les messages, l’index Git et les commits restent en place.
 
@@ -467,7 +467,9 @@ Les images utilisent la connexion du profil sélectionné. Choisissez un modèle
 
 La comparaison est locale et fonctionne sans Git. Elle commence avec les nouveaux envois. En écriture directe, elle couvre les changements observés entre le début et la fin du travail, y compris les éventuelles retouches d’un éditeur externe pendant cet intervalle. Si une nouvelle modification diffère des deux versions connues, la restauration est bloquée. Utilisez **Actualiser** après une intervention externe ou une intégration. Le projet de la conversation doit être sélectionné et disponible.
 
-Le suivi conserve au plus 20 points par historique de profil et de source, dans une enveloppe de 4 Mio après compression et encodage, selon l’espace disponible. Il concerne les fichiers texte UTF-8 admissibles selon les exclusions de `@`, jusqu’à 512 Kio et 20 000 sauts de ligne par version. Un lot couvre au plus 200 fichiers et 6 Mio avant compression. Les dossiers volumineux ou contenant des liens peuvent limiter ou empêcher le suivi. Conservez une sauvegarde indépendante.
+Le suivi conserve au plus 100 points et 64 Mio par projet, dans la limite de 256 Mio par historique de profil et de source. Un projet très actif ne retire plus les points des autres avant ce plafond global. Les plus anciens sont supprimés en premier et le message concerné affiche alors **Checkpoint expiré**. Sont restaurables les fichiers texte UTF-8 jusqu’à 512 Kio et 20 000 sauts de ligne par version, y compris `auth.js`, `tokens.css`, `.gitignore` et `.github`. Un lot couvre au plus 200 fichiers et 6 Mio avant compression. Le point de départ contient au plus 32 Mio de texte, les petits fichiers en premier.
+
+Les images, binaires, liens, clés, fichiers `.env`, dossiers `.claude` et `.codex` et sorties `build`, `dist` ou `target` ne sont pas enregistrés. Leur changement est signalé par son nom sous **Non restaurables**, d’après la taille et la date du fichier. Il n’interrompt pas une mission. Un texte non conservé rend le point partiel et suspend la mission. `node_modules`, `.git`, les environnements et les caches ne sont pas suivis. Au-delà de 20 000 fichiers, le point est partiel et les missions autonomes sont refusées. Conservez une sauvegarde indépendante.
 
 #### Fichiers, commandes et plan de travail
 

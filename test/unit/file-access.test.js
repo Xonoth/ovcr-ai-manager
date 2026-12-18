@@ -67,6 +67,33 @@ test('éditeur : une modification externe de même taille empêche un écrasemen
   assert.deepEqual(await fa.saveFile(file, 'ma dernière version'), { ok: true });
 });
 
+test('éditeur : une écriture interrompue laisse le fichier d\'origine complet', async (t) => {
+  const file = path.join(root, 'a.js');
+  const own = path.join(root, 'a.js.tmp');
+  fs.writeFileSync(own, 'fichier du projet');
+  await fa.readFile(file);
+  t.mock.method(fs.promises, 'rename', async () => { throw Object.assign(new Error('test'), { code: 'EIO' }); });
+  assert.deepEqual(await fa.saveFile(file, 'nouveau'), { ok: false, error: 'write_failed' });
+  assert.equal(fs.readFileSync(file, 'utf8'), 'console.log(1);\n');
+  t.mock.restoreAll();
+  assert.deepEqual(await fa.saveFile(file, 'nouveau'), { ok: true });
+  assert.equal(fs.readFileSync(file, 'utf8'), 'nouveau');
+  assert.equal(fs.readFileSync(own, 'utf8'), 'fichier du projet');
+  assert.deepEqual(fs.readdirSync(root).filter(n => n.startsWith('.ovcr-')), []);
+});
+
+test('éditeur : fichier en lecture seule refusé, lien physique conservé', async () => {
+  const file = path.join(root, 'a.js'), twin = path.join(root, 'jumeau.js');
+  await fa.readFile(file);
+  fs.chmodSync(file, 0o444);
+  assert.equal((await fa.saveFile(file, 'x')).error, 'write_failed');
+  fs.chmodSync(file, 0o644);
+  assert.equal(fs.readFileSync(file, 'utf8'), 'console.log(1);\n');
+  fs.linkSync(file, twin);
+  assert.deepEqual(await fa.saveFile(file, 'commun'), { ok: true });
+  assert.equal(fs.readFileSync(twin, 'utf8'), 'commun');
+});
+
 test('sans dossier choisi, rien n\'est accessible', async () => {
   const fresh = fake.freshRequire(MODULE);
   assert.equal((await fresh.readFile(path.join(root, 'a.js'))).error, 'denied');

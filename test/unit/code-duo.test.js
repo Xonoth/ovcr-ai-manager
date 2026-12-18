@@ -86,7 +86,7 @@ test('Duo · worktrees Git et union de deux blocs distincts avec un changement l
   git(dir,'add','-f','src','.env.example');
   git(dir,'-c','user.name=Test','-c','user.email=test@example.org','commit','-qm','Initial');
   const head=git(dir,'rev-parse','HEAD');
-  const name='src/common.js',from='a\r\nb\r\nlocal';
+  const name='src/common.js',from='a\r\nfixe\r\nb\r\nlocal';
   write(dir,name,from);
   write(dir,'.env','privé');
   const {id,left,right}=await create(true);
@@ -98,12 +98,12 @@ test('Duo · worktrees Git et union de deux blocs distincts avec un changement l
     assert.equal(fs.existsSync(path.join(copy.dir,'.env.example')),false);
     assert.equal(git(copy.dir,'status','--porcelain','--','.env.example'),'');
   }
-  write(left.dir,name,'A\r\nb\r\nlocal');
-  write(right.dir,name,'a\r\nB\r\nlocal');
+  write(left.dir,name,'A\r\nfixe\r\nb\r\nlocal');
+  write(right.dir,name,'a\r\nfixe\r\nB\r\nlocal');
   const result=await space.duo.review(id);
   assert.equal(result.rows[0].author,'merged');
   assert.ok((await space.duo.finish(id,result.token,[{index:0,tool:'merged'}])).ok);
-  assert.equal(read(dir,name),'A\r\nB\r\nlocal');
+  assert.equal(read(dir,name),'A\r\nfixe\r\nB\r\nlocal');
   assert.equal(git(dir,'rev-parse','HEAD'),head);
   assert.equal(git(dir,'diff','--cached','--name-only'),'');
 });
@@ -141,11 +141,13 @@ for (const provider of ['codex','claude']) test('versions '+provider+' · trois 
   await space.whenIdle();
   const chat=make().chat;
   const history=await chat.history(owner,first.id);
-  assert.deepEqual(history.turns[0].revision,{count:3,partial:true});
+  assert.deepEqual(history.turns[0].revision,{count:3,partial:true,missed:5});
   assert.ok(!JSON.stringify(history).includes('modifié'));
   const args=[owner,'subscription',first.id,first.turnId];
   const initial=await chat.revision(...args,0);
   assert.equal(initial.state,'undo');
+  assert.deepEqual(Object.fromEntries(initial.missed.map(m=>[m.name,m.why])),{'.env.local':'protected','auth.pem':'protected',
+    'data.txt':'binary','overflow.txt':'size','overflow-lines.txt':'size'});
   assert.deepEqual(initial.entries.map(x=>x.name).sort(),['src/common.js','src/new.js','src/removed.js']);
   for (const other of [[c,'subscription',first.id,first.turnId],[owner,'api',first.id,first.turnId],
     [owner,'subscription',randomUUID(),first.turnId],[owner,'subscription',first.id,randomUUID()]]) {
@@ -172,6 +174,42 @@ for (const provider of ['codex','claude']) test('versions '+provider+' · trois 
   assert.equal(ctx.calls.length,1);
 });
 
+test('versions · limites annoncées avant l’envoi, nouvel accord si un texte sort du point',async t=>{
+  const {a,dir,space,source,ctx,write,read}=await fixture(t);
+  write(dir,'logo.png','image');
+  const asked=[];
+  ctx.during=o=>{if (o.action==='chat') asked.push(o.diagnostic);};
+  const send=async(thread,change)=>{
+    const sent=await space.chat.send(a,source,thread,'Modifier',true);
+    assert.ok(sent.ok,JSON.stringify(sent));
+    change?.();
+    ctx.calls.at(-1).done();
+    await space.whenIdle();
+    return sent;
+  };
+  const first=await send(null,()=>write(dir,'logo.png','retouche'));
+  assert.equal(asked.length,1);
+  assert.match(asked[0],/restaurables/);
+  assert.match(asked[0],/logo\.png/);
+  const args=[a,'subscription',first.id,first.turnId,0];
+  assert.deepEqual((await space.chat.history(a,first.id)).turns[0].revision,{count:0,partial:false,missed:1});
+  const view=await space.chat.revision(...args);
+  assert.equal(view.state,'none');
+  assert.deepEqual(view.missed,[{name:'logo.png',kind:'edit',why:'binary'}]);
+  assert.equal((await space.chat.restore(...args,view.token,'undoAll')).ok,false);
+  assert.equal(read(dir,'logo.png'),'retouche');
+  await send(first.id);
+  assert.equal(asked.length,1,'accord conservé tant que le texte reste couvert');
+  write(dir,'export.json','a'.repeat(600*1024));
+  ctx.allow=false;
+  const calls=ctx.calls.length;
+  assert.equal((await space.chat.send(a,source,first.id,'Modifier',true)).error,'cancelled');
+  assert.equal(ctx.calls.length,calls,'rien n’est envoyé sans ce nouvel accord');
+  assert.match(asked[1],/export\.json/);
+  assert.equal((await space.chat.send(a,source,first.id,'Lire',false)).error,'cancelled');
+  assert.equal(asked[2],undefined,'une lecture seule n’a pas besoin de checkpoint');
+});
+
 test('versions · refus, opération en cours et retouche après confirmation',async t=>{
   const {a,c,dir,space,source,ctx,write,read}=await fixture(t);
   const first=await space.chat.send(a,source,null,'Améliorer',true);
@@ -194,11 +232,15 @@ test('versions · refus, opération en cours et retouche après confirmation',as
   assert.equal(read(dir,'src/common.js'),'manuel');
   assert.equal((await space.chat.revision(...args)).state,'changed');
   fs.linkSync(path.join(dir,'src/change.js'),path.join(dir,'double.js'));
-  const next=await space.chat.send(a,source,null,'Envoi sans versions',true);
+  // Un lien ne prive plus le reste du projet de point de restauration.
+  const next=await space.chat.send(a,source,null,'Envoi avec un lien',true);
   assert.ok(next.ok);
+  write(dir,'src/common.js','couvert');
   ctx.calls[2].done();
   await space.whenIdle();
-  assert.ok((await space.chat.history(a,next.id)).turns[0].revisionUnavailable);
+  const turn=(await space.chat.history(a,next.id)).turns[0];
+  assert.ok(!turn.revisionUnavailable);
+  assert.deepEqual(turn.revision,{count:1,partial:false});
 });
 
 const editors={mode:'chat',agents:['explore','review','tests'],files:[],copies:true,missions:{review:'Vérifie la pagination'}};
@@ -262,6 +304,26 @@ test('Duo · insertions concurrentes, suppression et troisième auteur',()=>{
   assert.equal(plan.compose(['original','original']).bytes.toString(),'a\nb\nc\nd\n');
   assert.equal(plan.compose(['__proto__','review']),undefined);
   assert.equal(require('../../duo-blocks').plan(input('a'),[['tests',input('a\0b')]]),undefined);
+});
+test('Duo · des lignes voisines modifiées par deux auteurs demandent un choix, comme Git',()=>{
+  const {plan}=require('../../duo-blocks');
+  const input=text=>({bytes:Buffer.from(text)});
+  const merge=(base,codex,claude)=>plan(input(base),[['codex',input(codex)],['claude',input(claude)]]);
+  const limits='{\n  "min": 2,\n  "max": 8\n}\n';
+  const near=merge(limits,limits.replace('2','6'),limits.replace('8','4'));
+  assert.equal(near.conflicts,1);
+  assert.equal(near.blocks.length,1);
+  assert.equal(near.compose(near.blocks.map(b=>b.suggest)),undefined);
+  assert.equal(near.compose(['codex']).bytes.toString(),limits.replace('2','6'));
+  assert.equal(near.compose(['claude']).bytes.toString(),limits.replace('8','4'));
+  const code='const taux = 0.2;\nreturn ht * taux;\n';
+  assert.equal(merge(code,code.replace('const taux','const tva'),code.replace('ht * taux','Math.round(ht * taux)')).conflicts,1);
+  // Une ligne inchangée suffit à garder deux blocs indépendants.
+  const far=merge('a\nb\nc\n','A\nb\nc\n','a\nb\nC\n');
+  assert.equal(far.conflicts,0);
+  assert.equal(far.compose(far.blocks.map(b=>b.suggest)).bytes.toString(),'A\nb\nC\n');
+  // Même résultat des deux côtés : rien à trancher.
+  assert.equal(merge('a\nb\n','A\nB\n','A\nB\n').conflicts,0);
 });
 test('équipe auto · la revue croisée intervient après intégration des copies',async t=>{
   const {a,b,dir,space,ctx,source,read,write}=await fixture(t);

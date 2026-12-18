@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
+const { randomUUID } = require('node:crypto');
 const fake = require('../helpers/fake-electron');
 const { createCodeSpace } = require('../../code-space');
 const { environment, argumentsFor, terminalArguments, parseStatus, launch } = require('../../code-tools');
@@ -106,6 +107,51 @@ test('ni écriture en clair ni remplacement d’un stockage illisible', async t 
   assert.equal((await space.list()).error,'unreadable');
   assert.equal((await space.add('codex','A')).error,'unreadable');
   assert.equal(fs.readFileSync(ctx.file,'utf8'),'illisible');
+});
+
+test('état abîmé ou absent repris depuis la copie de secours, fichier d’origine conservé', async t => {
+  const { space, ctx, make } = fixture(t);
+  const { id } = await space.add('codex','Perso');
+  assert.ok((await space.project(id,null)).ok);
+  assert.ok((await space.add('claude','Dernier')).ok);
+  assert.equal((await space.list()).restored, undefined);
+  const damaged = fs.readFileSync(ctx.file,'utf8').slice(0,30);
+  fs.writeFileSync(ctx.file, damaged);
+  const next = make();
+  const view = await next.list();
+  assert.equal(view.ok, true);
+  assert.equal(view.restored, true);
+  assert.deepEqual(view.profiles.map(p=>p.name), ['Perso']);
+  assert.equal(view.projects[0].dir, ctx.local);
+  const kept = fs.readdirSync(ctx.root).filter(n=>n.endsWith('.damaged'));
+  assert.equal(kept.length, 1);
+  assert.equal(fs.readFileSync(path.join(ctx.root,kept[0]),'utf8'), damaged);
+  assert.ok((await next.add('claude','Suite')).ok);
+  fs.unlinkSync(ctx.file);
+  assert.equal((await make().list()).restored, true);
+});
+
+test('copie de secours : accords et tâches non réactivés, version plus récente intacte', async t => {
+  const { space, ctx, make } = fixture(t);
+  const storage = fake.electron.safeStorage;
+  const open = async file => JSON.parse((await storage.decryptStringAsync(Buffer.from(fs.readFileSync(file,'utf8'),'base64'))).result);
+  const seal = async data => (await storage.encryptStringAsync(JSON.stringify(data))).toString('base64');
+  const { id } = await space.add('codex','Perso');
+  assert.ok((await space.project(id,null)).ok);
+  const data = await open(ctx.file), hash = 'a'.repeat(64), thread = randomUUID();
+  data.projects[0].software = [{file:process.execPath,kind:'node',hash,shared:true,conversations:[hash]}];
+  data.projects[0].scriptGrants = [{id:randomUUID(),thread,scope:hash,installation:hash,profiles:[id,randomUUID()],path:null,signature:null}];
+  fs.writeFileSync(ctx.file+'.bak', await seal(data));
+  fs.writeFileSync(ctx.file, '');
+  assert.equal((await make().list()).restored, true);
+  const [project] = (await open(ctx.file)).projects;
+  assert.equal(project.scriptGrants, undefined);
+  assert.equal(project.software[0].shared, true);
+  assert.equal(project.software[0].conversations, undefined);
+  const future = await seal({...data,version:2});
+  fs.writeFileSync(ctx.file, future);
+  assert.equal((await make().list()).error, 'unreadable');
+  assert.equal(fs.readFileSync(ctx.file,'utf8'), future);
 });
 
 test('pas de projet interne ni de jonction substituée après le choix', async t => {

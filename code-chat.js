@@ -14,6 +14,7 @@ const {member,paths} = require('./code-duo');
 const {createStudio,selectedServer} = require('./code-studio');
 const rules=require('./studio-rules');
 const revisions=require('./chat-revisions');
+const chatPoints=require('./chat-points');
 const {readImages,trimThumbnails}=require('./chat-images');
 const {createQueue}=require('./chat-queue');
 const branches=require('./chat-branches');
@@ -71,7 +72,8 @@ function createChat({ root, storage, keyReady, operation, running, states, conte
   const branch=branches.createBranches({operation,profile,allowed,read,save,personal,verify,running,validTitle,projectReady,generation});
   const contextSettings=summary.create({operation,profile,allowed,personal,read,verify,running,save});
   const quality=checks.create({operation,profile,projectReady,running,authorize,launch,meters,sessions});
-  const checkpoints=require('./chat-checkpoints').create({file,storage,keyReady,save,running,projectReady,overlap,reserved});
+  const points=chatPoints.create({file,storage});
+  const checkpoints=require('./chat-checkpoints').create({file,storage,keyReady,save,running,projectReady,overlap,reserved,points});
 
   async function read(id, pro) {
     const target = file(id, pro);
@@ -80,23 +82,27 @@ function createChat({ root, storage, keyReady, operation, running, states, conte
       const bytes = Buffer.from(await fs.readFile(target, 'utf8'), 'base64');
       const data = JSON.parse((await storage.decryptStringAsync(bytes)).result);
       if (data?.source !== (pro ? 'subscription' : undefined)) return null;
-      return valid(data, id) ? data : null;
+      return valid(data, id) ? chatPoints.adopt(data) : null;
     } catch (e) {
       return e.code === 'ENOENT' ? { version: 1, profileId: id, source: pro ? 'subscription' : undefined, threads: [] } : null;
     }
   }
   async function save(data, reserve = 0) {
     if (!valid(data, data.profileId)) return fail('invalid');
+    if (!await keyReady()) return fail('key');
     trimThumbnails(data);
-    let text = revisions.serialize(data,limit-reserve);
+    const packed=await points.pack(data,limit-reserve),gone=packed.gone;
+    let text=packed.text;
     if (Buffer.byteLength(text)+reserve>limit && data.threads.some(t=>t.turns.some(m=>m.localRuns?.some(i=>i.thumb)))) {
       trimThumbnails(data,0);
-      text=revisions.serialize(data,limit-reserve);
+      const again=await points.pack(data,limit-reserve);
+      text=again.text;
+      gone.push(...again.gone);
     }
     if (Buffer.byteLength(text) + reserve > limit) return fail('limit');
-    if (!await keyReady()) return fail('key');
     const sealed = await storage.encryptStringAsync(text);
     await writeAtomicText(file(data.profileId, data.source === 'subscription'), sealed.toString('base64'));
+    await points.sweep(data,gone);
     return { ok: true };
   }
 
@@ -323,7 +329,7 @@ function createChat({ root, storage, keyReady, operation, running, states, conte
       const revision=revisions.list(archive,m.id);
       if (m.mission) {
         const key=m.mission.id;
-        if (revision?.count && !groups.has(key)) groups.set(key,!!revisions.combined(archive,selected,m.id));
+        if (revision?.count && !groups.has(key)) groups.set(key,!!revisions.steps(archive,selected,m.id));
         return {...m,revision,answer:missions.display(m.answer),canRestoreMission:groups.get(key)};
       }
       return revision ? {...m,revision} : m;
@@ -742,12 +748,15 @@ function createChat({ root, storage, keyReady, operation, running, states, conte
     if (chain && (!scope || scope!==chain.scope || chain.granted && !editGrant)) return fail('approval');
     const useGrant=!!(ordinary && editGrant && !additional.length && (!policy || chain));
     let rememberEdits=false,permission;
+    // Annoncé avant l'accord : ce qu'un checkpoint ne pourra pas restaurer.
+    const cover=edit?await revisions.coverage(dir).catch(()=>null):null;
+    if (edit && !cover) return fail('checkpointRead');
     let approval = scheduled ? {preferMxc:true} : useGrant?{preferMxc:editGrant.preferMxc}:grants.get(id);
     if (!scheduled && !useGrant && (software || crew || hasHooks || skill || interactive || autonomous || plan || start || attached.length || media.images.length || mcp || agents.length || options.worktrees || !approval || approval.autoTeam!==autoTeam ||
         approval.source !== source || approval.projectId !== projectId || approval.edit !== edit || approval.exe !== ctx.exe ||
-        approval.memory!==memory?.version)) {
+        approval.memory!==memory?.version || approval.risk!==cover?.risk)) {
       permission = await confirm({ tool: p.tool, name: p.name, action: 'chat', edit, dir, exe: ctx.exe, source,
-        diagnostic:diagnostic && require('./project-health').describe(diagnostic),
+        diagnostic:[diagnostic && require('./project-health').describe(diagnostic),cover?.text].filter(Boolean).join('\n') || undefined,
         files:options.files, mode:options.mode, agents:labels(agents),mcp,autoTeam,worktrees:group?.worktrees,
         images:media.labels.map(label=>label.name),
         branch:start && {native:!!start.forkFrom,length:start.text.length},
@@ -763,7 +772,7 @@ function createChat({ root, storage, keyReady, operation, running, states, conte
       if (!permission || owner !== generation()) return fail('cancelled');
       if (setup && permission.approveTeamAccess!==true) return fail('cancelled');
       rememberEdits=setup?setup.project:offerEdits && permission.approveProjectEdits===true;
-      approval = { source, projectId, edit, autoTeam, exe: ctx.exe, memory:memory?.version, preferMxc: permission.preferMxc === true };
+      approval = { source, projectId, edit, autoTeam, exe: ctx.exe, memory:memory?.version, risk:cover?.risk, preferMxc: permission.preferMxc === true };
       if (software || autonomous || interactive || crew) grants.delete(id);
       else if (!group || autoTeam) grants.set(id, approval);
       else approvals.delete(id);
@@ -822,7 +831,8 @@ function createChat({ root, storage, keyReady, operation, running, states, conte
     const persistTurn=()=>save(archive, MAX_ANSWER * 6 + 24576 + (direct?132000:0) + (hasHooks?132000:0) + (plan?210000:0) + (crew?.board.live?720000:crew?420000:autoTeam?195000:agents.length*30000));
     let finishSnapshot=edit || plan || hasHooks ? await revisions.observe(dir).catch(()=>null) : null;
     const initialSnapshot=finishSnapshot;
-    if ((hasHooks || autonomous || plan?.retries) && !finishSnapshot) return fail('reviewUnavailable');
+    if ((hasHooks || autonomous || plan?.retries) && (!finishSnapshot || finishSnapshot.limited)) return fail('reviewUnavailable');
+    if (edit && !finishSnapshot) return fail('checkpointRead');
     if (finishSnapshot && !await checkpoints.begin(archive,thread,turn,finishSnapshot).catch(()=>false)) return fail('checkpointWrite');
     if (setup) {
       if (scope!==await teamEdits.scope(projectEntry,thread,await cliPaths())) return fail('folder');
@@ -1005,7 +1015,7 @@ function createChat({ root, storage, keyReady, operation, running, states, conte
           if (!await sameProject()) return fail('folder');
           return mergeAuto(group.id,task,owner,reports,signal,async (root,backup,items)=>{
             const batch=await revisions.integrated(root,backup,items);
-            if (!finishSnapshot) revisions.attach(archive,turn.id,batch);
+            if (!finishSnapshot) await points.attach(archive,turn.id,batch);
           });
         }
       } : null;
@@ -1088,7 +1098,8 @@ function createChat({ root, storage, keyReady, operation, running, states, conte
       const changes=snapshot && await snapshot().catch(()=>null);
       if (!changes) {turn.revisionUnavailable=true;return false;}
       turn.checkpointCount=changes.entries.length;
-      revisions.attach(archive,turn.id,changes);
+      if (changes.missed.length) turn.checkpointMissed=changes.missed.length;
+      await points.attach(archive,turn.id,changes);
       const stored=revisions.list(archive,turn.id);
       if (changes.partial || stored?.partial) turn.checkpointPartial=true;
       return !turn.checkpointPartial;
@@ -1163,7 +1174,7 @@ function createChat({ root, storage, keyReady, operation, running, states, conte
         !turn.hooks?.some(item=>item.status!=='ok');
       if (canRun() && !turn.error && hooks.list.some(h=>h.event==='changed')) {
         const delta=await (changeBaseline || initialSnapshot)().catch(()=>null);
-        if (delta?.entries.length) turn.error=await runHooks('changed') || null;
+        if (delta?.entries.length || delta?.missed.length) turn.error=await runHooks('changed') || null;
         else if (!delta || delta.partial) turn.error='reviewUnavailable';
       }
       if (plan && !turn.error && owner===generation() && (!autonomous || turn.mission.status==='done')) {
@@ -1654,12 +1665,12 @@ function createChat({ root, storage, keyReady, operation, running, states, conte
     for (const task of running.values()) if (['chat','suggest'].includes(task.action)) task.cancel?.();
   }
   const access=revisions.createRevisions({operation,profile,allowed,read,personal,verifyAccount:verify,
-    projectReady,overlap,running,reserved,confirm,generation});
+    projectReady,overlap,running,reserved,confirm,generation,open:points.load});
   // Appelé sous le verrou du Duo, une fois les versions choisies intégrées.
   async function recordChanges(d,dir,backup,items,tool) {
     const archive=await read(d.owner,tool==='claude' && d.channel==='subscription');
     if (!archive?.threads.some(t=>t.projectId===d.source && t.turns.some(m=>m.id===d.turnId))) return;
-    revisions.attach(archive,d.turnId,await revisions.integrated(dir,backup,items));
+    await points.attach(archive,d.turnId,await revisions.integrated(dir,backup,items));
     return save(archive);
   }
   async function info(p) {

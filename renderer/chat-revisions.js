@@ -8,7 +8,10 @@
     return node;
   };
   const labels={add:'Ajout',delete:'Suppression',edit:'Modification'};
+  const reasons={binary:'image ou fichier binaire',protected:'fichier protégé',size:'texte trop volumineux',budget:'trop de texte modifié pour un seul point',
+    link:'lien',name:'nom non pris en charge',unreadable:'fichier illisible',generated:'fichiers générés'};
   const status={
+    none:'Ces changements sont signalés mais aucun ne peut être restauré. Utilisez votre propre copie ou Git.',
     undo:'Le fichier correspond à la version obtenue après ce message.',
     redo:'La version initiale est en place.',
     mixed:'Version personnalisée. Ajustez les blocs à conserver avant d’appliquer.',
@@ -129,14 +132,34 @@
           button.onclick=()=>show(i,r.token);
           return button;
         }));
+        const missed=r.missed || [];
+        if (missed.length) {
+          files.append(el('div','Non restaurables · '+missed.length,'revision-missed-title'));
+          files.append(...missed.map(({name,kind,why,count})=>{
+            const row=el('div','','revision-entry revision-missed');
+            row.title=labels[kind]+' · '+name;
+            const text=el('span',name);
+            text.append(el('small',(count>1?count+' ':'')+reasons[why]));
+            row.append(el('b',labels[kind][0]),text);
+            return row;
+          }));
+        }
         files.scrollTop=scroll;
+        if (!count) {
+          for (const id of ['revisionName','revisionStats','revisionHint']) $(id).replaceChildren();
+          $('revisionLines').replaceChildren(el('div','Aucun contenu enregistré pour ce tour.','revision-gap'));
+          picks=null;
+          batch.hidden=true;
+          message.textContent=status.none;
+          return;
+        }
         const current=r.entries[index];
         $('revisionName').textContent=current.name;
         $('revisionName').title=current.name;
         picks=r.blocks?.picks.slice();
         renderDiff(r.diff,picks,choose);
         const info=r.diff.before===r.diff.after?r.diff.after:r.diff.before+' → '+r.diff.after;
-        $('revisionHint').textContent=info+'  ·  '+(r.partial?'Certains fichiers ont été exclus. ':'')+
+        $('revisionHint').textContent=info+'  ·  '+(missed.length?'Les fichiers non restaurables resteront tels quels. ':r.partial?'Certains fichiers ont été exclus. ':'')+
           'Seuls les fichiers sont restaurés. La discussion et l’index Git sont conservés. Les modifications d’autres outils peuvent aussi apparaître.';
         batch.hidden=!r.batch;
         if (r.batch) {
@@ -155,13 +178,16 @@
     function open(id) {
       if (dialog.open) return;
       const {owner,name,source,threadId,turns}=where();
-      const choices=turns.filter(m=>m.revision?.count).reverse();
+      const choices=turns.filter(m=>m.revision?.count || m.revision?.missed).reverse();
       if (!choices.length) {
         notice('Aucune modification enregistrée pour cette discussion. Le suivi commence au prochain envoi avec modification de fichiers texte.');
         return;
       }
       args=[owner,source,threadId];
       $('revisionOwner').textContent=name+' · '+(source==='subscription'?'Abonnement':'API');
+      const expired=turns.filter(m=>m.checkpointCount>0 && !m.revision).length;
+      $('revisionKept').textContent=choices.length+' point'+(choices.length>1?'s':'')+' dans cette discussion, depuis le '+
+        new Date(choices.at(-1).at).toLocaleDateString('fr-FR')+(expired?'. '+expired+' plus ancien'+(expired>1?'s ont expiré':' a expiré')+'.':'.');
       const options=[],seen=new Set();
       const title=m=>new Date(m.at).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'})+' · '+m.question.replace(/\s+/g,' ').slice(0,100);
       for (const m of choices) {
@@ -203,7 +229,7 @@
       clear();
       args=null;
       turn.replaceChildren();
-      $('revisionOwner').textContent=message.textContent='';
+      $('revisionOwner').textContent=$('revisionKept').textContent=message.textContent='';
     };
     return {open};
   }

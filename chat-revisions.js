@@ -1,74 +1,107 @@
-// Points de restauration dans l'archive chiffrée du profil. Seuls les fichiers
-// texte modifiés sont conservés. Les chemins sont choisis côté processus principal.
-const {randomUUID,createHash}=require('node:crypto');
-const {isUtf8}=require('node:buffer');
+// Comparaison du projet avant et après un tour, puis restauration. Seuls les
+// fichiers texte modifiés sont conservés (voir chat-points.js). Les chemins sont
+// choisis côté processus principal.
+const fs=require('node:fs/promises');
+const path=require('node:path');
+const {createHash}=require('node:crypto');
 const {deflateRawSync,inflateRawSync}=require('node:zlib');
 const {validName}=require('./chat-context');
-const {scan,checked,verify,replace}=require('./code-duo');
+const {list,plan,content,reason,restorable,blocking,coverage,limits}=require('./chat-coverage');
+const {checked,verify,replace}=require('./code-duo');
 const {diffLines}=require('./line-diff');
-const MB=1024*1024, perFile=512*1024, perTurn=6*MB, perArchive=4*MB;
+const MB=1024*1024, perFile=limits.file, perTurn=6*MB;
 const fail=error=>({ok:false,error});
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
-function supported(file) {
-  if (!file) return true;
-  const {bytes}=file;
-  if (!bytes || bytes.length>perFile || bytes.includes(0) || !isUtf8(bytes)) return false;
-  let count=0;
-  for (let i=bytes.indexOf(10);i!==-1;i=bytes.indexOf(10,i+1)) if (++count>20000) return false;
-  return true;
-}
 function encode(file) {
   return file ? {hash:file.hash,mode:file.mode,body:deflateRawSync(file.bytes,{level:3}).toString('base64')} : null;
 }
 function decode(file) {
   if (!file) return null;
   const bytes=inflateRawSync(Buffer.from(file.body,'base64'),{maxOutputLength:perFile});
-  if (digest(bytes)!==file.hash || !supported({bytes})) throw new Error('revision');
+  if (digest(bytes)!==file.hash || content(bytes)) throw new Error('revision');
   return {bytes,mode:file.mode};
 }
+const kindOf=(before,after)=>!before?'add':!after?'delete':'edit';
 function collect() {
   let size=0;
-  const batch={entries:[],partial:false};
+  const batch={entries:[],partial:false,missed:[]},folders=new Map();
+  // Un changement non restaurable est toujours nommé. Seul un texte manquant
+  // rend le point partiel : une image modifiée n'interrompt pas une mission.
+  function miss(name,kind,why) {
+    if (blocking.has(why)) batch.partial=true;
+    const folder=why==='generated' && /^((?:.*\/)?(?:dist|build|target))\//i.exec(name)?.[1];
+    if (folder) {
+      const known=folders.get(folder);
+      if (known) {known.count++;return;}
+      const group={name:folder+'/',kind:'edit',why,count:1};
+      folders.set(folder,group);
+      batch.missed.push(group);
+    } else if (batch.missed.length<200) batch.missed.push({name,kind,why});
+    else batch.partial=true;
+  }
   function add(name,before,after) {
     if (before?.hash===after?.hash) return;
     const cost=(before?.bytes?.length || 0)+(after?.bytes?.length || 0);
-    if (!validName(name) || !supported(before) || !supported(after) || size+cost>perTurn || batch.entries.length>=200) {
-      batch.partial=true;
-      return;
-    }
+    const why=reason(name) || before && content(before.bytes) || after && content(after.bytes) ||
+      (size+cost>perTurn || batch.entries.length>=200?'budget':null);
+    if (why) return miss(name,kindOf(before,after),why);
     batch.entries.push({name,before:encode(before),after:encode(after)});
     size+=cost;
   }
-  return {batch,add};
+  return {batch,add,miss};
+}
+
+// Lecture d'un fichier de l'inventaire. Une absence est rendue par undefined.
+async function load(dir,name) {
+  try {
+    const file=path.join(dir,name),info=await fs.lstat(file);
+    if (!info.isFile() || info.isSymbolicLink() || info.nlink!==1) return {why:'link'};
+    if (info.size>perFile) return {why:'size'};
+    const bytes=await fs.readFile(file);
+    return {bytes,hash:digest(bytes),mode:info.mode,why:content(bytes)};
+  } catch (e) {return ['ENOENT','ENOTDIR'].includes(e.code)?undefined:{why:'unreadable'};}
 }
 
 // Le chat en écriture peut modifier des fichiers via une commande du CLI.
 // Une comparaison locale couvre également ces changements sans dépendre de Git.
 async function observe(dir) {
-  const snapshot=new Map();
-  let total=0;
-  const {found}=await scan(dir,[],{include:validName,file(name,file) {
-    if (total+file.bytes.length>32*MB || !supported(file)) return;
-    total+=file.bytes.length;
-    snapshot.set(name,file);
-  }});
-  const finish=compare(dir,snapshot,found);
-  finish.pack=()=>[...found].map(([name,hash])=>[name,hash,encode(snapshot.get(name))]);
+  const before=await list(dir);
+  const names=plan(before.files);
+  for (let i=0;i<names.length;i+=32) {
+    await Promise.all(names.slice(i,i+32).map(async name=>{
+      const item=before.files.get(name),file=await load(dir,name);
+      if (!file) before.files.delete(name);
+      else if (file.why) item.why=file.why;
+      else item.file=file;
+    }));
+  }
+  const finish=compare(dir,before);
+  finish.limited=before.limited;
+  finish.pack=()=>({version:2,limited:before.limited,ignored:[...before.ignored],
+    files:[...before.files].map(([name,f])=>[name,f.key,f.why || null,encode(f.file)])});
   return finish;
 }
-async function recover(dir,items) {
-  const snapshot=new Map(),found=new Map();
+// Les versions précédentes laissaient une simple liste comme point temporaire.
+function unpack(items) {
+  const old=Array.isArray(items),rows=old?items.map(([name,,file])=>[name,null,file?null:'size',file]):items?.files;
+  if (!Array.isArray(rows) || !old && (items.version!==2 || !Array.isArray(items.ignored)) || rows.length>limits.files) throw new Error('checkpoint');
+  const files=new Map();
   let total=0;
-  for (const [name,hash,file] of items) {
-    if (!validName(name) || found.has(name) || found.size>=8000) throw new Error('checkpoint');
-    found.set(name,hash);
-    if (!file) continue;
-    const data=decode(file);
-    total+=data.bytes.length;
-    if (hash!==file.hash || total>32*MB) throw new Error('checkpoint');
-    snapshot.set(name,{...data,hash});
+  for (const [name,key,why,file] of rows) {
+    if (typeof name!=='string' || files.has(name) || file && !restorable(name)) throw new Error('checkpoint');
+    const item={key,why:why || undefined};
+    if (file) {
+      item.file={...decode(file),hash:file.hash};
+      total+=item.file.bytes.length;
+      if (total>limits.snapshot) throw new Error('checkpoint');
+    }
+    files.set(name,item);
   }
-  const batch=await compare(dir,snapshot,found)();
+  // L'ancien format ne disait pas ce qu'il avait laissé de côté.
+  return {files,ignored:new Set(old?[]:items.ignored),limited:old || !!items.limited};
+}
+async function recover(dir,items) {
+  const batch=await compare(dir,unpack(items))();
   // Après un arrêt brutal, l’origine des nouveaux fichiers est inconnue.
   // Ne jamais proposer de les supprimer à la reprise.
   if (batch.entries.some(e=>!e.before)) {
@@ -77,20 +110,53 @@ async function recover(dir,items) {
   }
   return batch;
 }
-function compare(dir,snapshot,found) {
+function compare(dir,before) {
   return async ()=>{
-    const {batch,add}=collect();
-    const seen=new Set();
-    function processFile(name,file) {
-      if (found.get(name)===file?.hash) return;
-      if (found.has(name) && !snapshot.has(name)) {batch.partial=true;return;}
-      add(name,snapshot.get(name),file);
+    const {batch,add,miss}=collect();
+    const now=await list(dir);
+    const aside=name=>[before,now].some(s=>s.ignored.size && name.split('/').some((_,i,p)=>s.ignored.has(p.slice(0,i+1).join('/'))));
+    if (before.limited || now.limited) batch.partial=true;
+    // Sous Windows, « menu.js » renommé « Menu.js » reste le même fichier.
+    const casing=new Map([...before.files.keys()].map(name=>[name.toLowerCase(),name])),renamed=new Set();
+    const rows=[];
+    for (const [name,item] of now.files) {
+      let prior=before.files.get(name);
+      const former=prior?null:casing.get(name.toLowerCase());
+      if (former && !now.files.has(former)) {prior=before.files.get(former);renamed.add(former);}
+      if (aside(name)) continue;
+      rows.push({name,item,prior,read:!item.why && (prior?!!prior.file:!before.limited)});
     }
-    await scan(dir,[],{include:validName,file(name,file) {
-      seen.add(name);
-      processFile(name,file);
-    }});
-    for (const name of found.keys()) if (!seen.has(name)) processFile(name);
+    for (let i=0;i<rows.length;i++) {
+      // Lecture par lots, traitement dans l'ordre de l'inventaire.
+      if (i%32===0) {
+        await Promise.all(rows.slice(i,i+32).map(async row=>{row.file=row.read?await load(dir,row.name):row.item;}));
+      }
+      const {name,item,prior,file}=rows[i];
+      delete rows[i].file;
+      if (prior?.file) {
+        if (!file) add(name,prior.file);
+        else if (file.why) {
+          if (file.hash!==prior.file.hash) miss(name,'edit',file.why);
+        } else add(name,prior.file,file);
+      } else if (prior) {
+        if (prior.key!==null && prior.key!==item.key) miss(name,'edit',prior.why || item.why);
+      } else if (before.limited) {
+        // L'inventaire de départ s'est arrêté avant : rien ne prouve un ajout.
+        continue;
+      } else {
+        if (!file) continue;
+        if (file.why) miss(name,'add',file.why);
+        else add(name,undefined,file);
+      }
+    }
+    for (const [name,prior] of before.files) {
+      if (now.files.has(name) || renamed.has(name) || aside(name)) continue;
+      // Un dossier devenu illisible ou un inventaire plafonné n'est pas une suppression.
+      const gone=await fs.lstat(path.join(dir,name)).then(()=>false,e=>['ENOENT','ENOTDIR'].includes(e.code));
+      if (!gone) {if (!now.limited) miss(name,'edit','unreadable');}
+      else if (prior.file) add(name,prior.file);
+      else if (prior.key!==null) miss(name,'delete',prior.why);
+    }
     return batch;
   };
 }
@@ -98,79 +164,60 @@ function compare(dir,snapshot,found) {
 // Une intégration possède déjà les empreintes des fichiers réellement écrits.
 // Les autres changements observés sur le disque ne font pas partie de ce lot.
 async function integrated(dir,backup,items) {
-  const {batch,add}=collect();
+  const {batch,add,miss}=collect();
   for (const {name,before,after} of items) {
-    if (!validName(name) || batch.entries.length>=200) {batch.partial=true;continue;}
     try {add(name,await verify(backup,name,before),await verify(dir,name,after));}
-    catch {batch.partial=true;}
+    catch {miss(name,kindOf(before,after),'unreadable');}
   }
   return batch;
 }
 
-function attach(archive,turnId,batch) {
-  if (!batch || (!batch.entries.length && !batch.partial)) return;
-  const list=archive.revisions ||= [];
-  const previous=list.find(item=>item.turnId===turnId);
-  const record={turnId,token:randomUUID(),entries:[],partial:!!(previous?.partial || batch.partial)};
-  let size=0;
-  for (const item of [...(previous?.entries || []),...batch.entries]) {
-    const cost=Buffer.byteLength(JSON.stringify(item))+1;
-    if (size+cost>perArchive-4096 || record.entries.length>=200) {record.partial=true;continue;}
-    record.entries.push(item);
-    size+=cost;
-  }
-  archive.revisions=[record,...list.filter(item=>item!==previous)];
-}
-
-// Ne jamais empêcher l'enregistrement du chat pour conserver un ancien point.
-function serialize(data,capacity) {
-  if (!data.revisions) return JSON.stringify(data);
-  const {revisions,...rest}=data;
-  const room=Math.min(perArchive,capacity-Buffer.byteLength(JSON.stringify(rest))-32);
-  const ids=new Set(data.threads.flatMap(t=>t.turns.map(m=>m.id)));
-  const kept=[];
-  let size=0;
-  for (const item of revisions) {
-    if (!ids.has(item.turnId)) continue;
-    const cost=Buffer.byteLength(JSON.stringify(item))+1;
-    if (size+cost>room || kept.length>=20) break;
-    kept.push(item);
-    size+=cost;
-  }
-  if (kept.length) data.revisions=kept;
-  else delete data.revisions;
-  return JSON.stringify(data);
-}
-function list(data,turnId) {
-  const record=data.revisions?.find(item=>item.turnId===turnId);
+function stored(data,turnId) {
+  const record=data.points?.find(item=>item.turnId===turnId);
   if (!record) return;
-  return {count:record.entries.length,partial:record.partial};
+  return {count:record.files.length,partial:record.partial,...(record.missed?{missed:record.missed}:{})};
 }
-function combined(archive,thread,turnId) {
+// Les étapes d'une mission se suivent sans rupture : l'index suffit à le savoir.
+function steps(archive,thread,turnId) {
   const mission=thread.turns.find(t=>t.id===turnId)?.mission;
   if (!mission) return;
-  const entries=new Map(),tokens=[];
+  const entries=new Map(),records=[];
   for (const turn of thread.turns.filter(t=>t.mission?.id===mission.id)) {
-    const record=archive.revisions?.find(r=>r.turnId===turn.id);
+    const record=archive.points?.find(r=>r.turnId===turn.id);
     if (turn.revisionUnavailable || turn.recovered || turn.checkpointPartial || record?.partial ||
         (!record && turn.checkpointCount!==0)) return;
     if (!record) continue;
-    tokens.push(record.token);
-    for (const file of record.entries) {
+    records.push(record);
+    for (const [name,before,after] of record.files) {
+      const prior=entries.get(name);
+      if (prior && prior.after!==before) return;
+      entries.set(name,{before:prior?prior.before:before,after});
+    }
+  }
+  const count=[...entries.values()].filter(f=>f.before!==f.after).length;
+  if (count && count<=200) return records;
+}
+async function combined(archive,thread,turnId,open) {
+  const records=steps(archive,thread,turnId);
+  if (!records) return;
+  const entries=new Map(),missed=new Map();
+  for (const record of records) {
+    const body=await open(archive,record);
+    for (const item of body.missed) missed.set(item.name,item);
+    for (const file of body.entries) {
       const prior=entries.get(file.name);
       if (prior && prior.after?.hash!==file.before?.hash) return;
       entries.set(file.name,{...file,before:prior?prior.before:file.before});
     }
   }
-  const files=[...entries.values()].filter(f=>f.before?.hash!==f.after?.hash);
-  if (!files.length || files.length>200) return;
-  return {token:digest(JSON.stringify(tokens)),entries:files,partial:false};
+  return {token:digest(JSON.stringify(records.map(r=>r.token))),partial:false,missed:[...missed.values()],
+    entries:[...entries.values()].filter(f=>f.before?.hash!==f.after?.hash)};
 }
 
 async function batchState(dir,record) {
   const undo=[],redo=[],names=new Set();
   for (const item of record.entries) {
-    if (!validName(item.name) || names.has(item.name.toLowerCase())) return null;
+    if (!restorable(item.name) || names.has(item.name.toLowerCase())) return null;
     names.add(item.name.toLowerCase());
     const file=await checked(dir,item.name);
     if (file?.hash===item.after?.hash) undo.push(item);
@@ -208,7 +255,7 @@ async function restoreBatch(dir,record,items,undo,guard) {
   }
 }
 
-function createRevisions({operation,profile,allowed,read,personal,verifyAccount,projectReady,overlap,running,reserved,confirm,generation}) {
+function createRevisions({operation,profile,allowed,read,personal,verifyAccount,projectReady,overlap,running,reserved,confirm,generation,open}) {
   const access=operation(async (data,id,source,threadId,turnId,index,token,action,scope)=>{
     const owner=generation(), p=profile(data,id);
     const blocks=action?.type==='blocks';
@@ -223,11 +270,17 @@ function createRevisions({operation,profile,allowed,read,personal,verifyAccount,
     }
     const thread=archive.threads.find(t=>t.id===threadId);
     if (!thread?.turns.some(m=>m.id===turnId)) return fail('invalid');
-    const record=scope==='mission'?combined(archive,thread,turnId):archive.revisions?.find(item=>item.turnId===turnId);
+    const point=archive.points?.find(item=>item.turnId===turnId);
+    const record=await (scope==='mission'?combined(archive,thread,turnId,open):
+      point && open(archive,point).then(body=>({...body,token:point.token,partial:point.partial})))?.catch(()=>null);
     if (!record || (token!==null && token!==record.token)) return fail('revisionMissing');
+    // Aucun fichier restaurable, mais des changements à signaler.
+    if (!record.entries.length && action==='view') {
+      return {ok:true,token:record.token,index:0,state:'none',diff:null,partial:record.partial,batch:null,entries:[],missed:record.missed};
+    }
     if (!Number.isInteger(index) || !record.entries[index]) return fail('invalid');
     const item=record.entries[index];
-    if (!validName(item.name)) return fail('invalid');
+    if (!restorable(item.name)) return fail('invalid');
     const dir=data.projects.find(proj=>proj.id===thread.projectId)?.dir;
     const unavailable=!dir || p.projectId!==thread.projectId || !await projectReady(dir);
     const busy=!unavailable && (running.has(id) || [...running.values()].some(t=>t.dir && overlap(t.dir,dir)) || reserved(data,dir,id));
@@ -250,7 +303,7 @@ function createRevisions({operation,profile,allowed,read,personal,verifyAccount,
     if (blocks) {
       if (!picks || !token || action.hash!==file.hash) return fail('revisionChanged');
       const text=parts.compose(action.picks);
-      if (text===undefined || Buffer.byteLength(text)>perFile || !supported({bytes:Buffer.from(text)})) return fail('invalid');
+      if (text===undefined || content(Buffer.from(text))) return fail('invalid');
       const count=picks.filter((yes,i)=>yes!==action.picks[i]).length;
       if (!count) return {ok:true};
       const ok=await confirm({action:'restoreBlocks',tool:p.tool,name:p.name,dir,files:[item.name],count});
@@ -267,8 +320,8 @@ function createRevisions({operation,profile,allowed,read,personal,verifyAccount,
       const diff=parts?.diff || diffLines(decode(item.before)?.bytes.toString('utf8'),decode(item.after)?.bytes.toString('utf8'));
       return {ok:true,token:record.token,index,state,diff,partial:record.partial,
         ...(picks?{blocks:{picks,hash:file.hash}}:{}),
-        batch:batch?{undo:batch.undo.length,redo:batch.redo.length}:null,
-        entries:record.entries.map(file=>({name:file.name,kind:!file.before?'add':!file.after?'delete':'edit'}))};
+        batch:batch?{undo:batch.undo.length,redo:batch.redo.length}:null,missed:record.missed,
+        entries:record.entries.map(file=>({name:file.name,kind:kindOf(file.before,file.after)}))};
     }
     if (action.endsWith('All')) {
       const undo=action==='undoAll',items=undo?batch?.undo:batch?.redo;
@@ -301,8 +354,10 @@ function createRevisions({operation,profile,allowed,read,personal,verifyAccount,
 // les versions intégrales des fichiers ne sont pas incluses dans la revue.
 function review(batch,limit=32000) {
   const files=[];
-  let room=limit,partial=!!batch?.partial;
+  let room=limit,partial=!!batch?.partial || !!batch?.missed?.some(m=>m.why!=='generated');
   for (const item of batch?.entries || []) {
+    // Le point local couvre auth.js ou .gitignore. Le fournisseur, lui, ne les reçoit pas.
+    if (!validName(item.name)) {partial=true;continue;}
     if (room<200 || files.length>=40) {partial=true;break;}
     const diff=diffLines(decode(item.before)?.bytes.toString('utf8'),decode(item.after)?.bytes.toString('utf8'));
     let text='';
@@ -317,4 +372,4 @@ function review(batch,limit=32000) {
   }
   return {files,partial};
 }
-module.exports={observe,recover,integrated,attach,serialize,list,combined,createRevisions,review};
+module.exports={observe,recover,integrated,coverage,list:stored,steps,createRevisions,review};

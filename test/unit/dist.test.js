@@ -59,7 +59,7 @@ test('gardés dans le .exe : code de l\'app, interface, licence, Monaco min', ()
     '/studio-rules.js','/renderer/studio-rules.js',
     '/chat-crew.js','/crew-live.js','/renderer/crew.js',
     '/local-software.js','/renderer/local-software.js',
-    '/chat-images.js', '/renderer/chat-images.js', '/chat-revisions.js', '/renderer/chat-revisions.js', '/line-diff.js',
+    '/chat-images.js', '/renderer/chat-images.js', '/chat-revisions.js', '/chat-coverage.js', '/chat-points.js', '/renderer/chat-revisions.js', '/line-diff.js',
     '/chat-queue.js', '/renderer/chat-queue.js',
     '/chat-branches.js', '/renderer/chat-branches.js',
     '/chat-checks.js','/project-tests.js','/renderer/chat-checks.js','/renderer/merge-blocks.js','/chat-checkpoints.js','/chat-mission.js',

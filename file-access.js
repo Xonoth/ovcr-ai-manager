@@ -17,7 +17,8 @@
 const { dialog } = require('electron');
 const path = require('path');
 const fsp = require('fs').promises;
-const { createHash } = require('node:crypto');
+const { createHash, randomUUID } = require('node:crypto');
+const { renameWithRetry } = require('./atomic-file');
 const digest = data => createHash('sha256').update(data).digest('hex');
 
 // Taille max d'un fichier ouvrable/enregistrable dans l'éditeur. Au-delà, lire
@@ -144,6 +145,29 @@ async function readFile(filePath) {
   }
 }
 
+// Le fichier du projet reste complet même si l'écriture est interrompue.
+// Nom temporaire unique et création exclusive : un « x.js.tmp » du projet
+// n'est jamais écrasé. Un fichier à plusieurs liens physiques est écrit sur
+// place, un renommage le séparerait de ses autres noms.
+async function writeProjectFile(target, content, stat) {
+  if (stat.nlink > 1) return fsp.writeFile(target, content, 'utf-8');
+  await fsp.access(target, fsp.constants.W_OK);
+  const tmp = path.join(path.dirname(target), '.ovcr-' + randomUUID() + '.tmp');
+  try {
+    const fh = await fsp.open(tmp, 'wx', stat.mode);
+    try {
+      await fh.writeFile(content, 'utf-8');
+      await fh.sync();
+    } finally {
+      await fh.close();
+    }
+    await renameWithRetry(tmp, target);
+  } catch (err) {
+    await fsp.rm(tmp, { force: true }).catch(() => { /* déjà absent */ });
+    throw err;
+  }
+}
+
 async function saveFile(filePath, content) {
   if (typeof content !== 'string') return { ok: false, error: 'invalid' };
   if (Buffer.byteLength(content, 'utf8') > MAX_EDITABLE_FILE_BYTES) return { ok: false, error: 'too_large' };
@@ -157,7 +181,7 @@ async function saveFile(filePath, content) {
     if (stat.size > MAX_EDITABLE_FILE_BYTES || digest(await fsp.readFile(target.real)) !== editableFiles.get(key)) {
       return { ok: false, error: 'changed' };
     }
-    await fsp.writeFile(target.real, content, 'utf-8');
+    await writeProjectFile(target.real, content, stat);
     remember(editableFiles, key, digest(content));
     return { ok: true };
   } catch (err) {

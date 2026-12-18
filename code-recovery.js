@@ -70,6 +70,7 @@ function create({root,storage,keyReady,read,save,verify,valid,running,queue,file
           delete m.queuedId;
           delete m.checkpointCount;
           delete m.checkpointPartial;
+          delete m.checkpointMissed;
         }
         if (t.turns.length) {
           const info=summary.details(t);

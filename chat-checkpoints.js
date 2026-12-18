@@ -3,7 +3,7 @@
 const fs=require('node:fs/promises');
 const {writeAtomicText}=require('./atomic-file');
 const revisions=require('./chat-revisions');
-function create({file,storage,keyReady,save,running,projectReady,overlap,reserved}) {
+function create({file,storage,keyReady,save,running,projectReady,overlap,reserved,points}) {
   const name=archive=>file(archive.profileId,archive.source==='subscription')+'.checkpoint';
   const clear=archive=>fs.unlink(name(archive)).catch(()=>{});
   async function begin(archive,thread,turn,snapshot) {
@@ -32,9 +32,10 @@ function create({file,storage,keyReady,save,running,projectReady,overlap,reserve
         if (!await projectReady(dir) || reserved(data,dir,archive.profileId) ||
             [...running.values()].some(t=>t.dir && overlap(t.dir,dir))) return false;
         const batch=await revisions.recover(dir,stored.items);
-        revisions.attach(archive,turn.id,batch);
+        await points.attach(archive,turn.id,batch);
         delete turn.revisionUnavailable;
         turn.checkpointCount=batch.entries.length;
+        if (batch.missed.length) turn.checkpointMissed=batch.missed.length;
         turn.recovered=true;
         if (turn.mission && turn.error==='interrupted') turn.mission.status='interrupted';
         if (!(await save(archive)).ok) return false;

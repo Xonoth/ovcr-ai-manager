@@ -11,6 +11,7 @@
   const errors = {
     model: 'Modèle indisponible sur ce profil. Vérifiez le choix dans le Duo.',
     effort: 'Niveau de raisonnement indisponible pour le modèle de ce profil.',
+    restored: 'L’état de l’Espace Code était illisible. La copie de secours a été reprise et le fichier abîmé conservé. Vérifiez les profils, les projets et les Duos. Les autorisations d’équipe et les tâches planifiées sont à réactiver.',
     unreadable: 'Données de l’Espace Code illisibles. Le fichier d’origine est conservé.',
     storage: 'Accès aux données locales impossible. Vérifiez le dossier de l’application.',
     key: 'Le chiffrement Windows n’est pas encore prêt. Réessayez dans quelques secondes.',
@@ -119,9 +120,11 @@
         await refresh();
         tell(text);
       }});
-    function tell(text = tip, error = false) {
-      message.textContent = text;
-      message.classList.toggle('code-error', error);
+    // L'avertissement de reprise reste le message par défaut jusqu'à la fermeture.
+    function tell(text, error = false) {
+      const warn = text === undefined && !!data?.restored;
+      message.textContent = text ?? (warn ? errors.restored : tip);
+      message.classList.toggle('code-error', error || warn);
     }
 
     function select(id, configure = false) {
@@ -357,7 +360,9 @@
         tell(errors[result.error] || errors.storage, true);
         return;
       }
+      const recovered = result.restored && !data?.restored;
       data = result;
+      if (recovered) tell();
       crew.count(data);
       syncSessions();
       if (!profile()) selected = data.profiles.find(p => !p.archived)?.id || data.profiles[0]?.id;
@@ -527,7 +532,7 @@
       open() {
         if (dialog.open) return;
         dialog.showModal();
-        tell(data ? tip : 'Recherche de Codex et Claude Code…');
+        tell(data ? undefined : 'Recherche de Codex et Claude Code…');
         transaction(async () => {
           await refresh();
           if (data) tell();

@@ -39,7 +39,7 @@ pour le relancer facilement ensuite.
 
 
 --------------------------------------------------------
-2. AVERTISSEMENT WINDOWS AU PREMIER LANCEMENT (NORMAL)
+2. AVERTISSEMENT WINDOWS AU PREMIER LANCEMENT
 --------------------------------------------------------
 
 Au premier lancement, Windows peut afficher une fenetre bleue :
@@ -48,21 +48,29 @@ Au premier lancement, Windows peut afficher une fenetre bleue :
    "Microsoft Defender SmartScreen a empeche le demarrage d'une
     application non reconnue."
 
-C'est NORMAL et sans danger. Ce message apparait simplement parce que
-l'application n'est pas signee avec un certificat commercial (payant).
-Ce n'est pas un virus, c'est le comportement standard de Windows pour
-toute petite application independante.
+Windows affiche ce message pour les applications qu'il ne connait pas
+encore. Celle-ci n'est pas signee avec un certificat commercial. Le
+message ne dit pas si ta copie est saine ou non : verifie-la d'abord.
 
-Pour lancer quand meme :
+   1) Garde uniquement un zip telecharge depuis le lien officiel du
+      canal OverCreep. Ne lance pas une copie recue autrement.
+   2) Compare son empreinte SHA-256 avec celle publiee avec la version.
+      Dans PowerShell, depuis le dossier du zip :
+      Get-FileHash .\OVCR-AI-Manager-X.Y.Z.zip -Algorithm SHA256
+   3) Si l'empreinte est differente ou introuvable, ne lance pas
+      l'application et demande sur le canal OverCreep.
+
+Si l'empreinte correspond et que tu fais confiance a l'application :
 
    1) Clique sur "Informations complementaires" (ou "Plus d'infos")
    2) Clique sur le bouton "Executer quand meme"
 
-Tu n'auras cet avertissement qu'UNE SEULE FOIS. Les lancements suivants
-se feront sans rien demander.
+En general, Windows ne le redemande pas pour la meme copie. Une nouvelle
+version peut afficher de nouveau l'avertissement.
 
-(Si ton antivirus rale, meme raison : application non signee. Tu peux
-l'autoriser en confiance ou demander de l'aide sur le canal OverCreep.)
+Si ton antivirus signale ou bloque l'application, ne le desactive pas et
+n'ajoute pas d'exception. Verifie l'empreinte, puis signale l'alerte sur
+le canal OverCreep avec le nom exact de la detection.
 
 
 --------------------------------------------------------
@@ -483,7 +491,11 @@ BON A SAVOIR
   ou arreter immediatement. Les changements restent sur le disque.
 - Checkpoints ou /checkpoints affiche les versions locales chiffrees.
   Verifie les differences et les suppressions avant de restaurer un point
-  ou une mission entiere. Seuls les textes admissibles sont couverts.
+  ou une mission entiere. Seuls les fichiers texte sont restaurables.
+  Les images, binaires, cles et gros fichiers modifies sont signales par
+  leur nom sans pouvoir etre restaures. La confirmation l'indique avant
+  l'envoi. Copie ces fichiers toi-meme s'ils comptent.
+  Chaque projet garde jusqu'a 100 points.
   Apres une coupure, rouvre le chat pour examiner le point recupere.
 - Dans le chat, utilise Creer une branche ou /fork pour explorer une
   autre piste. Modifier et reessayer ou /retry prepare une variante
@@ -512,7 +524,7 @@ BON A SAVOIR
   ou tape /diff. Choisis le message puis le fichier.
   /undo et /rewind ouvrent aussi cette vue. Confirme pour annuler ou
   retablir un fichier entier. La discussion reste intacte.
-  Le suivi local est limite aux fichiers texte admissibles. Les retouches
+  La restauration est limitee aux fichiers texte. Les retouches
   faites par un autre outil pendant le travail peuvent aussi apparaitre.
   Un changement ulterieur incompatible bloque la restauration.
   Conserve une sauvegarde de tes projets.

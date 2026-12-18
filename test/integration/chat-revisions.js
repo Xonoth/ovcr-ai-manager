@@ -40,6 +40,7 @@ runner.runChat=opts=>{
     write('galerie.js',after);
     write('navigation.test.js','// Navigation avec les flèches du clavier');
     fs.unlinkSync(path.join(dir,'styles.css'));
+    write('logo.png','nouvelle image');
     return {answer:'La galerie charge les photos à la demande.',remote:randomUUID()};
   })()};
 };
@@ -49,6 +50,7 @@ scenario('Chat · comparer et restaurer un seul fichier',{
     fs.mkdirSync(dir);
     write('galerie.js',before);
     write('styles.css','.photo { color: red; }');
+    write('logo.png','image');
   },
   beforeWindow() {
     tools.detect=async()=>({codex:process.env.OVCR_TEST_NODE,claude:process.env.OVCR_TEST_NODE});
@@ -77,7 +79,7 @@ scenario('Chat · comparer et restaurer un seul fichier',{
   await js('ovcr.code.project("'+account.id+'",null)');
   win.setContentSize(1320,880);
   await click('#btnCodeSpace');
-  const ready=()=>when('revisionDialog.open && !revisionRefresh.disabled && revisionFiles.childElementCount===3','diff');
+  const ready=()=>when('revisionDialog.open && !revisionRefresh.disabled && revisionFiles.querySelectorAll("button").length===3','diff');
   const send=async text=>{
     await js('chatPrompt.value='+JSON.stringify(text)+'; chatPrompt.dispatchEvent(new Event("input"));true');
     await click('#chatSend');
@@ -86,8 +88,11 @@ scenario('Chat · comparer et restaurer un seul fichier',{
   await js('chatAccess.value="edit";chatAccess.dispatchEvent(new Event("change"));true');
   await send('Optimise le chargement des photos et améliore les descriptions.');
   await when('!!chatFeed.querySelector(".revision-open") && !chatStudio.disabled','réponse');
+  check('limites du point annoncées avant l’envoi',prompts.at(-1).detail.includes('logo.png') && prompts.at(-1).detail.includes('non restaurables'));
+  check('changement non restaurable visible dans le chat',await js('chatFeed.querySelector(".revision-open").textContent.includes("3 fichiers · 1 non restaurable")'));
   await click('.revision-open');
   await ready();
+  check('fichier non restaurable nommé avec sa raison',await js('revisionFiles.querySelector(".revision-missed").textContent.includes("logo.png") && revisionFiles.querySelector(".revision-missed").textContent.includes("image") && revisionKept.textContent.startsWith("1 point dans cette discussion")'));
   check('lignes ajoutées et supprimées',await js('revisionStats.textContent==="+3−1" && revisionLines.textContent.includes("photo.titre") && revisionName.textContent==="galerie.js"'));
   await capture('diff');
   await click('#revisionApply');

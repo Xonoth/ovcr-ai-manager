@@ -19,7 +19,9 @@ function plan(base,writers) {
   const groups=[];
   for (const edit of edits.sort((a,b)=>a.start-b.start || a.end-b.end)) {
     const last=groups.at(-1);
-    if (!last || edit.start>last.end || edit.start===last.end && edit.start!==last.start) {
+    // Des lignes voisines sont souvent liées (bornes, variable et son usage).
+    // Comme Git, demander un choix au lieu de les réunir sans conflit.
+    if (!last || edit.start>last.end) {
       groups.push({start:edit.start,end:edit.end,edits:[edit]});
     } else {
       last.end=Math.max(last.end,edit.end);
