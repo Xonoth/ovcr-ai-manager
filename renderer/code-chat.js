@@ -38,12 +38,14 @@
     softwareFile:'Exécutable indisponible. Détectez les logiciels ou sélectionnez un autre fichier.',
     softwareRefresh:'Actualisez la liste des logiciels.',
     crewBrief:'Concertation interrompue. Aucun agent n’a reçu de mission en écriture.',
+    crewNoteLimit:'La proposition dépasse 32 Kio après encodage. Aucune note tronquée n’a été transmise. Demandez une proposition plus courte.',
+    crewReportLimit:'Le compte rendu dépasse 32 Kio après encodage. La copie de cet agent est écartée de l’intégration automatique.',
     crewPartial:'Certains agents ont échoué. Vérifiez les résultats et les fichiers écartés dans le tableau de bord.',
     testLaunch:'Commande de test introuvable. Vérifiez le projet et les outils installés dans Vérifications.',
     testChanged:'La commande de test a changé depuis la confirmation. Aucune relance automatique.',
     teamAccessChanged:'Les hooks ou les vérifications ont changé. Rouvrez les autorisations de l’équipe pour revoir les choix.',
     teamAccessRevoked:'Accord retiré. Les hooks et vérifications restants ont été interrompus.',
-    testTimeout:'Temps limite de deux minutes atteint. Les tests ont été arrêtés.',
+    testTimeout:'Durée maximale de l’essai atteinte. Les tests ont été arrêtés.',
     noTests:'Aucun test détecté. Vérifiez la commande du projet dans Vérifications.',
     testsFailed:'Des tests échouent encore. Consultez le journal du dernier essai avant de continuer.',
     ruleInvalid:'Vérifiez les champs. Utilisez un nom de Skill en minuscules sans espace, distinct des commandes intégrées.',
@@ -169,6 +171,7 @@
     const chosen = new Map(), drafts = new Map(), modes = new Map(), sources = new Map();
     const model = $('chatModel'), effort = $('chatEffort'), draftChoices = new Map();
     let p, projects, label, state, threadId, request = 0, selectedTurn, busy = false;
+    const awaiting = new Map();
     const project = id => projects.find(x => x.id === id);
     const current = () => state?.threads.find(t => t.id === threadId);
     const source = () => sources.get(p.id) || 'subscription';
@@ -466,6 +469,8 @@
       if (activity==='hook') return 'Exécution des Hooks du projet…';
       if (activity==='briefing') return 'Échange des notes entre les agents…';
       if (activity==='catchup') return 'Reprise des tâches après les derniers échanges…';
+      if (activity==='returning') return 'Le coordinateur renvoie les écarts aux agents concernés…';
+      if (activity==='reworking') return 'Les agents reprennent la correction sur de nouvelles copies…';
       if (activity==='testing') return 'Exécution des tests du projet…';
       if (activity==='repairing') return 'Correction des erreurs de test…';
       if (activity==='crossReview') return 'Revue croisée en lecture seule…';
@@ -480,7 +485,7 @@
       let label='Équipe auto · Aucune intégration automatique';
       if (result?.ok) {
         const plural=(n,text)=>n+' '+text+(n>1?'s':'');
-        label='Intégration automatique · '+plural(result.count,'fichier');
+        label=(m.crew?.rounds?.length?'Dernière intégration · ':'Intégration automatique · ')+plural(result.count,'fichier');
         if (result.deleted) label+=' dont '+plural(result.deleted,'suppression');
         const pending=p.team?.turnId===m.id;
         if (result.conflicts) label+=' · '+plural(result.conflicts,'conflit')+(pending?' à résoudre':' lors de la comparaison');
@@ -647,6 +652,7 @@
       }
       if (m.pending) {
         selectedTurn = m.id;
+        awaiting.set(p.id,{profileId:p.id,threadId,turnId:m.id,source:source()});
         line.append(el('div','chat-working',activityText(m.activity)));
       } else if (m.error) {
         const error = el('div','chat-turn-error');
@@ -1096,13 +1102,17 @@
       submit();
     };
     send.onclick = submit;
-    chat.onUpdate((owner, thread, turn, update) => {
+    function receive(owner, thread, turn, update) {
+      if (['start','scheduled','step'].includes(update.type)) {
+        awaiting.set(owner,{profileId:owner,threadId:thread,turnId:turn,source:update.source});
+      }
       crew.event(owner,thread,turn,update);
       if (update.permissions!==undefined || update.type==='done' || update.type==='step') {
         onState(owner,{type:'requests',thread,source:update.source,count:update.permissions?.length || 0});
       }
       if (update.type !== 'progress') {
         onState(owner,{...update,thread});
+        if (update.type==='done' && awaiting.get(owner)?.turnId===turn) awaiting.delete(owner);
         return;
       }
       if (owner !== p?.id || thread !== threadId || turn !== selectedTurn) return;
@@ -1124,7 +1134,33 @@
       if (update.merge?.ok && !line.querySelector('.studio-merged')) working.before(integration(update));
       working.textContent=activityText(update.activity);
       if (nearEnd) scroll.scrollTop = scroll.scrollHeight;
-    });
+    }
+    chat.onUpdate(receive);
+    // Rattraper une notification de fin perdue, y compris pour un profil en
+    // arrière-plan. Un nouveau tour peut avoir pris la main pendant la lecture.
+    let collecting=false;
+    setInterval(async () => {
+      if (collecting || !awaiting.size || document.hidden || !$('codeSpace').open) return;
+      collecting=true;
+      try {
+        const entries=[...awaiting.values()];
+        for (let i=0;i<entries.length;i+=5) {
+          const batch=entries.slice(i,i+5);
+          const result=await chat.collect(batch).catch(()=>null);
+          if (!result?.ok) continue;
+          for (const [index,entry] of batch.entries()) {
+            const {profileId,threadId,turnId,source}=entry;
+            const reply=result.results[index];
+            if (awaiting.get(profileId)!==entry || !reply || reply.pending || reply.error==='busy') continue;
+            try { receive(profileId,threadId,turnId,{type:'done',source}); }
+            catch {
+              // Conserver cet identifiant pour le prochain passage et traiter les autres.
+              if (p?.id===profileId) notice('Affichage interrompu. Nouvelle lecture automatique en cours…');
+            }
+          }
+        }
+      } finally { collecting=false; }
+    },5000);
     async function syncView() {
       if (!p || !state || busy || p.running || state.active || state.blocked || source() !== 'subscription'
           || document.hidden || !$('codeSpace').open || $('studioDialog').open || $('revisionDialog').open || $('chatImageDialog').open

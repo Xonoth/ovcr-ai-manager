@@ -932,6 +932,23 @@
         </div>
         <label for="crewGoal">Objectif commun</label>
         <textarea id="crewGoal" class="form-input" required maxlength="8000" rows="4" placeholder="Ajoute une galerie responsive, son API et les tests associés."></textarea>
+        <section id="crewValidation" class="crew-box" aria-labelledby="crewValidationTitle">
+          <h4 id="crewValidationTitle">Corrections et tests</h4>
+          <div class="crew-tests">
+            <label>Après intégration<select id="crewRunner" disabled><option value="">Sans test automatique</option></select></label>
+            <label>Si les tests échouent<select id="crewRepairs" disabled>
+              <option value="0">Arrêter et signaler</option>
+              <option value="1">Corriger et retester 1 fois</option>
+              <option value="2">Corriger et retester 2 fois</option>
+            </select></label>
+            <label>Si les tests passent mais que la correction est insuffisante<select id="crewReturns" disabled>
+              <option value="0">Signaler uniquement</option>
+              <option value="1">Renvoyer aux agents 1 fois</option>
+              <option value="2">Renvoyer aux agents 2 fois</option>
+            </select></label>
+          </div>
+          <small id="crewCheckHint" role="status"></small>
+        </section>
         <label class="crew-option"><input id="crewTrees" type="checkbox"> Utiliser les Git Worktrees</label>
         <div class="crew-adaptive">
           <label class="crew-option"><input id="crewLive" type="checkbox" checked> Coordination en direct</label>
@@ -964,7 +981,8 @@
     <div id="crewEmpty" hidden>Aucune mission pour ce profil. Lancez une mission pour suivre les agents et leurs échanges.</div>
     <section id="crewResult" hidden>
       <div class="crew-goal"><div><h4 id="crewQuestion"></h4><span id="crewStage" role="status"></span></div><strong id="crewClock"></strong></div>
-      <ol id="crewSteps"><li>Répartition</li><li>Concertation</li><li>Travail</li><li>Intégration</li><li>Bilan</li></ol>
+      <ol id="crewSteps"><li>Répartition</li><li id="crewBriefStep">Concertation</li><li>Travail</li><li>Intégration</li><li id="crewTestStep" hidden>Tests</li><li>Bilan</li></ol>
+      <div id="crewTestResult" role="status" hidden></div>
       <div class="crew-layout">
         <section><div class="code-row crew-subhead"><h4>Activité par profil</h4><span id="crewReviewCount"></span></div><div id="crewCards"></div></section>
         <section>

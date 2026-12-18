@@ -800,6 +800,7 @@ handle('library:action', library.action);
 handle('library:link', library.link);
 handle('library:linked', library.linked);
 handle('chat:history', codeSpace.chat.history);
+handle('chat:collect', codeSpace.chat.collect);
 handle('chat:studio', codeSpace.chat.studio.get);
 handle('chat:rules',codeSpace.rules);
 handle('chat:server', codeSpace.chat.studio.server);

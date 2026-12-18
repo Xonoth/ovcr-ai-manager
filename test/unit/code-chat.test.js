@@ -20,7 +20,7 @@ async function fixture(t) {
     now:()=>ctx.time ?? Date.now(),
     root, storage:fake.electron.safeStorage, keyReady:async () => true,
     choose: async () => ctx.folder, chooseImport:async () => ctx.paths, chooseSoftware:async()=>process.execPath,
-    confirm:async () => { ctx.calls++; return ctx.accept; },
+    confirm:async request => { ctx.calls++; ctx.lastConfirmation=request; return ctx.accept; },
     tools: { detect:async () => ({codex:process.execPath,claude:process.execPath}), status:async () => ctx.status,
       models:async ({tool,source,home}) => {
         ctx.probes = (ctx.probes || 0) + 1;
@@ -32,7 +32,10 @@ async function fixture(t) {
       },
       claudeSession: async ({home}) => ({auth:ctx.status, account:ctx.account || home}),
       usage: async ({home}) => { ctx.calls++; return {rows:[{name:'5 h',percent:home.includes(ctx.exhausted)?100:home.includes(ctx.first) ? 76 : 4}]}; } },
-    chatEvent:(...args) => ctx.events.push(args),
+    chatEvent:(...args) => {
+      ctx.events.push(args);
+      return ctx.display?.(...args);
+    },
     chatLaunch(options,update) {
       let resolve;
       const done = new Promise(r => { resolve = r; });
@@ -51,6 +54,72 @@ async function fixture(t) {
   const [a,b,c,d] = (await space.list()).profiles;
   return {space,ctx,make,a,b,c,d};
 }
+
+test('Chat · un affichage en échec ne transforme pas une réponse enregistrée en échec de stockage',async t=>{
+  const {space,ctx,a,make}=await fixture(t);
+  ctx.display=(_id,_thread,_turn,event)=>{
+    if (event.type==='done' && !event.error) throw new Error('fenêtre fermée');
+  };
+  const sent=await space.chat.send(a.id,a.projectId,null,'Vider le godet');
+  ctx.launches[0].resolve({answer:'Plancher à 90°',remote:randomUUID()});
+  await space.whenIdle();
+  const history=await make().chat.history(a.id,sent.id);
+  assert.equal(history.turns[0].answer,'Plancher à 90°');
+  assert.deepEqual(ctx.events.filter(e=>e[3].type==='done').map(e=>e[3].error),[null]);
+});
+
+test('Chat · quatre réponses hors ordre, affichage interrompu et collecte après réouverture',async t=>{
+  const {space,ctx,make,a,b,c,d}=await fixture(t);
+  const profiles=[a,b,c,d];
+  ctx.display=(_id,_thread,_turn,event)=>{
+    if (event.type==='progress') return Promise.reject(new Error('affichage'));
+    if (event.type==='start' || event.type==='done') throw new Error('affichage');
+  };
+  const requests=await Promise.all(profiles.map(async p=>{
+    const sent=await space.chat.send(p.id,p.projectId,null,'Réponds '+p.name);
+    assert.ok(sent.ok);
+    return {profileId:p.id,threadId:sent.id,turnId:sent.turnId};
+  }));
+  for (const job of ctx.launches) job.update({answer:'brouillon'});
+  const pending=await space.chat.collect(requests);
+  assert.ok(pending.results.every(r=>r.pending && r.answer===undefined));
+  const answers=profiles.map(p=>'Godet '+p.name+' · 45° → 90°\n'+('🚜 é '.repeat(400))+'fin '+p.name);
+  for (const i of [2,0,3,1]) ctx.launches[i].resolve({answer:answers[i],remote:randomUUID()});
+  await space.whenIdle();
+  const read=await space.chat.collect(requests);
+  assert.deepEqual(read.results.map(r=>r.answer),answers);
+  const reopened=make();
+  assert.deepEqual(await reopened.chat.collect(requests),read);
+  const mixed=await reopened.chat.collect([
+    {...requests[0],turnId:requests[1].turnId},requests[1],
+    {...requests[0],profileId:b.id},null,{...requests[2],source:'api'}
+  ]);
+  assert.deepEqual(mixed.results.map(r=>r.error || r.answer),['missingThread',answers[1],'missingThread','invalid','missingThread']);
+  ctx.account='autre compte';
+  const changed=await make().chat.collect([requests[2],requests[0]]);
+  assert.deepEqual(changed.results[0],{ok:false,error:'accountChanged'});
+  assert.equal(changed.results[1].answer,answers[0]);
+  assert.equal(ctx.launches.length,4);
+});
+
+test('Chat · la collecte isole les erreurs et retrouve le tour demandé même après une relance',async t=>{
+  const {space,ctx,a,b}=await fixture(t);
+  const first=await space.chat.send(a.id,a.projectId,null,'Premier');
+  const second=await space.chat.send(b.id,b.projectId,null,'Autre');
+  const remote=randomUUID();
+  ctx.launches[0].resolve({answer:'premier',remote});
+  ctx.launches[1].resolve({answer:'incomplet',error:'provider'});
+  await space.whenIdle();
+  const next=await space.chat.send(a.id,a.projectId,first.id,'Suivant');
+  ctx.launches[2].resolve({answer:'suivant',remote});
+  await space.whenIdle();
+  const entries=[first,second,next].map(({id,turnId},i)=>({profileId:i===1?b.id:a.id,threadId:id,turnId}));
+  const result=await space.chat.collect(entries);
+  assert.deepEqual(result.results.map(r=>r.error || r.answer),['premier','provider','suivant']);
+  assert.equal(result.results[1].answer,undefined);
+  assert.equal((await space.chat.collect([])).error,'invalid');
+  assert.equal((await space.chat.collect([...entries,...entries])).error,'invalid');
+});
 
 test('Éditeur · autorisation par projet, chemins, création et écriture conditionnelle en UTF-8',async t=>{
   const {space,ctx,a,c}=await fixture(t);
@@ -278,11 +347,338 @@ test('Hooks · un script modifié par l’agent ne s’exécute pas',async t=>{
   assert.equal(turn.revision.count,1);
 });
 
-function coordinate(space,leader,peers,extra={}) {
+function coordinate(space,leader,peers,extra={},goal='Construis la galerie') {
   const crew=peers.map((p,i)=>({id:p.id,hint:'Secteur '+(i+1)}));
-  return space.chat.send(leader.id,leader.projectId,null,'Construis la galerie',false,'subscription','','',
+  return space.chat.send(leader.id,leader.projectId,null,goal,false,'subscription','','',
     {mode:'chat',files:[],copies:true,autoTeam:true,crew,...extra});
 }
+test('Mission vérifiée · trois propositions, intégration, correction et test avant le bilan',async t=>{
+  const {space,ctx,a,b,c,d,make}=await fixture(t);
+  const root=path.join(path.dirname(ctx.root),a.name);
+  fs.writeFileSync(path.join(root,'calcul.test.js'),
+    "const assert=require('node:assert/strict');require('node:test')('somme',()=>{console.log('journal-local');assert.equal(require('./a')+require('./b'),90)});");
+  const checks={runner:'node',retries:1,reviewer:''};
+  for (const bad of [{...checks,retries:3},{...checks,runner:'shell'},{...checks,reviewer:c.id}]) {
+    assert.equal((await coordinate(space,a,[b,c,d],{checks:bad})).error,'invalid');
+  }
+  const sent=await coordinate(space,a,[b,c,d],{checks});
+  assert.ok(sent.ok,sent.error);
+  ctx.launches[0].resolve({answer:JSON.stringify({agent1:'a.js',agent2:'b.js',agent3:'notice.txt'})});
+  await nextCheck(ctx,4);
+  const notes={},reports={};
+  for (const job of ctx.launches.slice(1)) {
+    assert.ok(!job.options.edit && job.options.text.includes('Propose une correction'));
+    const role=path.basename(job.options.cwd);
+    notes[role]='Proposition '+role+' · '+('é'.repeat(3818))+'\nConclusion de '+role;
+    job.resolve({answer:notes[role]+' token=confidentiel'});
+  }
+  await nextCheck(ctx,7);
+  for (const job of ctx.launches.slice(4)) {
+    assert.ok(job.options.edit && job.options.text.includes('Proposition agent3'));
+    assert.ok(Object.values(notes).every(n=>job.options.text.includes(JSON.stringify(n+' token=[masqué]'))));
+    assert.ok(!job.options.text.includes('confidentiel'));
+    const [file,value]={agent1:['a.js','module.exports=45'],agent2:['b.js','module.exports=40'],agent3:['notice.txt','90°']}[path.basename(job.options.cwd)];
+    fs.writeFileSync(path.join(job.options.cwd,file),value);
+    const answer='Modification '+file+' '+'.'.repeat(2650)+' · résultat '+file;
+    reports[path.basename(job.options.cwd)]=answer;
+    job.resolve({answer});
+  }
+  const repair=await nextCheck(ctx,8);
+  assert.equal(repair.options.cwd,root);
+  assert.ok(repair.options.edit && repair.options.child && repair.options.text.includes('journal-local'));
+  assert.equal(fs.readFileSync(path.join(root,'notice.txt'),'utf8'),'90°');
+  fs.writeFileSync(path.join(root,'b.js'),'module.exports=45');
+  repair.resolve({answer:'Correction du second terme'});
+  const summary=await nextCheck(ctx,9);
+  assert.ok(!summary.options.edit && summary.options.teamSummary);
+  assert.match(summary.options.text,/"code":1.*"tentativeCorrection":true.*"code":0/);
+  assert.ok(!summary.options.text.includes('journal-local'));
+  assert.ok(summary.options.reviewSchema && !summary.options.child && !summary.options.remote);
+  assert.ok(Object.values(notes).every(n=>summary.options.text.includes(JSON.stringify(n+' token=[masqué]'))));
+  assert.ok(Object.values(reports).every(n=>summary.options.text.includes(n)));
+  summary.resolve({answer:JSON.stringify({bilan:'Corrigé et vérifié',fichiers:['a.js','b.js','notice.txt'],
+    propositions:{agent1:'Premier terme',agent2:'Second terme réparé',agent3:'Notice'},
+    criteres:[{critere:'Somme',etat:'verified',preuve:'a.js + b.js donnent 90'}],reste:[]}),remote:randomUUID()});
+  await space.whenIdle();
+  const [turn]=(await make().chat.history(a.id,sent.id)).turns;
+  assert.equal(turn.crew.stage,'done');
+  assert.equal(turn.checks.verdict.status,'verified');
+  assert.match(turn.answer,/Objectif validé/);
+  for (const m of turn.crew.members.slice(1)) {
+    assert.equal(m.note,notes[m.role]+' token=[masqué]');
+    assert.equal(m.report,reports[m.role]);
+  }
+  assert.equal(turn.merge.count,3);
+  assert.deepEqual(turn.merge.contributions,{agent1:1,agent2:1,agent3:1});
+  assert.equal(turn.revision.count,3);
+  assert.deepEqual(turn.checks.runs.map(r=>r.code),[1,0]);
+  assert.equal(turn.checks.runs[0].fix,'Correction du second terme');
+  assert.ok(!turn.checks.error);
+  assert.equal(ctx.launches.length,9);
+});
+// Un profil, un agent. `agent` écrit dans sa copie, `repair` directement dans le projet.
+async function verified(t,{files={},agent,repair,read,retries=repair?1:0,returns}) {
+  const {space,ctx,a,b,make}=await fixture(t);
+  const root=path.join(path.dirname(ctx.root),a.name);
+  for (const [name,body] of Object.entries(files)) fs.writeFileSync(path.join(root,name),body);
+  const sent=await coordinate(space,a,[b],{checks:{runner:'node',retries,reviewer:''},...(returns?{returns}:{})});
+  assert.ok(sent.ok,sent.error);
+  ctx.launches[0].resolve({answer:'{"agent1":"Corriger"}'});
+  (await nextCheck(ctx,2)).resolve({answer:'Proposition'});
+  const work=await nextCheck(ctx,3);
+  agent(work.options.cwd);
+  work.resolve({answer:'Rapport'});
+  if (repair) {
+    const fix=await nextCheck(ctx,4);
+    repair(root);
+    fix.resolve({answer:'Réparé'});
+  }
+  const summary=await nextCheck(ctx,repair?5:4);
+  summary.resolve({answer:JSON.stringify({bilan:'Relu',propositions:{agent1:'Retenue'},fichiers:read,
+    criteres:[{critere:'Somme',etat:'verified',preuve:'Essai réussi',...(returns?{action:'aucune'}:{})}],reste:[],
+    ...(returns?{renvois:{agent1:{numero:0,mission:''}}}:{})}),remote:randomUUID()});
+  await space.whenIdle();
+  return {turn:(await make().chat.history(a.id,sent.id)).turns[0],ctx,summary};
+}
+const positive="require('node:test')('positif',()=>require('node:assert').ok(require('./a')>0))";
+test('Mission vérifiée · un fichier modifié par une réparation doit aussi être relu',async t=>{
+  const options={files:{'a.test.js':positive,'aide.js':'module.exports=1'},agent:dir=>fs.writeFileSync(path.join(dir,'a.js'),'module.exports=-1'),
+    repair:dir=>{fs.writeFileSync(path.join(dir,'a.js'),'module.exports=2');fs.writeFileSync(path.join(dir,'aide.js'),'module.exports=0');}};
+  const {turn,summary}=await verified(t,{...options,read:['a.js']});
+  assert.equal(turn.checks.runs.at(-1).code,0);
+  assert.equal(turn.checks.verdict.status,'partial');
+  assert.match(turn.checks.verdict.reason,/aide\.js/);
+  assert.deepEqual(turn.checks.runs[0].changed.files,['a.js','aide.js']);
+  assert.match(summary.options.text,/aide\.js/);
+  assert.equal((await verified(t,{...options,read:['a.js','aide.js']})).turn.checks.verdict.status,'verified');
+});
+test('Mission vérifiée · supprimer le test en échec ne valide pas l’objectif',async t=>{
+  const {turn}=await verified(t,{files:{'a.test.js':positive,'autre.test.js':"require('node:test')('ok',()=>{})"},
+    agent:dir=>fs.writeFileSync(path.join(dir,'a.js'),'module.exports=-1'),
+    repair:dir=>fs.unlinkSync(path.join(dir,'a.test.js')),read:['a.js','a.test.js']});
+  assert.equal(turn.checks.runs.at(-1).code,0);
+  assert.equal(turn.checks.verdict.status,'partial');
+  assert.match(turn.checks.verdict.reason,/test.*supprimé.*a\.test\.js/);
+});
+test('Mission vérifiée · un fichier supprimé n’a pas à être relu',async t=>{
+  const {turn}=await verified(t,{files:{'a.test.js':positive,'ancien.js':'mort'},
+    agent:dir=>{fs.writeFileSync(path.join(dir,'a.js'),'module.exports=1');fs.unlinkSync(path.join(dir,'ancien.js'));},read:['./a.js']});
+  assert.equal(turn.merge.deleted,1);
+  assert.equal(turn.checks.verdict.status,'verified',turn.checks.verdict.reason);
+});
+test('Mission vérifiée · l’espace disque annoncé compte les copies des renvois',async t=>{
+  const {ctx}=await verified(t,{files:{'a.test.js':positive},agent:dir=>fs.writeFileSync(path.join(dir,'a.js'),'module.exports=1'),read:['a.js'],returns:2});
+  assert.match(ctx.lastConfirmation.diagnostic,/3 copie\(s\)/);
+});
+test('Renvoi ciblé · un seul agent repart du projet intégré et un second bilan vérifie toutes les modifications',async t=>{
+  const {space,ctx,a,b,c,make}=await fixture(t);
+  const root=path.join(path.dirname(ctx.root),a.name);
+  fs.writeFileSync(path.join(root,'calcul.test.js'),
+    "require('node:test')('minimum',()=>require('node:assert').ok(require('./a')+require('./b')>=10))");
+  const checks={runner:'node',retries:0,reviewer:''};
+  for (const bad of [false,-1,3,'1']) assert.equal((await coordinate(space,a,[b,c],{checks,returns:bad})).error,'invalid');
+  assert.equal((await coordinate(space,a,[b,c],{returns:1})).error,'invalid');
+  const sent=await coordinate(space,a,[b,c],{checks,returns:2});
+  assert.ok(sent.ok,sent.error);
+  ctx.launches[0].resolve({answer:JSON.stringify({agent1:'a.js',agent2:'b.js'})});
+  await nextCheck(ctx,3);
+  for (const j of ctx.launches.slice(1)) j.resolve({answer:'Proposition '+path.basename(j.options.cwd)});
+  await nextCheck(ctx,5);
+  for (const j of ctx.launches.slice(3)) {
+    const name=path.basename(j.options.cwd)==='agent1'?'a.js':'b.js';
+    fs.writeFileSync(path.join(j.options.cwd,name),'module.exports=5');
+    j.resolve({answer:'Premier rapport '+name});
+  }
+  const first=await nextCheck(ctx,6);
+  assert.ok(first.options.reviewSchema.properties.renvois && first.options.text.includes('"code":0'));
+  const proposal={bilan:'Insuffisant',propositions:{agent1:'a',agent2:'b'},fichiers:['a.js','b.js'],
+    criteres:[{critere:'Cible de 15',etat:'failed',preuve:'Somme égale à 10',action:'projet'}],reste:[],
+    renvois:{agent1:{numero:0,mission:''},agent2:{numero:1,mission:'Corriger uniquement b.js pour atteindre 15.'}}};
+  first.resolve({answer:JSON.stringify(proposal),remote:randomUUID()});
+  const fix=await nextCheck(ctx,7);
+  assert.equal(path.basename(fix.options.cwd),'agent2');
+  assert.ok(fix.options.edit && fix.options.child && !fix.options.remote && fix.options.text.includes('Somme égale à 10'));
+  assert.ok(fix.options.text.includes('Corriger uniquement b.js') && fix.options.text.includes('Proposition agent1'));
+  assert.ok(!ctx.launches.slice(3,5).some(j=>j.options.cwd===fix.options.cwd));
+  assert.equal(fs.readFileSync(path.join(fix.options.cwd,'a.js'),'utf8'),'module.exports=5');
+  fs.writeFileSync(path.join(fix.options.cwd,'b.js'),'module.exports=10');
+  fix.resolve({answer:'Nouveau rapport pour b.js'});
+  const second=await nextCheck(ctx,8);
+  assert.ok(second.options.teamSummary && !second.options.edit && !second.options.remote);
+  assert.match(second.options.text,/Nouveau rapport pour b.js/);
+  assert.match(second.options.text,/Premier rapport a.js/);
+  const remote=randomUUID();
+  second.resolve({answer:JSON.stringify({...proposal,bilan:'Satisfait',criteres:[{critere:'Cible de 15',etat:'verified',preuve:'Somme 15',action:'aucune'}]}),remote});
+  await space.whenIdle();
+  const turn=(await make().chat.history(a.id,sent.id)).turns[0];
+  assert.equal(ctx.launches.length,8);
+  assert.equal(turn.crew.stage,'done');
+  assert.equal(turn.crew.rounds.length,1);
+  const old=turn.crew.rounds[0];
+  assert.equal(old.checks.verdict.status,'failed');
+  assert.equal(old.checks.runs[0].code,0);
+  assert.equal(old.feedback.agent2.critere,'Cible de 15');
+  assert.equal(turn.checks.runs[0].code,0);
+  assert.equal(turn.checks.verdict.status,'verified');
+  assert.equal(fs.readFileSync(path.join(turn.merge.backup,'b.js'),'utf8'),'module.exports=5');
+  assert.equal(fs.readFileSync(path.join(root,'b.js'),'utf8'),'module.exports=10');
+  assert.equal(turn.revision.count,2);
+});
+test('Mécanique · la reprise corrige la source malgré des tests verts et une première relance limitée aux tests',async t=>{
+  const {space,ctx,a,b,make}=await fixture(t);
+  const tests=require('../../project-tests'),run=tests.run;
+  const observed=[];
+  t.mock.method(tests,'run',(...args)=>{observed.push(args[3]);return run(...args);});
+  const root=path.join(path.dirname(ctx.root),a.name);
+  const testCode="require('node:test')('levier',()=>require('node:assert').ok(require('./levier.js')!==0))";
+  fs.writeFileSync(path.join(root,'levier.test.js'),testCode);
+  const sent=await coordinate(space,a,[b],{checks:{runner:'node',retries:0,reviewer:''},returns:2},'Corrige la mécanique des vérins.');
+  assert.ok(sent.ok,sent.error);
+  assert.match(ctx.lastConfirmation.checks,/cinq minutes par essai/);
+  const plan=ctx.launches[0];
+  assert.match(plan.options.text,/géométrie et les ancrages/);
+  plan.resolve({answer:'{"agent1":"levier.js"}'});
+  const note=await nextCheck(ctx,2);
+  assert.match(note.options.text,/signe et la marge/);
+  note.resolve({answer:'Calculer le levier.'});
+  const first=await nextCheck(ctx,3);
+  fs.writeFileSync(path.join(first.options.cwd,'levier.js'),'module.exports=-1');
+  first.resolve({answer:'Le levier change de signe.'});
+  const ok={etat:'conforme',preuve:'Marge de 4 mm',source:'',responsable:'aucun',objectif:''};
+  const defect={etat:'defaut',preuve:'Inversion à -1 mm',source:'levier.js',responsable:'agent1',objectif:'Déplacer la chape.'};
+  for (let step=0;step<3;step++) {
+    const job=await nextCheck(ctx,4+step*2);
+    assert.ok(!job.options.edit && job.options.reviewSchema.properties.mecanique);
+    assert.equal(!!job.options.reviewSchema.properties.renvois,step!==2);
+    job.resolve({answer:JSON.stringify({bilan:'Relu',propositions:{agent1:'Calcul'},fichiers:['levier.js','levier.test.js'],
+      criteres:[{critere:'Garde',etat:'verified',preuve:'Garde de 10 cm'}],reste:[],
+      mecanique:{course:ok,transmission:step?ok:defect,interferences:ok,degagement:ok},
+      renvois:{agent1:{numero:0,mission:''}}}),remote:randomUUID()});
+    if (step===2) break;
+    const fix=await nextCheck(ctx,5+step*2);
+    assert.match(fix.options.text,/Déplacer la chape/);
+    assert.match(fix.options.text,/Inversion à -1 mm/);
+    if (!step) fs.writeFileSync(path.join(fix.options.cwd,'levier.test.js'),testCode+'\n// contrôle supplémentaire');
+    else fs.writeFileSync(path.join(fix.options.cwd,'levier.js'),'module.exports=4');
+    fix.resolve({answer:step?'Source corrigée':'Test seul'});
+  }
+  await space.whenIdle();
+  const turn=(await make().chat.history(a.id,sent.id)).turns[0];
+  assert.equal(turn.crew.stage,'done');
+  assert.equal(turn.crew.rounds.length,2);
+  assert.match(turn.crew.rounds[1].answer,/Source inchangée/);
+  assert.deepEqual(observed,[300000,300000,300000]);
+  assert.ok(turn.crew.rounds.every(r=>r.checks.verdict.status==='failed' && r.checks.runs[0].code===0));
+  assert.equal(turn.checks.verdict.status,'verified');
+  assert.equal(fs.readFileSync(path.join(root,'levier.js'),'utf8'),'module.exports=4');
+});
+for (const mode of ['limite','manuel','inactif','annuler','budget','commande']) test('Reprise après succès · '+mode,async t=>{
+  const {space,ctx,a,b,make}=await fixture(t);
+  const root=path.join(path.dirname(ctx.root),a.name);
+  const testFile=path.join(root,'controle.test.js');
+  const npm=mode==='commande';
+  if(npm) fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({scripts:{test:'node --test'}}));
+  fs.writeFileSync(testFile,"require('node:test')('ok',()=>require('node:assert').ok(require('./valeur.js')>0))");
+  const checks={runner:npm?'npm':'node',retries:mode==='budget'?1:0,reviewer:''};
+  const sent=await coordinate(space,a,[b],{checks,returns:2});
+  assert.ok(sent.ok,sent.error);
+  assert.match(ctx.lastConfirmation.checks,/deux minutes par essai/);
+  ctx.launches[0].resolve({answer:JSON.stringify({agent1:'valeur.js'})});
+  (await nextCheck(ctx,2)).resolve({answer:'Note initiale'});
+  const write=await nextCheck(ctx,3);
+  const set=(dir,n)=>fs.writeFileSync(path.join(dir,'valeur.js'),'module.exports='+n);
+  set(write.options.cwd,mode==='budget'?0:1);
+  write.resolve({answer:'Version 1'});
+  let count=3;
+  if(mode==='budget') {
+    const repair=await nextCheck(ctx,++count);
+    assert.ok(repair.options.edit && repair.options.cwd===root);
+    set(root,1);
+    repair.resolve({answer:'Réparation après échec'});
+  }
+  async function review(canReturn) {
+    const job=await nextCheck(ctx,++count);
+    assert.ok(job.options.teamSummary && !job.options.edit);
+    assert.equal(!!job.options.reviewSchema.properties.renvois,canReturn);
+    job.resolve({answer:JSON.stringify({bilan:'Insuffisant',propositions:{agent1:'Partiel'},fichiers:['valeur.js'],
+      criteres:[{critere:'Cible',etat:'partial',preuve:'Valeur trop faible',action:mode==='manuel'?'externe':'projet'}],
+      reste:['À vérifier'],renvois:{agent1:{numero:1,mission:'Atteindre la cible dans valeur.js'}}}),remote:randomUUID()});
+  }
+  await review(true);
+  if(mode!=='manuel') {
+    const retry=await nextCheck(ctx,++count);
+    assert.match(retry.options.text,/Renvoi du coordinateur/);
+    if(mode==='annuler') {
+      assert.equal(space.chat.cancel(a.id,sent.id,sent.turnId),true);
+    } else {
+      if(mode==='commande') fs.writeFileSync(path.join(retry.options.cwd,'package.json'),JSON.stringify({scripts:{test:'node -v'}}));
+      else if(mode!=='inactif') set(retry.options.cwd,mode==='budget'?0:2);
+      retry.resolve({answer:'Après renvoi'});
+      await review(mode==='limite');
+      if(mode==='limite') {
+        const last=await nextCheck(ctx,++count);
+        assert.equal(fs.readFileSync(path.join(last.options.cwd,'valeur.js'),'utf8'),'module.exports=2');
+        set(last.options.cwd,3);
+        last.resolve({answer:'Version 3'});
+        await review(false);
+      }
+    }
+  }
+  await space.whenIdle();
+  assert.equal(ctx.launches.length,count);
+  const turn=(await make().chat.history(a.id,sent.id)).turns[0];
+  assert.equal(turn.crew.rounds?.length || 0,mode==='limite'?2:mode==='manuel'?0:1);
+  if(mode==='annuler') {
+    assert.equal(turn.crew.stage,'stopped');
+    assert.equal(fs.readFileSync(path.join(root,'valeur.js'),'utf8'),'module.exports=1');
+  } else if(mode==='budget' || mode==='commande') {
+    assert.equal(turn.checks.error,mode==='budget'?'testsFailed':'testChanged');
+    assert.equal(turn.crew.stage,'checksFailed');
+  } else {
+    assert.equal(turn.crew.stage,'reviewNeeded');
+    if(mode==='limite') assert.match(turn.answer,/Limite de renvois/);
+    if(mode==='inactif') assert.match(turn.answer,/Aucun nouveau fichier/);
+  }
+});
+test('Concertation · une proposition trop longue bloque les écritures sans transmettre un extrait',async t=>{
+  const {space,ctx,a,b}=await fixture(t);
+  const sent=await coordinate(space,a,[b]);
+  ctx.launches[0].resolve({answer:'{"agent1":"Contrôle"}'});
+  (await nextCheck(ctx,2)).resolve({answer:'é'.repeat(17000)});
+  await space.whenIdle();
+  const [turn]=(await space.chat.history(a.id,sent.id)).turns;
+  assert.equal(turn.error,'crewBrief');
+  assert.equal(turn.crew.members[1].error,'crewNoteLimit');
+  assert.equal(turn.crew.members[1].note,undefined);
+  assert.equal(ctx.launches.length,2);
+});
+for (const mode of ['testsFailed','testChanged','cancelled']) test('Mission vérifiée · '+mode+' ne valide jamais le projet',async t=>{
+  const {space,ctx,a,b}=await fixture(t);
+  const dir=path.join(path.dirname(ctx.root),a.name);
+  const npm=mode==='testChanged';
+  if(npm) fs.writeFileSync(path.join(dir,'package.json'),JSON.stringify({scripts:{test:'node --test'}}));
+  const sent=await coordinate(space,a,[b],{checks:{runner:npm?'npm':'node',retries:0,reviewer:''}});
+  assert.ok(sent.ok,sent.error);
+  ctx.launches[0].resolve({answer:'{"agent1":"Contrôle"}'});
+  (await nextCheck(ctx,2)).resolve({answer:'Proposition'});
+  const worker=await nextCheck(ctx,3);
+  fs.writeFileSync(path.join(worker.options.cwd,npm?'package.json':'angle.test.js'),
+    npm?JSON.stringify({scripts:{test:'node -v'}}):"require('node:test')('angle',()=>{throw Error('angle')})");
+  if (mode==='cancelled') ctx.display=(id,thread,turn,ev)=>{
+    if (ev.crew?.stage==='testing') space.chat.cancel(id,thread,turn);
+  };
+  worker.resolve({answer:'Fait'});
+  if (mode!=='cancelled') {
+    const summary=await nextCheck(ctx,4);
+    assert.ok(summary.options.teamSummary && summary.options.text.includes(mode));
+    summary.resolve({answer:'À contrôler',remote:randomUUID()});
+  }
+  await space.whenIdle();
+  const [turn]=(await space.chat.history(a.id,sent.id)).turns;
+  assert.equal(turn.crew.stage,mode==='cancelled'?'stopped':'checksFailed');
+  assert.equal(turn.checks.error,mode);
+  assert.equal(turn.checks.runs.length,mode==='testsFailed'?1:0);
+});
 for (const tool of ['codex','claude']) test('Multi-comptes · '+tool+' répartit la demande de mod dans un projet vide',async t=>{
   const {space,ctx,a,c}=await fixture(t);
   const [lead,peer]=tool==='codex'?[a,c]:[c,a];
@@ -471,7 +867,7 @@ test('Multi-comptes · agent en échec écarté et conflit restant arbitrable ap
   const {space,ctx,a,b,c,d,make}=await fixture(t);
   const original=path.join(path.dirname(ctx.root),c.name);
   fs.writeFileSync(path.join(original,'style.css'),'avant');
-  const sent=await coordinate(space,c,[a,b,d]);
+  const sent=await coordinate(space,c,[a,b,d],{checks:{runner:'node',retries:1,reviewer:''}});
   ctx.launches[0].resolve({answer:'{"agent1":"A","agent2":"B","agent3":"C"}'});
   await nextCheck(ctx,4);
   for (const note of ctx.launches.slice(1)) note.resolve({answer:'Prêt'});
@@ -493,6 +889,8 @@ test('Multi-comptes · agent en échec écarté et conflit restant arbitrable ap
   const resumed=make();
   const turn=(await resumed.chat.history(c.id,sent.id)).turns[0];
   assert.equal(turn.error,'crewPartial');
+  assert.equal(turn.checks.skipped,'team');
+  assert.equal(turn.checks.verdict.status,'unknown');
   assert.equal(turn.merge.count,2);
   assert.equal(turn.merge.conflicts,1);
   assert.equal(turn.merge.skipped,1);

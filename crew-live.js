@@ -65,7 +65,7 @@ function create({board,peers=board.members.slice(1),signal,stopped,publish,revie
   }
   function brief() {
     return peers.map(m=>({role:m.role,mission:m.mission,state:m.state,note:m.note,activity:m.activity,
-      fichiers:m.files,blocage:m.blocked,erreur:m.error,rapport:m.report?.slice(0,700)}));
+      fichiers:m.files,blocage:m.blocked,erreur:m.error,rapport:m.report}));
   }
   async function adjust() {
     live.reviews++;

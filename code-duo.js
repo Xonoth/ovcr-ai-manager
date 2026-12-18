@@ -450,9 +450,11 @@ function createDuo({operation,projectReady,overlap,running,save,confirm,invalida
     const completed=reports.filter(r=>r.state==='done').map(r=>r.role);
     const {maps,rows}=await snapshot(d,dirs,check);
     const pending=[],items=[],skipped=[];
+    const contributions=Object.fromEntries(keys.map(role=>[role,0]));
     let unchanged=0;
     for (const row of rows) {
       const writers=keys.filter(key=>row[key]);
+      for (const role of writers) contributions[role]++;
       const ownerRole=ownTask.locks?.get(row.name.toLowerCase());
       if (ownerRole && writers.some(role=>role!==ownerRole)) {
         pending.push(row.name);
@@ -492,9 +494,9 @@ function createDuo({operation,projectReady,overlap,running,save,confirm,invalida
     }
     // Borner les listes destinées à l'historique et à la synthèse.
     const sample=names=>names.slice(0,40).map(name=>name.slice(0,160));
-    return {ok:true,count:items.length,deleted:items.filter(i=>i.after===undefined).length,
+    return {ok:true,count:items.length,deleted:items.filter(i=>i.after===undefined).length,contributions,
       conflicts:pending.length,skipped:skipped.length,unchanged,backup,folder:dirs.container,
-      files:sample(items.map(item=>item.name)),pending:sample(pending),excluded:sample(skipped)};
+      files:sample(items.map(item=>item.name)),removed:sample(items.filter(i=>i.after===undefined).map(i=>i.name)),pending:sample(pending),excluded:sample(skipped)};
   });
   const review = task(async (data,live,id) => {
     const d = group(data,id);

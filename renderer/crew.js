@@ -12,9 +12,11 @@
   const labels={codex:'Codex',claude:'Claude Code'};
   const states={idle:'Non sollicité',waiting:'En attente',dispatch:'Répartition des missions',planning:'Répartition',copying:'Préparation des copies',
     briefing:'Échange des notes',talking:'Concertation',ready:'Note prête',agents:'Travail en parallèle',writing:'En écriture',
-    merging:'Intégration',summary:'Bilan',done:'Terminé',conflict:'Conflits à résoudre',error:'Échec',stopped:'Arrêté',interrupted:'Interrompu',
+    merging:'Intégration',testing:'Tests en cours',repairing:'Correction en cours',checksFailed:'Vérifications en échec',
+    returning:'Renvoi aux agents',reworking:'Reprise ciblée',
+    summary:'Bilan',done:'Terminé',reviewNeeded:'Bilan à vérifier',conflict:'Conflits à résoudre',error:'Échec',stopped:'Arrêté',interrupted:'Interrompu',
     adjusting:'Réexamen du plan',catchup:'Reprise des tâches',resuming:'Reprise',blocked:'Blocage signalé'};
-  const step={waiting:0,dispatch:0,copying:0,briefing:1,agents:2,catchup:2,merging:3,conflict:3,summary:4,done:5};
+  const step={waiting:0,dispatch:0,copying:0,briefing:1,agents:2,catchup:2,returning:2,reworking:2,merging:3,conflict:3,testing:4,repairing:4,checksFailed:4,summary:5,reviewNeeded:5,done:6};
   const kinds={direction:'Consigne',question:'Question',answer:'Réponse',progress:'Avancée',blocked:'Blocage',collision:'Fichier commun',
     revision:'Mission révisée',decision:'Décision',warning:'Alerte'};
   const label=p=>labels[p.tool]+' · '+p.name;
@@ -24,6 +26,8 @@
     let leader,people=[],project,entries=[],selected,current,busy=false,problem,serial=0,timer;
     let lastKey,pendingConflicts,logChoice,logThread,leadChoice;
     const rights=OVCR.teamAccess;
+    const runner=$('crewRunner'),repairs=$('crewRepairs'),returns=$('crewReturns');
+    let catalogue=0,checkHint='';
     let access=rights.empty();
     function notice(text='',error=false) {
       $('crewNotice').textContent=text;
@@ -44,6 +48,16 @@
     }
     function summarize() {
       const persistent=$('crewPersistent').checked;
+      const testing=!persistent && !!runner.value;
+      $('crewValidation').hidden=persistent;
+      repairs.disabled=!testing;
+      returns.disabled=!testing;
+      const maxReturns=testing?Number(returns.value):0;
+      const retries=testing?Number(repairs.value):0;
+      $('crewCheckHint').textContent=testing?
+        'Chaque agent propose sa correction avant d’écrire. Les tests démarrent après une intégration complète, sans conflit.'+
+          (retries?' Le coordinateur pourra corriger directement les échecs de tests.':'')+
+          (maxReturns?' Chaque renvoi ciblé repart du projet intégré et inclut de nouveaux tests et un bilan. Les essais manuels restent à votre charge.':'') : checkHint;
       $('crewAccessRow').hidden=!persistent;
       $('crewAccess').disabled=!project || !leader || !!occupied(leader);
       $('crewAccessCount').textContent=rights.summary(access);
@@ -51,7 +65,7 @@
       if (persistent) $('crewLive').checked=true;
       $('crewLive').disabled=persistent;
       $('teamHelp').textContent=persistent?'Choisissez les autorisations avant le premier envoi. Vous pourrez les modifier dans le fil.':'Un objectif et un bilan dans un nouveau fil.';
-      start.textContent=persistent?'Créer l’équipe et envoyer':'Lancer la mission';
+      start.textContent=persistent?'Créer l’équipe et envoyer':testing?'Corriger et tester':'Lancer la mission';
       const n=people.filter(p=>p.check.checked).length;
       const count={codex:0,claude:0};
       for (const person of people) {
@@ -68,7 +82,7 @@
         check.closest('article').classList.toggle('chosen',check.checked);
       }
       $('crewTotal').textContent=n+' / 4';
-      const max=2*n+2+($('crewLive').checked?2+n:0)+(persistent?1:0);
+      const max=2*n+2+($('crewLive').checked?2+n:0)+(persistent?1:0)+retries+maxReturns*(n+1);
       $('crewCost').textContent=n? (n+1)+' profils · jusqu’à '+max+' appels IA'+(persistent?' par tour':''):'Choisissez au moins un participant';
       start.disabled=!leader || !project || !!occupied(leader) || !n || !goal.value.trim() || busy;
     }
@@ -146,6 +160,22 @@
       showSoftware();
     }
     goal.addEventListener('input',showSoftware);
+    async function commands() {
+      const ticket=++catalogue;
+      runner.replaceChildren(new Option('Sans test automatique',''));
+      runner.disabled=true;
+      repairs.value='0';
+      returns.value='0';
+      checkHint=project?'Recherche des commandes du projet…':'Choisissez un projet dans l’Espace Code.';
+      if (!project) return;
+      const r=await api.chat.checks(leader.id,project.id).catch(()=>null);
+      if (ticket!==catalogue || !dialog.open) return;
+      for (const command of r?.commands || []) runner.add(new Option(command.label,command.id));
+      runner.disabled=!r?.commands?.length;
+      checkHint=!r?.ok?'Commandes indisponibles. '+problem(r?.error || 'storage'):runner.disabled?
+        'Aucune commande compatible détectée.':'Sélectionnez une commande pour vérifier les corrections dans le projet.';
+      summarize();
+    }
     function prepare(data) {
       leader=data.profiles.find(p=>p.id===profile()?.id && !p.archived);
       project=leader && data.projects.find(q=>q.id===leader.projectId);
@@ -154,6 +184,7 @@
       const info=$('crewLeader');
       $('crewSoftware').disabled=!project || !!occupied(leader);
       checkSoftware();
+      commands();
       info.replaceChildren(el('strong',leader?label(leader):'Aucun profil'),el('small',project?.dir || 'Aucun projet sélectionné'));
       if (leader && !occupied(leader)) {
         leadChoice=OVCR.agentModels.picker(api.chat,leader,leadChoice?.value());
@@ -223,21 +254,45 @@
     }
     $('crewFeedTab').onclick=()=>{logChoice=true;feed(current.crew);};
     $('crewPlanTab').onclick=()=>{logChoice=false;feed(current.crew);};
+    const repaired=run=>!run.changed?'':'\n\nFichiers modifiés dans le projet\n'+(run.changed.unknown?'Liste indisponible':
+      run.changed.files.map(f=>f+(run.changed.removed.includes(f)?' · supprimé':'')).join('\n') || 'Aucun');
     function paint() {
-      const {crew:b,merge,pending,error}=current;
+      const {crew:b,merge,pending,error,checks}=current;
       const openConflict=merge?.conflicts && (pending || current.id===pendingConflicts);
       const stage=!pending && error==='interrupted'?'interrupted':
         b.stage==='conflict' && !openConflict?'done':b.stage;
       $('crewResult').hidden=false;
       $('crewQuestion').textContent=current.question;
       $('crewStage').textContent=states[stage]+' · '+(b.members.length===1?'Coordination seule':b.members.length+' profils');
+      if (b.validation?.returns) $('crewStage').textContent+=' · Renvois '+(b.rounds?.length || 0)+'/'+b.validation.returns;
       $('crewStop').hidden=!pending;
       $('crewRetry').hidden=!!b.persistent || !!pending || !['agentPlan','crewPlanFormat','crewPlanLimit'].includes(error) ||
         selected.owner!==profile()?.id || !selected.projectId || selected.projectId!==profile()?.projectId;
       $('crewStop').disabled=false;
       clock();
+      $('crewBriefStep').textContent=b.validation?'Propositions':'Concertation';
+      $('crewTestStep').hidden=!b.validation;
+      const banner=$('crewTestResult');
+      banner.hidden=!b.validation;
       const position=step[stage] ?? -1;
       [...$('crewSteps').children].forEach((item,i)=>{item.className=i<position?'complete':i===position?'active':'';});
+      if (b.validation) {
+        const runs=checks?.runs || [];
+        const active=['testing','repairing'].includes(stage);
+        const passed=!active && !checks?.error && runs.at(-1)?.code===0 && !runs.at(-1).error;
+        const blocked=checks?.skipped || !pending && !runs.length;
+        const failed=!active && !!checks?.error;
+        const status=active?states[stage]:failed?problem(checks.error):passed?'Tests réussis':
+          blocked?'Tests non exécutés':'Tests prévus après intégration';
+        banner.textContent=b.validation.command+' · '+status+(runs.length?' · '+runs.length+' essai'+(runs.length>1?'s':''):'');
+        const verdict=checks?.verdict;
+        if (verdict) banner.textContent+=' · '+verdict.label+(verdict.reason?'. '+verdict.reason:'');
+        else if (passed) banner.textContent+=pending?' · Relecture en cours':' · Objectif non confirmé';
+        banner.className=failed || blocked || verdict?.status==='failed'?'failed':
+          passed && verdict?.status==='verified'?'passed':passed && !pending?'incomplete':'';
+        if (stage==='reviewNeeded') $('crewSteps').lastElementChild.className='failed';
+        if (failed || blocked) $('crewTestStep').className='failed';
+      }
       const cards=$('crewCards');
       const logs=$('crewMessages'),expanded=new Set([...logs.querySelectorAll('details[open]')].map(n=>n.dataset.key));
       const cardsTop=cards.scrollTop,logsTop=logs.scrollTop;
@@ -291,6 +346,10 @@
           }
         }
         if (m.mission) card.append(el('p',m.mission));
+        const changes=merge?.contributions?.[m.role];
+        if (changes!==undefined) card.append(el('small',changes?
+          changes+' fichier'+(changes===1?' modifié':'s modifiés')+' dans la copie':
+          'Aucun changement détecté dans la copie',changes?'crew-available':'crew-warning'));
         if (m.activity) card.append(el('small',m.activity,'crew-activity'));
         if (m.error) card.append(el('small',problem(m.error),'code-error'));
         cards.append(card);
@@ -299,8 +358,28 @@
       }
       for (const [key,kind,to] of [['note','note','Équipe'],['report','report','Coordination']]) {
         b.members.forEach((m,i)=>{
-          if (m[key]) entry(m.role+key,(m.alias?'@'+m.alias:'Agent '+i)+' · '+m.name+' → '+to,m[key],kind);
+          if (m[key]) entry(m.role+key,(b.validation && key==='note'?'Proposition · ':'')+(m.alias?'@'+m.alias:'Agent '+i)+' · '+m.name+' → '+to+' · '+m[key].length.toLocaleString('fr-FR')+' car.',m[key],kind);
         });
+      }
+      if (b.validation) {
+        for (const [i,round] of (b.rounds || []).entries()) {
+          const names=role=>b.members.find(m=>m.role===role)?.name || role;
+          const tasks=Object.entries(round.feedback).map(([role,t])=>names(role)+' · '+t.critere+'\n'+t.preuve+'\n'+t.mission);
+          entry('return'+i,'Renvoi '+(i+1)+' → '+Object.keys(round.feedback).map(names).join(', '),tasks.join('\n\n'),'note');
+          const previous=round.reports.map(r=>names(r.role)+' · '+r.mission+'\n'+r.text);
+          entry('history'+i,'Avant le renvoi '+(i+1)+' · '+round.checks.verdict.label,
+            [round.answer,...previous,'Fichiers intégrés\n'+round.merge.files.join('\n'),
+              round.merge.backup && 'Sauvegarde\n'+round.merge.backup,round.merge.folder && 'Copies\n'+round.merge.folder,
+              ...round.checks.runs.map((r,j)=>'Essai '+(j+1)+' · code '+r.code+'\n'+r.log+(r.fix?'\n'+r.fix+repaired(r):''))].filter(Boolean).join('\n\n'),'plan');
+        }
+        if (merge?.files?.length) entry('integrated','Fichiers intégrés',merge.files.map(f=>f+(merge.removed?.includes(f)?' · supprimé':'')).join('\n'),'report');
+        for (const [i,run] of (checks?.runs || []).entries()) {
+          entry('test'+i,'Essai '+(i+1)+' · '+(run.error?problem(run.error):'Réussi')+' · '+run.ms+' ms',
+            run.log || 'Aucune sortie.',run.error?'plan':'report');
+          if (run.fix) entry('fix'+i,'Tentative de correction · '+(i+1),run.fix+repaired(run),'note');
+        }
+        if (checks?.verdict && current.answer) entry('verdict','Bilan du coordinateur · '+checks.verdict.label,current.answer,
+          checks.verdict.status==='verified'?'report':'plan');
       }
       if (!rows.length) rows.push(el('p','Le plan, les notes communes et les comptes rendus apparaîtront ici.'));
       logs.replaceChildren(...rows);
@@ -309,7 +388,7 @@
       logs.scrollTop=logsTop;
       if (focus) rows.find(n=>n.dataset.key===focus)?.querySelector('summary')?.focus({preventScroll:true});
       const count=(n,s)=>n+' '+s+(n===1?'':'s');
-      $('crewOutcome').textContent=merge?.ok?count(merge.count,'fichier')+' intégré'+(merge.count===1?'':'s')+' · '+count(merge.conflicts,'conflit')+' · '+count(merge.skipped,'écarté'):
+      $('crewOutcome').textContent=merge?.ok?(b.rounds?.length?'Dernière fusion · ':'')+count(merge.count,'fichier')+' intégré'+(merge.count===1?'':'s')+' · '+count(merge.conflicts,'conflit')+' · '+count(merge.skipped,'écarté'):
         pending?'Vous pouvez fermer ce tableau sans interrompre la mission.':'Retrouvez le détail dans le chat du coordinateur.';
       const messages=[];
       for (const excluded of b.excluded || []) messages.push('@'+excluded.alias+' · '+excluded.reason);
@@ -398,7 +477,13 @@
         load(true,owner,thread);
       } else if (current && update.crew) {
         current.crew=update.crew;
+        if (update.crew.stage==='reworking') {
+          delete current.merge;
+          delete current.checks;
+          current.answer='';
+        }
         if (update.merge) current.merge=update.merge;
+        if (update.checks) current.checks=update.checks;
         paint();
       }
     }
@@ -418,6 +503,10 @@
       const {model,effort}=leadChoice.value();
       const options={mode:'chat',files:[],autoTeam:true,copies:true,crew};
       if ($('crewPersistent').checked) {options.persistent=true;options.teamAccess=access;}
+      else if (runner.value) {
+        options.checks={runner:runner.value,retries:Number(repairs.value),reviewer:''};
+        if (Number(returns.value)) options.returns=Number(returns.value);
+      }
       const selectedSoftware=[...$('crewGrantList').querySelectorAll('input:checked')].map(input=>input.value);
       if (!options.persistent && selectedSoftware.length) options.missionSoftware=selectedSoftware;
       if ($('crewLive').checked) options.adaptive=true;
@@ -444,6 +533,8 @@
       finally {busy=false;dialog.inert=false;}
     };
     goal.oninput=summarize;
+    runner.onchange=()=>{if (!runner.value) repairs.value=returns.value='0';summarize();};
+    repairs.onchange=returns.onchange=summarize;
     $('crewPersistent').onchange=$('crewOnce').onchange=summarize;
     $('crewTurn').onchange=()=>read(selected,$('crewTurn').value);
     $('crewLive').onchange=summarize;
@@ -454,7 +545,7 @@
     $('crewRetry').onclick=async()=>{
       if (!current || !selected || $('crewRetry').hidden) return;
       const {owner,projectId}=selected;
-      const question=current.question;
+      const question=current.question,tested=!!current.crew?.validation;
       if (lastKey===owner+'/'+projectId && goal.value.trim() && goal.value!==question) {
         return notice('Un brouillon existe déjà dans « Nouvelle mission ». Conservez-le ou effacez-le avant de reprendre cette demande.',true);
       }
@@ -462,7 +553,8 @@
       if (!dialog.open || form.hidden || leader?.id!==owner || project?.id!==projectId) return;
       goal.value=question;
       summarize();
-      notice('Vérifiez les participants et leurs priorités avant de relancer la mission.');
+      notice('Vérifiez les participants et leurs priorités avant de relancer la mission.'+
+        (tested?' Choisissez aussi de nouveau la commande de test, les corrections et les renvois.':''));
       goal.focus();
     };
     $('crewMonitor').onclick=()=>load(true);

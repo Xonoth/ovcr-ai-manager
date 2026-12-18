@@ -73,13 +73,22 @@ scenario('Chat · orchestration, tableau de bord et échanges multi-comptes',{
   check('coût normal et sélection visibles',await js('!crewStart.disabled && !crewLive.checked && crewCost.textContent.includes("10 appels")'));
   await click('#crewLive');
   check('budget en direct',await js('crewLive.checked && crewCost.textContent.includes("16 appels")'));
+  await when('!!crewRunner.querySelector("option[value=node]")','commande de test');
+  check('tests et corrections sur accord explicite',await js('!crewRunner.value && crewRepairs.disabled'));
+  await js('crewRunner.value="node";crewRunner.dispatchEvent(new Event("change"));crewRepairs.value="1";crewRepairs.dispatchEvent(new Event("change"));true');
+  check('budget et vérifications visibles avant envoi',await js('crewCost.textContent.includes("17 appels") && crewStart.textContent==="Corriger et tester"'));
+  await js('crewReturns.value="2";crewReturns.dispatchEvent(new Event("change"));true');
+  check('deux renvois pour quatre participants et deux bilans supplémentaires',await js('!crewReturns.disabled && crewCost.textContent.includes("27 appels")'));
+  await js('crewReturns.value="0";crewReturns.dispatchEvent(new Event("change"));true');
   await capture('equipe');
   await click('#crewStart');
   await when('!crewResult.hidden && crewCards.children.length===5 && !crewStop.hidden','tableau');
   check('confirmation identifie les cinq profils',names.every(name=>prompts.at(-1).detail.includes(name)) && calls[0].ctx.text.includes('API de la galerie'));
+  check('commande et correction indiquées dans la confirmation',prompts.at(-1).detail.includes('node --test') && prompts.at(-1).detail.includes('Corrections autorisées · 1'));
   const ready=n=>waitFor(()=>calls.length===n,8500,'appels '+n);
   const plan={agent1:'Créer la route de la galerie dans api.js',agent2:'Préparer les données dans photos.js',agent3:'Construire la grille dans galerie.js',agent4:'Tester la navigation au clavier dans galerie.test.js'};
   const notes=['GET /photos renvoie une liste de photos avec titre et image.','Le champ id est une chaîne. Les titres sont obligatoires.','La grille utilise des boutons avec un libellé accessible.','Les tests couvriront les flèches et la touche Entrée.'];
+  notes[0]+=' '+'.'.repeat(3818)+' Recommandation finale.';
   calls[0].resolve({answer:JSON.stringify(plan),tokens:328});
   await ready(5);
   for (const {ctx,resolve} of calls.slice(1)) resolve({answer:notes[Number(path.basename(ctx.cwd).slice(-1))-1],tokens:198});
@@ -120,7 +129,7 @@ scenario('Chat · orchestration, tableau de bord et échanges multi-comptes',{
   check('plan initial et nouvelle consigne conservés',await js('crewMessages.textContent.includes("Mission initiale") && crewMessages.textContent.includes("Mission actuelle")'));
   for (const {ctx,resolve} of workers) {
     const file=plan[path.basename(ctx.cwd)].split(' ').at(-1);
-    fs.writeFileSync(path.join(ctx.cwd,file),'// '+file);
+    fs.writeFileSync(path.join(ctx.cwd,file),file==='galerie.test.js'?"require('node:test')('galerie',()=>require('./api.js'))":'// '+file);
     resolve({answer:'Fichier créé · '+file,tokens:750});
   }
   await ready(11);
@@ -131,19 +140,27 @@ scenario('Chat · orchestration, tableau de bord et échanges multi-comptes',{
     return ctx.effort===['low','high','max','low'][i-1] && ctx.model===(i<=2?'gpt-test':'opus');
   }));
   check('bilan transmis au coordinateur',calls[10].ctx.text.includes('Fichier créé · galerie.test.js') && !calls[10].ctx.edit);
-  calls[10].resolve({answer:'La galerie est prête.',remote:randomUUID(),tokens:302});
-  await when('crewStage.textContent.includes("Terminé") && crewStop.hidden && crewMessages.children.length===12','fin');
+  check('conclusion reçue dans le bilan structuré',calls[10].ctx.reviewSchema && calls[10].ctx.text.includes(notes[0]));
+  calls[10].resolve({answer:JSON.stringify({bilan:'La galerie est prête.',fichiers:Object.values(plan).map(v=>v.split(' ').at(-1)),
+    propositions:plan,criteres:[{critere:'Clavier',etat:'partial',preuve:'Le test couvre seulement le chargement.'}],reste:['Navigation au clavier']}),
+    remote:randomUUID(),tokens:302});
+  await when('crewStage.textContent.includes("Bilan à vérifier") && crewStop.hidden && crewMessages.children.length===15','fin');
+  check('tests au vert et objectif partiel distingués',await js('crewTestResult.classList.contains("incomplete") && crewTestResult.textContent.includes("Validation partielle")'));
+  check('propositions, bilan et preuve des tests',await js('crewMessages.textContent.includes("Proposition") && crewMessages.textContent.includes("Essai 1") && crewTestResult.textContent.includes("Tests réussis")') && calls[10].ctx.text.includes('"code":0'));
   check('intégration de quatre fichiers',await js('crewOutcome.textContent.includes("4 fichier")') && fs.existsSync(path.join(dir,'galerie.test.js')));
   await click('#crewMessages .report summary');
   await capture('bilan');
   await click('#crewChat');
   await when('!crewDialog.open && chatFeed.textContent.includes("galerie est prête") && !!chatFeed.querySelector(".crew-link")','fil');
   await click('#chatFeed .crew-link');
-  await when('crewDialog.open && !crewResult.hidden && crewMessages.children.length===12','journal');
+  await when('crewDialog.open && !crewResult.hidden && crewMessages.children.length===15','journal');
+  check('fin de la proposition et bilan relus',await js('crewMessages.textContent.includes("Recommandation finale.") && crewMessages.textContent.includes("Navigation au clavier")'));
+  check('tests relus depuis le journal',await js('crewTestResult.textContent.includes("node --test") && crewMessages.textContent.includes("Fichiers intégrés")'));
   check('journal consultable après la fin',await js('crewMessages.textContent.includes("GET /photos") && crewStop.hidden'));
   await click('#crewFeedTab');
   check('échanges conservés dans le journal',await js('crewStream.textContent.includes("images sans titre") && crewStream.textContent.includes("Transmis à Qualité")'));
   await click('#crewCompose');
+  check('aucune relance automatique héritée',await js('!crewRunner.value && !Number(crewRepairs.value) && !Number(crewReturns.value) && crewReturns.disabled'));
   await set('crewGoal','Vérifie le projet');
   await click('#crewStart');
   await ready(12);
@@ -342,5 +359,73 @@ scenario('Chat · orchestration, tableau de bord et échanges multi-comptes',{
   await click('#accessClose');
   await click('#teamClose');
   check('vérifications actives dans le chat de cette équipe',await js('projectChecks.textContent.includes("Tests + revue")'));
+  await click('#newChat');
+  await click('#crewOpen');
+  await when('crewDialog.open && !crewForm.hidden && !crewDialog.inert','nouvelle mission vérifiée');
+  await js('if(!crewOnce.checked)crewOnce.click();true');
+  await when('crewPeople.children.length===4 && !!crewRunner.querySelector("option[value=node]")','participants du renvoi');
+  await set('crewGoal','Vérifier et corriger la règle de dégagement mécanique.');
+  await js('crewPeople.querySelectorAll("article input[type=checkbox]").forEach((q,i)=>{if(q.checked!==(i===0))q.click()});if(crewLive.checked)crewLive.click();crewRunner.value="node";crewRunner.dispatchEvent(new Event("change"));crewReturns.value="1";crewReturns.dispatchEvent(new Event("change"));true');
+  await when('crewCost.textContent.includes("6 appels") && !crewStart.disabled','budget de renvoi');
+  await click('#crewStart');
+  await ready(20);
+  check('renvoi annoncé dans la confirmation',prompts.at(-1).detail.includes('Renvois après tests réussis · 1'));
+  calls[19].resolve({answer:'{"agent1":"Modifier regle.js"}'});
+  await ready(21);
+  calls[20].resolve({answer:'Vérifier les deux cas'});
+  await ready(22);
+  fs.writeFileSync(path.join(calls[21].ctx.cwd,'regle.js'),'module.exports=1');
+  calls[21].resolve({answer:'Un seul cas'});
+  await ready(23);
+  const mesure={etat:'conforme',preuve:'Marge minimale mesurée de 5 mm',source:'',responsable:'aucun',objectif:''};
+  const mecanique={course:mesure,transmission:mesure,interferences:mesure,degagement:mesure};
+  check('revue mécanique demandée dès le premier bilan',calls[22].ctx.reviewSchema.properties.mecanique.required.length===4);
+  const first={bilan:'Insuffisant',propositions:{agent1:'Un cas'},fichiers:['regle.js'],
+    mecanique:{...mecanique,degagement:{...mesure,etat:'incertain',preuve:'Seule la première configuration est mesurée.'}},
+    criteres:[{critere:'Deux cas',etat:'partial',preuve:'Un seul cas',action:'projet'}],reste:[],
+    renvois:{agent1:{numero:1,mission:'Couvrir le second cas'}}};
+  calls[22].resolve({answer:JSON.stringify(first),remote:randomUUID()});
+  await ready(24);
+  await when('crewStage.textContent.includes("Reprise ciblée") && crewMessages.textContent.includes("Couvrir le second cas")','reprise visible');
+  check('un essai du tour précédent ne vaut pas pour une nouvelle copie',await js('!crewTestResult.textContent.includes("Tests réussis")'));
+  const reprise=calls[23].ctx;
+  check('reprise sur une nouvelle copie du projet intégré',reprise.cwd!==calls[21].ctx.cwd &&
+    fs.readFileSync(path.join(reprise.cwd,'regle.js'),'utf8')==='module.exports=1' && reprise.text.includes('Couvrir le second cas'));
+  fs.writeFileSync(path.join(reprise.cwd,'regle.js'),'module.exports=2');
+  calls[23].resolve({answer:'Deux cas couverts'});
+  await ready(25);
+  check('second bilan sans renvoi supplémentaire',!calls[24].ctx.reviewSchema.properties.renvois && calls[24].ctx.text.includes('"code":0'));
+  calls[24].resolve({answer:JSON.stringify({bilan:'Relu',propositions:first.propositions,fichiers:first.fichiers,reste:[],mecanique,
+    criteres:[{critere:'Deux cas',etat:'verified',preuve:'Deux cas dans regle.js'}]}),remote:randomUUID()});
+  await when('crewStop.hidden && crewTestResult.textContent.includes("Objectif validé")','fin du renvoi');
+  await click('#crewReload');
+  check('bilan et sauvegarde du tour précédent conservés',await js('crewStage.textContent.includes("Renvois 1/1") && crewMessages.textContent.includes("Sauvegarde") && crewMessages.textContent.includes("Validation partielle")'));
+  check('mesures et réserves mécaniques conservées après relecture',await js('crewMessages.textContent.includes("Vérification mécanique") && crewMessages.textContent.includes("Marge minimale mesurée de 5 mm") && crewMessages.textContent.includes("Seule la première configuration est mesurée.")'));
+  // Le coordinateur fait passer l'essai en supprimant le test, puis se déclare satisfait.
+  fs.writeFileSync(path.join(dir,'stock.test.js'),"require('node:test')('stock',()=>require('node:assert').ok(require('./stock.js')>0))");
+  await click('#crewCompose');
+  await when('!crewForm.hidden && !crewDialog.inert && crewPeople.children.length===4 && !!crewRunner.querySelector("option[value=node]")','mission avec réparation');
+  await set('crewGoal','Corriger le calcul du stock.');
+  await js('if(!crewOnce.checked)crewOnce.click();crewPeople.querySelectorAll("article input[type=checkbox]").forEach((q,i)=>{if(q.checked!==(i===0))q.click()});if(crewLive.checked)crewLive.click();crewRunner.value="node";crewRunner.dispatchEvent(new Event("change"));crewRepairs.value="1";crewRepairs.dispatchEvent(new Event("change"));true');
+  await when('!crewStart.disabled','budget de réparation');
+  await click('#crewStart');
+  await ready(26);
+  check('limites des checkpoints annoncées avant une réparation',prompts.at(-1).detail.includes('restaurables'));
+  calls[25].resolve({answer:'{"agent1":"Modifier stock.js"}'});
+  await ready(27);
+  calls[26].resolve({answer:'Corriger le calcul'});
+  await ready(28);
+  fs.writeFileSync(path.join(calls[27].ctx.cwd,'stock.js'),'module.exports=0');
+  calls[27].resolve({answer:'Calcul modifié'});
+  await ready(29);
+  fs.unlinkSync(path.join(dir,'stock.test.js'));
+  calls[28].resolve({answer:'Test corrigé'});
+  await ready(30);
+  calls[29].resolve({answer:JSON.stringify({bilan:'Tout est vert.',propositions:{agent1:'Retenue'},fichiers:['stock.js'],reste:[],
+    criteres:[{critere:'Stock',etat:'verified',preuve:'Essai réussi'}]}),remote:randomUUID()});
+  await when('crewStop.hidden && crewTestResult.textContent.includes("Validation partielle")','test supprimé détecté');
+  check('un test supprimé par la réparation empêche la validation',await js('crewStage.textContent.includes("Bilan à vérifier") && crewTestResult.classList.contains("incomplete") && crewTestResult.textContent.includes("Un fichier de test a été supprimé · stock.test.js") && crewMessages.textContent.includes("stock.test.js · supprimé")'));
+  await js('crewMessages.querySelectorAll("details").forEach(d=>{d.open=/Bilan|Tentative/.test(d.querySelector("summary").textContent)});crewMessages.scrollIntoView();true');
+  await capture('test-supprime');
   check('aucune erreur de console',!consoleErrors.length,consoleErrors);
 });

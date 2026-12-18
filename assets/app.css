@@ -1252,6 +1252,16 @@ webview { width: 100%; height: 100%; border: none; display: inline-flex; flex: 1
 #crewPeople label { padding:8px 12px; cursor:pointer; }
 #crewPeople .form-input { margin:0 12px 7px; padding:6px 10px; width:calc(100% - 24px); font:13px/1.3 var(--f-text); }
 .crew-option { display:flex; gap:7px; align-items:center; }
+#crewValidation { margin:10px 0 14px; }
+.crew-tests { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr)); gap:8px; margin:7px 0; }
+.crew-tests label { min-width:0; color:var(--fg-muted); font:12px var(--f-text); }
+.crew-tests select { display:block; width:100%; margin-top:5px; background:var(--surface-2); color:var(--fg); border:1px solid var(--border-active); border-radius:7px; padding:7px 4px; font:12px var(--f-text); }
+.crew-tests select:disabled { opacity:.62; }
+#crewTestResult { margin:-8px 0 13px; padding:8px 12px; background:#221945; border-radius:8px; font-size:13px; overflow-wrap:anywhere; }
+#crewTestResult.passed { background:#143634; color:#7de3ca; }
+#crewTestResult.failed { background:#432637; color:#ffb897; }
+#crewTestResult.incomplete { background:#392e20; color:#ffcf80; }
+#crewSteps .failed { color:#ffb897; border-color:#ffae82; }
 .crew-dialog input[type=checkbox] { accent-color:#9966ff; }
 .crew-picker select { flex:1; min-width:0; }
 .crew-tool,.crew-state { display:inline-flex; align-items:center; gap:5px; font-size:12px; }
@@ -1275,6 +1285,7 @@ webview { width: 100%; height: 100%; border: none; display: inline-flex; flex: 1
 #crewTabs .tb { color:var(--fg-muted); padding:5px 10px; }
 #crewTabs .tb[aria-pressed=true] { border-color:#634ea2; background:#2a2052; color:var(--fg); }
 #crewCards,#crewMessages,#crewStream { max-height:clamp(210px,calc(90vh - 412px),540px); overflow:auto; padding-right:5px; margin-top:4px; }
+#crewResult:has(#crewTestResult:not([hidden])) :is(#crewCards,#crewMessages,#crewStream) { max-height:clamp(150px,calc(90vh - 540px),540px); }
 .crew-event { background:#191331; margin:6px 0; border:1px solid var(--line); border-left:3px solid #5cc6d0; border-radius:9px; padding:9px 12px; font-size:13px; }
 .crew-event .code-row { color:var(--fg-muted); font-size:12px; margin-bottom:5px; flex-wrap:wrap; gap:6px; }
 .crew-event time { margin-left:auto; font-variant-numeric:tabular-nums; }

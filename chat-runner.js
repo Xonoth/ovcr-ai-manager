@@ -15,7 +15,10 @@ const MAX_ANSWER = 128000;
 
 async function command(ctx,imagePaths=[],schemaPath) {
   const { tool, home, remote, edit, apiKey } = ctx;
-  if (ctx.planSchema && (!ctx.planner || !ctx.child || edit || remote!==null || (tool==='codex' && !schemaPath))) {
+  const schema=ctx.planSchema || ctx.reviewSchema;
+  if (ctx.planSchema && (!ctx.planner || !ctx.child) ||
+      ctx.reviewSchema && (!ctx.teamSummary || ctx.child || ctx.planner || ctx.planSchema || ctx.forkFrom) ||
+      schema && (edit || remote!==null || (tool==='codex' && !schemaPath))) {
     throw new Error('plan');
   }
   const fork=ctx.forkFrom;
@@ -40,7 +43,7 @@ async function command(ctx,imagePaths=[],schemaPath) {
     // ajoutés à son config.toml pour une invocation du terminal interactif.
     const isolated = relay || ctx.child || ctx.scheduled || ctx.teamSummary || ctx.autonomous;
     return { env, args: [...options, ...effort, 'exec', '--json', ...(isolated?['--ignore-user-config']:[]),
-      ...(ctx.child?['--ephemeral']:[]), ...(ctx.planSchema?['--output-schema',schemaPath]:[]),
+      ...(ctx.child?['--ephemeral']:[]), ...(schema?['--output-schema',schemaPath]:[]),
       ...model, '--sandbox', edit ? 'workspace-write' : 'read-only',
       '--skip-git-repo-check', ...(fork ? ['fork'] : remote ? ['resume'] : []),
       ...imagePaths.map(file=>'--image='+file), ...(fork || remote ? [fork || remote] : []), '-'] };
@@ -64,7 +67,7 @@ async function command(ctx,imagePaths=[],schemaPath) {
       '--allowedTools','mcp__aimanager');
   }
   if (ctx.child) flags.push('--no-session-persistence');
-  if (ctx.planSchema) flags.push('--json-schema',JSON.stringify(ctx.planSchema));
+  if (schema) flags.push('--json-schema',JSON.stringify(schema));
   if (live) {
     // Rendre la checklist de session disponible également sur les modèles
     // qui n'activent pas d'outil de suivi des tâches par défaut.
@@ -107,7 +110,8 @@ function classify(text) {
 }
 
 function runChat(ctx, update, start = spawn, prepare = command) {
-  const suggest=ctx.suggest && !ctx.child && !ctx.planner && !ctx.planSchema && !ctx.scheduled && !ctx.autonomous;
+  const schema=ctx.planSchema || ctx.reviewSchema;
+  const suggest=ctx.suggest && !ctx.child && !ctx.planner && !schema && !ctx.scheduled && !ctx.autonomous;
   if (suggest) ctx={...ctx,text:require('./chat-context').withSuggestion(ctx.text)};
   let child, stopped = false, fault, complete = false, remote = ctx.remote;
   let answer = '', preview = '', activity = 'thinking', timer, dirty;
@@ -164,8 +168,8 @@ function runChat(ctx, update, start = spawn, prepare = command) {
         activity = 'thinking';
         if (msg.item?.type === 'agent_message' && typeof msg.item.text === 'string') {
           // Une annonce de progression peut précéder le JSON du coordinateur.
-          // Seul le dernier message fait foi pour un plan ou sa révision.
-          if (ctx.planner) answer = msg.item.phase==='commentary' ? '' : msg.item.text;
+          // Seul le dernier message fait foi pour un plan ou un bilan structuré.
+          if (ctx.planner || schema) answer = msg.item.phase==='commentary' ? '' : msg.item.text;
           else answer += (answer ? '\n\n' : '') + msg.item.text;
         }
       }
@@ -179,7 +183,7 @@ function runChat(ctx, update, start = spawn, prepare = command) {
       if (type === 'result') {
         if (ctx.planSchema && msg.subtype==='error_max_structured_output_retries') fault='crewPlanFormat';
         else if (msg.is_error || msg.subtype !== 'success') fault = classify(msg.result);
-        else if (ctx.planSchema && Object.hasOwn(msg,'structured_output')) {
+        else if (schema && Object.hasOwn(msg,'structured_output')) {
           answer=JSON.stringify(msg.structured_output);
           complete=true;
         }
@@ -200,7 +204,7 @@ function runChat(ctx, update, start = spawn, prepare = command) {
       try { paths=await files.stage(ctx.neutral,ctx.images); }
       catch { return finish('image'); }
     }
-    const schemaPath=ctx.planSchema && ctx.tool==='codex' ? await files.schema(ctx.neutral,ctx.planSchema) : undefined;
+    const schemaPath=schema && ctx.tool==='codex' ? await files.schema(ctx.neutral,schema) : undefined;
     const { env, args, live:duplex } = await prepare(ctx,paths,schemaPath);
     if (stopped) return finish();
     return new Promise(resolve => {

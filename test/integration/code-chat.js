@@ -159,8 +159,19 @@ scenario('Espace Code · conversations directes', {
   await chooseModel('gpt-6.1-terra');
   check('niveau indisponible remis sur Auto avec explication',await js('!chatEffort.value && chatNotice.textContent.includes("Auto") && !chatEffort.querySelector("[value=xhigh]")'));
   await chooseEffort('medium');
-  await send('Console');
-  await when('chatFeed.textContent.includes("<b>texte brut</b>") && !chatFeed.querySelector(".chat-working")','deuxième message');
+  // Perdre seulement la notification finale. L'écran doit retrouver le bon
+  // tour, même si la progression comportait déjà une partie de la réponse.
+  const deliver=win.webContents.send;
+  let dropped=0;
+  win.webContents.send=function(channel,...args) {
+    if (channel==='chat:event' && args[0]===a.id && args[3]?.type==='done') { dropped++; return; }
+    return deliver.call(this,channel,...args);
+  };
+  try {
+    await send('Console');
+    await when('chatFeed.textContent.includes("<b>texte brut</b>") && !chatFeed.querySelector(".chat-working")','rattrapage du deuxième message');
+    check('notification perdue, deuxième réponse affichée sans renvoi',dropped===1 && launches.length===2);
+  } finally { win.webContents.send=deliver; }
   check('contexte réutilisé sans nouvelle confirmation', launches.length === 2 && launches[1].remote === launches[0].remote && confirmations.length === 2);
   check('changement du modèle Codex, ancien modèle conservé sur la réponse',launches[1].model==='gpt-6.1-terra'
     && await js('chatFeed.querySelector(".chat-model").textContent==="GPT-6.2-Sol" && chatModel.value==="gpt-6.1-terra"'));

@@ -95,6 +95,7 @@ contextBridge.exposeInMainWorld('ovcr', {
     preview: invoke('chat:preview'),
     applyImport: invoke('chat:import'),
     send: invoke('chat:send'),
+    collect: invoke('chat:collect'),
     alerts: invoke('chat:alerts'),
     steer: invoke('chat:steer'),
     team: invoke('chat:team'),

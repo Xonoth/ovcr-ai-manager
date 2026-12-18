@@ -354,6 +354,40 @@ function createChat({ root, storage, keyReady, operation, running, states, conte
     };
   });
 
+  // Ne pas dépendre de l'ordre des notifications ni du dernier tour affiché.
+  // Lecture seule des archives, sans synchronisation ni relance des CLI de chat.
+  const collectReplies = operation(async (data, requests) => {
+    if (!Array.isArray(requests) || !requests.length || requests.length > 5) return fail('invalid');
+    const results = [];
+    for (const request of requests) {
+      try {
+        const {profileId, threadId, turnId, source = 'subscription'} = request || {};
+        const p = profile(data, profileId);
+        if (!allowed(p, source) || !isId(threadId) || !isId(turnId)) {
+          results.push(fail('invalid'));
+          continue;
+        }
+        const task = running.get(profileId);
+        if (task?.source === source && task.threadId === threadId && task.turnId === turnId) {
+          results.push({ok:true, pending:true});
+          continue;
+        }
+        const pro = personal(p, source);
+        const archive = await read(profileId, pro);
+        if (!archive) { results.push(fail('unreadable')); continue; }
+        const blocked = pro && await verify(p, archive);
+        if (blocked) { results.push(fail(blocked)); continue; }
+        const thread = archive.threads.find(t => t.id === threadId);
+        const turn = thread?.turns.find(m => m.id === turnId);
+        if (!turn) { results.push(fail('missingThread')); continue; }
+        if (turn.error) { results.push(fail(turn.error)); continue; }
+        const answer = turn.mission ? missions.display(turn.answer) : turn.answer;
+        results.push({ok:true, pending:false, answer});
+      } catch { results.push(fail('storage')); }
+    }
+    return {ok:true, results};
+  });
+
   // La découverte ne bloque pas la file des écritures. Le choix reste
   // limité aux identifiants fournis par le CLI de ce profil et de ce mode.
   const catalogKey = (id,source) => id + '/' + source;
@@ -550,6 +584,7 @@ function createChat({ root, storage, keyReady, operation, running, states, conte
     if (options.copies!==undefined && typeof options.copies!=='boolean') return fail('invalid');
     if (options.autoTeam!==undefined && typeof options.autoTeam!=='boolean') return fail('invalid');
     const autoTeam=options.autoTeam===true;
+    if (options.returns!==undefined && !options.crew) return fail('invalid');
     if (autoTeam && (!options.copies || agents.length || options.missions!==undefined)) return fail('agentCopies');
     if (options.copies && (scheduled || edit || options.mode!=='chat' || !autoTeam && !agents.length || options.mcp ||
         member(data,id) || !validMissions(agents,assignments))) return fail('agentCopies');
@@ -712,11 +747,15 @@ function createChat({ root, storage, keyReady, operation, running, states, conte
     if (squad && !crew.peers.length) delete options.checks;
     let diagnostic;
     if (group && (!crew || crew.peers.length)) {
-      diagnostic=await require('./project-health').inspect(dir,crew?crew.peers.length:agents.length || 3);
+      // Chaque renvoi crée de nouvelles copies, les précédentes restent sur le disque.
+      diagnostic=await require('./project-health').inspect(dir,crew?crew.peers.length*(1+(options.returns || 0)):agents.length || 3);
       if (diagnostic.error) return {...fail(diagnostic.error),diagnostic};
     }
-    const plan=options.checks && await quality.prepare(data,p,dir,options.checks);
+    const plan=options.checks && await quality.prepare(data,p,dir,options.checks,
+      !!crew && !squad && require('./crew-mechanics').relevant(text.trim()));
     if (plan && !plan.ok) return plan;
+    const verifyCrew=!!(crew && !squad && plan);
+    if (verifyCrew) crew.board.validation={command:plan.command.label,retries:plan.retries,returns:options.returns || 0};
     if (autonomous?.verify && !plan?.command) return fail('missionRunner');
     const hooks=!scheduled && !(squad && !crew.peers.length) && (edit || autoTeam)?await rules.prepare(data,p):{ok:true,list:[]};
     if (!hooks.ok) return hooks;
@@ -749,12 +788,12 @@ function createChat({ root, storage, keyReady, operation, running, states, conte
     const useGrant=!!(ordinary && editGrant && !additional.length && (!policy || chain));
     let rememberEdits=false,permission;
     // Annoncé avant l'accord : ce qu'un checkpoint ne pourra pas restaurer.
-    const cover=edit?await revisions.coverage(dir).catch(()=>null):null;
+    const cover=edit || plan?.retries?await revisions.coverage(dir).catch(()=>null):null;
     if (edit && !cover) return fail('checkpointRead');
     let approval = scheduled ? {preferMxc:true} : useGrant?{preferMxc:editGrant.preferMxc}:grants.get(id);
     if (!scheduled && !useGrant && (software || crew || hasHooks || skill || interactive || autonomous || plan || start || attached.length || media.images.length || mcp || agents.length || options.worktrees || !approval || approval.autoTeam!==autoTeam ||
         approval.source !== source || approval.projectId !== projectId || approval.edit !== edit || approval.exe !== ctx.exe ||
-        approval.memory!==memory?.version || approval.risk!==cover?.risk)) {
+        approval.memory!==memory?.version || edit && approval.risk!==cover.risk)) {
       permission = await confirm({ tool: p.tool, name: p.name, action: 'chat', edit, dir, exe: ctx.exe, source,
         diagnostic:[diagnostic && require('./project-health').describe(diagnostic),cover?.text].filter(Boolean).join('\n') || undefined,
         files:options.files, mode:options.mode, agents:labels(agents),mcp,autoTeam,worktrees:group?.worktrees,
@@ -828,10 +867,11 @@ function createChat({ root, storage, keyReady, operation, running, states, conte
     thread.updated = turn.at;
     // Laisser assez d'espace pour la réponse même après échappement JSON.
     const direct=!scheduled && !agents.length && !mcp && !group && !software;
-    const persistTurn=()=>save(archive, MAX_ANSWER * 6 + 24576 + (direct?132000:0) + (hasHooks?132000:0) + (plan?210000:0) + (crew?.board.live?720000:crew?420000:autoTeam?195000:agents.length*30000));
+    const crewReserve=crew?crew.peers.length*orchestra.archiveReserve+(crew.board.validation?.returns || 0)*1200000:0;
+    const persistTurn=()=>save(archive, MAX_ANSWER * 6 + 24576 + (direct?132000:0) + (hasHooks?132000:0) + (plan?210000:0) + crewReserve + (crew?.board.live?720000:crew?420000:autoTeam?195000:agents.length*30000));
     let finishSnapshot=edit || plan || hasHooks ? await revisions.observe(dir).catch(()=>null) : null;
     const initialSnapshot=finishSnapshot;
-    if ((hasHooks || autonomous || plan?.retries) && (!finishSnapshot || finishSnapshot.limited)) return fail('reviewUnavailable');
+    if ((hasHooks || autonomous || plan?.retries || crew?.board.validation?.returns) && (!finishSnapshot || finishSnapshot.limited)) return fail('reviewUnavailable');
     if (edit && !finishSnapshot) return fail('checkpointRead');
     if (finishSnapshot && !await checkpoints.begin(archive,thread,turn,finishSnapshot).catch(()=>false)) return fail('checkpointWrite');
     if (setup) {
@@ -883,8 +923,12 @@ function createChat({ root, storage, keyReady, operation, running, states, conte
     // projet, y compris pendant la préparation des copies de l’équipe.
     const reviewTask={action:'review'};
     if (plan?.other && running.get(plan.other.id)!==reservation) running.set(plan.other.id,reviewTask);
-    const publish = update => {
-      if (owner === generation()) emit(id, thread.id, turn.id, {...update,source,tool:p.tool});
+    const publish = async update => {
+      // Une fenêtre détruite ou un observateur défaillant ne doit ni interrompre
+      // le flux du CLI ni déclencher une seconde fin en erreur de stockage.
+      if (owner !== generation()) return;
+      try { await emit(id, thread.id, turn.id, {...update,source,tool:p.tool}); }
+      catch { /* L'interface peut retrouver ce tour via collectReplies. */ }
     };
     // Un brouillon interrompu n'est jamais un tour terminé. Éviter qu'une
     // écriture de progression tardive puisse remplacer la réponse finale.
@@ -962,6 +1006,12 @@ function createChat({ root, storage, keyReady, operation, running, states, conte
           tasks:turn.tasks,directions:turn.directions,reports:turn.reports,merge:turn.merge});
       },()=>!task.accessRevoked);
     }
+    async function changedHooks() {
+      if (!hooks.list.some(h=>h.event==='changed')) return null;
+      const delta=await (changeBaseline || initialSnapshot)().catch(()=>null);
+      if (delta?.entries.length || delta?.missed.length) return await runHooks('changed') || null;
+      return !delta || delta.partial?'reviewUnavailable':null;
+    }
     const missionId=turn.mission?.id;
     const startedId=turn.id;
     if (autonomous) {
@@ -1005,10 +1055,26 @@ function createChat({ root, storage, keyReady, operation, running, states, conte
         images:media.images,autonomous:!!autonomous,live:direct,interactive,suggest:!skill && !scheduled && !autonomous,
         apiKey:source==='api' ? keys.get(id) : undefined, preferMxc:approval.preferMxc};
       const auto=autoTeam ? {
-        start:async (roles,signal)=>{
+        // Pour une mission ponctuelle avec tests, le bilan du coordinateur
+        // intervient après les essais et les éventuelles corrections.
+        verify:async (merge,report,progress,used=0,mechanical=false)=>{
+          turn.merge=merge;
+          turn.checks=report;
+          if (!await validHook() || control.signal.aborted) return 'cancelled';
+          const error=await changedHooks();
+          if (error) return error;
+          await quality.after({plan:{...plan,retries:Math.max(0,plan.retries-used)},p,dir,source,model,preferMxc:approval.preferMxc,signal:control.signal,
+            report,progress,mechanical,track:true,allowed:()=>!task.accessRevoked && owner===generation() && running.get(id)===task});
+        },
+        start:async (roles,signal,rework=false)=>{
           if (!await sameProject()) return fail('folder');
-          const result=await startAuto({...group,roles},owner,task,signal);
-          if (result.ok) turn.teamFolder=result.dirs.container;
+          const next={...group,roles,id:rework?randomUUID():group.id};
+          const result=await startAuto(next,owner,task,signal);
+          if (result.ok) {
+            group.id=next.id;
+            turn.teamFolder=result.dirs.container;
+            if (rework) {delete turn.merge;delete turn.checks;}
+          }
           return result;
         },
         merge:async(reports,signal)=>{
@@ -1019,7 +1085,7 @@ function createChat({ root, storage, keyReady, operation, running, states, conte
           });
         }
       } : null;
-      const begin=()=>crew?orchestra.coordinate({crew,context,launch,update,auto,compose,software,
+      const begin=()=>crew?orchestra.coordinate({crew,context,question:turn.question,launch,update,auto,compose,software,
         alive:()=>owner===generation() && running.get(id)===task && !control.signal.aborted,
         verifyLead:async()=>{
           const current=await authorize(p,'subscription',dir);
@@ -1071,6 +1137,7 @@ function createChat({ root, storage, keyReady, operation, running, states, conte
       if (result.tasks?.length) turn.tasks=result.tasks;
       if (result.reports?.length) turn.reports = result.reports;
       if (autoTeam && result.merge) turn.merge=result.merge;
+      if (verifyCrew && !turn.checks) turn.checks=result.checks || {skipped:'team'};
       if (validModel(result.usedModel)) turn.usedModel = result.usedModel;
       if (turn.error === 'model' || turn.error === 'effort') catalogs.delete(catalogKey(id,source));
       if (Number.isSafeInteger(result.tokens) && result.tokens > 0) turn.tokens = result.tokens;
@@ -1172,12 +1239,8 @@ function createChat({ root, storage, keyReady, operation, running, states, conte
         (!autoTeam || turn.merge?.ok && !turn.merge.conflicts) &&
         (!autonomous || ['done','failed'].includes(turn.mission.status)) &&
         !turn.hooks?.some(item=>item.status!=='ok');
-      if (canRun() && !turn.error && hooks.list.some(h=>h.event==='changed')) {
-        const delta=await (changeBaseline || initialSnapshot)().catch(()=>null);
-        if (delta?.entries.length || delta?.missed.length) turn.error=await runHooks('changed') || null;
-        else if (!delta || delta.partial) turn.error='reviewUnavailable';
-      }
-      if (plan && !turn.error && owner===generation() && (!autonomous || turn.mission.status==='done')) {
+      if (!verifyCrew && canRun() && !turn.error) turn.error=await changedHooks();
+      if (plan && !verifyCrew && !turn.error && owner===generation() && (!autonomous || turn.mission.status==='done')) {
         turn.checks={};
         if (autoTeam && (!turn.merge?.ok || turn.merge.conflicts)) turn.checks.skipped='team';
         else await quality.after({plan,p,dir,source,model,preferMxc:approval.preferMxc,signal:control.signal,allowed:()=>!task.accessRevoked,
@@ -1185,7 +1248,7 @@ function createChat({ root, storage, keyReady, operation, running, states, conte
             reports:turn.reports,merge:turn.merge,activity,checks:turn.checks})});
       }
       if (canRun()) {
-        const event=turn.error || turn.checks?.error?'failure':'success';
+        const event=turn.error || turn.checks?.error || verifyCrew && turn.checks?.verdict?.status!=='verified'?'failure':'success';
         if (hooks.list.some(h=>h.event===event)) {
           const error=await runHooks(event);
           if (error && !turn.error) turn.error=error;
@@ -1679,7 +1742,7 @@ function createChat({ root, storage, keyReady, operation, running, states, conte
     return {hint:sessions.get(p.id)?.hint,usage:value?.rows?.filter(r=>r.name==='5 h' || r.name==='7 jours')
       .map(({name,percent})=>({name,percent}))};
   }
-  return { history, files, send, branch, queue:queue.change, queued:queue.count, loadQueue:queue.load, studio, change, favorite, setKey, models, setModel, resolveModel, cancel, clear, reset, invalidate, usage, info, preview, applyImport,
+  return { history, collect:collectReplies, files, send, branch, queue:queue.change, queued:queue.count, loadQueue:queue.load, studio, change, favorite, setKey, models, setModel, resolveModel, cancel, clear, reset, invalidate, usage, info, preview, applyImport,
     ...access,context:contextSettings,checks:quality.catalog,suggest,recordChanges,pauseMission,aside,steer,decide,team,backup:recovery.manage,isIdle: () => !jobs.size,
     async whenIdle() { while (jobs.size) await Promise.allSettled([...jobs]); } };
 }

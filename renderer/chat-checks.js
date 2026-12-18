@@ -82,6 +82,8 @@
         if (r.fix) target.append(el('div','checks-fix','Correction '+(i+1)+' · '+r.fix));
       }
     }
+    if (checks.verdict) target.append(el('div',checks.verdict.status==='verified'?'passed':'checks-note',
+      'Bilan du coordinateur · '+checks.verdict.label+(checks.verdict.reason?' · '+checks.verdict.reason:'')));
     if (checks.reviewer) {
       target.append(el('strong','checks-title','Revue croisée · '+checks.reviewer));
       if (checks.review) {
