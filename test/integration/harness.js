@@ -25,6 +25,7 @@
 // interface (versions <= 1.8.0, servies en file://) : toutes les pages file://
 // partagent le même localStorage. Renvoie { js(code), close() }.
 
+require('../helpers/long-temp'); // avant tout usage du dossier temporaire
 const { app, BrowserWindow, ipcMain } = require('electron');
 const { spawn } = require('child_process');
 const path = require('path');

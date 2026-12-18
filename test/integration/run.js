@@ -10,6 +10,7 @@
 // jusqu'à la fin du processus (d'où des centaines de %TEMP%\ovcr-int-*
 // laissés par les versions précédentes de ce lanceur).
 
+require('../helpers/long-temp'); // avant tout usage du dossier temporaire
 const { spawnSync } = require('child_process');
 const path = require('path');
 const fs = require('fs');
