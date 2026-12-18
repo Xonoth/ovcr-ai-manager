@@ -1506,7 +1506,7 @@ test('File · la suite n’est pas refusée quand l’interface multiplie les ap
   ctx.accept=new Promise(resolve=>{answer=resolve;});
   const editor=space.editor(b.id,b.projectId);
   while (ctx.calls===asked) await new Promise(r=>setTimeout(r,10));
-  const calls=Array.from({length:12},()=>space.list());
+  const calls=Array.from({length:60},()=>space.list());
   ctx.launches[0].resolve({answer:'Fait',remote:randomUUID()});
   await new Promise(r=>setTimeout(r,150));
   ctx.accept=true;

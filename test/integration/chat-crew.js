@@ -399,6 +399,7 @@ scenario('Chat · orchestration, tableau de bord et échanges multi-comptes',{
     criteres:[{critere:'Deux cas',etat:'verified',preuve:'Deux cas dans regle.js'}]}),remote:randomUUID()});
   await when('crewStop.hidden && crewTestResult.textContent.includes("Objectif validé")','fin du renvoi');
   await click('#crewReload');
+  await when('!crewResult.hidden && crewNotice.hidden','mission relue');
   check('bilan et sauvegarde du tour précédent conservés',await js('crewStage.textContent.includes("Renvois 1/1") && crewMessages.textContent.includes("Sauvegarde") && crewMessages.textContent.includes("Validation partielle")'));
   check('mesures et réserves mécaniques conservées après relecture',await js('crewMessages.textContent.includes("Vérification mécanique") && crewMessages.textContent.includes("Marge minimale mesurée de 5 mm") && crewMessages.textContent.includes("Seule la première configuration est mesurée.")'));
   // Le coordinateur fait passer l'essai en supprimant le test, puis se déclare satisfait.

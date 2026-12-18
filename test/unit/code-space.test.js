@@ -363,6 +363,15 @@ test('vérification prudente du mode de connexion et du dossier de Claude', () =
   assert.equal(parseStatus('codex',dir,1,'','Error'),'unknown');
 });
 
+test('file des opérations : un écran chargé passe, un emballement est refusé', async t => {
+  const { space } = fixture(t);
+  const screen = await Promise.all(Array.from({ length: 16 }, () => space.list()));
+  assert.ok(screen.every(r => r.ok));
+  const flood = await Promise.all(Array.from({ length: 60 }, () => space.list()));
+  assert.equal(flood.filter(r => r.error === 'busy').length, 20);
+  assert.ok((await space.list()).ok);
+});
+
 test('Windows : chaque commande PowerShell précise son module', () => {
   const source = fs.readFileSync(path.join(__dirname, '../../code-tools.js'), 'utf8');
   const found = source.match(/[\w.\\]*\b(?:Get|Start|Select|Where|ForEach|Sort|ConvertFrom|ConvertTo|New|Import|Test|Write|Out)-[A-Z]\w+/g);

@@ -123,9 +123,11 @@ function createCodeSpace({ root, storage, keyReady, choose, chooseImport, choose
   // « background » : suite d'un travail déjà lancé (file, bilan d'équipe, tâche
   // planifiée, demande d'un agent). Elle attend son tour mais n'est jamais
   // refusée parce que l'interface a déjà beaucoup d'appels en attente.
+  // La limite arrête un emballement de l'interface, pas son usage normal : ouvrir
+  // l'équipe puis ses accès place déjà 10 appels en file sur un PC lent.
   function operation(fn, { background = false } = {}) {
     return (...args) => {
-      if (!background && pending >= 8) return Promise.resolve(fail('busy'));
+      if (!background && pending >= 40) return Promise.resolve(fail('busy'));
       pending++;
       const owner = generation;
       tail = tail.then(async () => {
