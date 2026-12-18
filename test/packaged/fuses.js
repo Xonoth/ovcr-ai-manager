@@ -198,6 +198,19 @@ const probes = {
   }
 };
 
+// Le .exe vient d'être lancé plusieurs fois : Windows peut le garder verrouillé
+// un instant (EBUSY), sans qu'aucun processus de la sonde reste ouvert.
+// Au-delà du délai, applyFuses échoue avec l'erreur d'origine.
+async function waitWritable(file, limit = 15000) {
+  const end = Date.now() + limit;
+  while (Date.now() < end) {
+    try { fs.closeSync(fs.openSync(file, 'r+')); return; } catch (e) {
+      if (!['EBUSY', 'EPERM', 'EACCES'].includes(e.code)) throw e;
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+  }
+}
+
 async function main() {
   await build();
 
@@ -220,6 +233,7 @@ async function main() {
   check('un dossier resources/app est chargé', r.markers.includes('loose-folder'), describe(r));
 
   console.log('\n▶ Application des fuses (scripts/fuses.js, comme npm run dist)');
+  await waitWritable(exe);
   const problems = [...await fuses.applyFuses(exe), ...fuses.checkAsarIntegrity(exe)];
   check('fuses appliqués, relus et empreinte d\'app.asar présente', problems.length === 0, problems.join(' ; '));
   const sourceProblems = await fuses.checkFuses(path.join(electronDist, 'electron.exe'));

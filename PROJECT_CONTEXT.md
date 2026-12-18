@@ -705,6 +705,16 @@ L’Espace Code couvre les profils Codex et Claude Code, les terminaux, les conv
 
 Pour reconstruire la bêta dans une copie propre, partir du tag, exécuter `npm ci`, les tests du §4 et `npm run dist`, puis créer le ZIP avec les deux notices. Les bilans du dossier `audit/` décrivent le projet avant cette sauvegarde Git.
 
+### Première utilisation, checkpoints et revue d’équipe (18 décembre 2026, version 1.15.0)
+
+Bêta interne Windows x64 construite depuis `main`, au-dessus du tag `v1.14.0` :
+
+- `6334ad1` : checkpoints stockés un fichier par point, fusion Duo, sauvegardes, Electron 45.6.1 ;
+- `183525d` : bilan structuré de la revue d’équipe, renvois aux participants, verdict indépendant du code de sortie ;
+- `1542f31` : détection élargie de Codex et Claude Code, carte **Préparer**, confirmations courtes, décisions posées hors du verrou de l’Espace Code.
+
+L’installation et la connexion réelles sur un Windows sans Codex ni Claude Code restent à vérifier à la main (TESTS-MANUELS.md, « Version 1.15.0 »).
+
 ### Note pour l'IA qui reçoit ce contexte
 Quand tu proposes une modification : précise **dans quel fichier** (le plus souvent un module de `renderer/` — voir §3 et §7 — ou `index.html`, parfois `main.js` / un module du main), rappelle que c'est du **JS vanilla en script classique** (pas de modules/build), respecte les **variables CSS du thème** existantes, et n'oublie pas que l'app tourne aussi **packagée en .exe** (chemins relatifs vs absolus — voir le chargement de Monaco).
 

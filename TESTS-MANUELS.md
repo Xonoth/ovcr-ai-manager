@@ -14,6 +14,25 @@ vrai profil. Cette liste est à dérouler **à la main** avant une diffusion.
 > 1.12.0). Les sections numérotées (1 à 7), en fin de fichier, valent pour la
 > version actuelle.
 
+## Version 1.15.0 · Première utilisation · bêta interne Windows à valider
+
+- [ ] Extraire le ZIP 1.15.0 dans son propre dossier. Vérifier la version 1.15.0 dans les propriétés de l’exécutable puis dans **… → Diagnostic**.
+- [ ] Sur une copie du profil 1.14.0, vérifier les comptes, les profils de l’Espace Code, les conversations et les checkpoints existants après mise à jour.
+
+### Windows sans Codex ni Claude Code
+
+- [ ] Créer un profil Claude Code. La carte **Préparer** affiche l’étape d’installation et sa commande. Lancer cette commande, puis revenir dans la fenêtre : l’outil est détecté sans redémarrer AI Manager.
+- [ ] Se connecter depuis la carte. La fenêtre Windows externe s’ouvre. Après la connexion, revenir dans AI Manager : le profil passe à **Connecté** sans autre clic.
+- [ ] Choisir un dossier de projet. La carte disparaît et la saisie est prête, en lecture seule.
+- [ ] Envoyer un premier message. La confirmation doit se comprendre sans aide : compte utilisé, projet, droits et données transmises.
+- [ ] Refaire les mêmes étapes avec un profil Codex, puis avec l’application Codex du Microsoft Store si elle est installée.
+- [ ] Fermer la fenêtre de connexion sans se connecter. Le profil ne doit pas passer à **Connecté** et l’étape reste proposée.
+
+### Checkpoints et équipe
+
+- [ ] Dans un projet contenant une image et un fichier texte, autoriser l’écriture et faire modifier les deux. Le texte est restaurable, l’image est nommée sous **Non restaurables**.
+- [ ] Lancer une mission ponctuelle avec une commande de test. Le résultat de la commande et le bilan du coordinateur s’affichent séparément.
+
 ## Version 1.14.0 · Espace Code · bêta interne Windows à valider
 
 - [ ] Extraire le ZIP 1.14.0 dans son propre dossier. Vérifier la version 1.14.0 dans les propriétés de l’exécutable puis dans **… → Diagnostic**.
