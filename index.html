@@ -331,6 +331,7 @@
         <div class="chat-feed" id="chatFeed" role="log" aria-label="Messages"></div>
       </div>
       <div class="chat-bottom">
+        <button id="chatLatest" type="button" aria-controls="chatScroll" aria-label="Aller au dernier message" title="Aller au dernier message" hidden><span class="ic" data-icon="chevron-down"></span></button>
         <div class="chat-panels">
           <div id="projectBar" hidden>
             <button type="button" class="tb" id="projectMemory" title="Consignes permanentes du projet">Mémoire</button>
@@ -1254,6 +1255,8 @@
 <script src="renderer/persistent-crew.js"></script>
 <script src="renderer/chat-revisions.js"></script>
 <script src="renderer/chat-setup.js"></script>
+<script src="node_modules/marked/lib/marked.umd.js"></script>
+<script src="renderer/chat-markdown.js"></script>
 <script src="renderer/code-chat.js"></script>
 <script src="renderer/code-duo.js"></script>
 <script src="renderer/preview-tools.js"></script>

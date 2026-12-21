@@ -34,6 +34,15 @@ en 1.13.0 : `search`, `ellipsis`, `rotate`, `external`, `xmark`, `star`, `users`
 licence **MIT**, © Microsoft Corporation. Embarqué depuis `node_modules`
 dans le build packagé.
 
+## Markdown du chat
+
+- **Marked** (18.4.2), licence MIT. © MarkedJS et Christopher Jeffrey.
+  <https://github.com/markedjs/marked>
+- **Prism** (1.30.0), licence MIT. © Lea Verou.
+  <https://github.com/PrismJS/prism>
+
+Les licences sont incluses dans les répertoires respectifs du paquet Windows.
+
 ## Terminaux intégrés
 
 - **xterm.js** (6.0.0) et **@xterm/addon-fit** (0.11.0), licence MIT.

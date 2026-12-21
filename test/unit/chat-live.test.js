@@ -4,8 +4,9 @@ const path=require('node:path');
 const fs=require('node:fs');
 const {randomUUID}=require('node:crypto');
 const {EventEmitter}=require('node:events');
+const {PassThrough}=require('node:stream');
 const {createLive}=require('../../chat-live');
-const {command,isId}=require('../../chat-runner');
+const {command,isId,runChat}=require('../../chat-runner');
 const {createActivity}=require('../../chat-activity');
 const {create}=require('../../chat-notifications');
 
@@ -34,6 +35,67 @@ function fixture(tool,options={}) {
   }
   return {job,request,messages,events,errors,reply,threadId,turnId};
 }
+
+test('Direct Codex · les fragments et les messages gardent leur identifiant et leur phase',()=>{
+  const {job,events,threadId,turnId}=fixture('codex');
+  const send=(method,params)=>job.receive({method,params:{threadId,turnId,...params}});
+  const item={id:'a',type:'agentMessage',phase:'commentary',text:'En cours'};
+  send('item/started',{item});
+  send('item/agentMessage/delta',{itemId:item.id,delta:'En'});
+  send('item/completed',{item});
+  assert.equal(events.at(-3).item.id,'a');
+  assert.equal(events.at(-2).itemId,'a');
+  assert.equal(events.at(-1).item.phase,'commentary');
+  job.dispose();
+});
+
+async function stream(t,tool) {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const child=Object.assign(new EventEmitter(),{stdin:new PassThrough(),stdout:new PassThrough(),stderr:new PassThrough()});
+  const remote=randomUUID(),updates=[];
+  const task=runChat({tool,remote,text:'question'},m=>updates.push(m.answer),()=>child,async()=>({args:[],env:{}}));
+  await new Promise(resolve=>child.stdin.once('finish',resolve));
+  function send(...events) {
+    for (const msg of events) child.stdout.write(JSON.stringify(msg)+'\n');
+    t.mock.timers.tick(80);
+    return updates.at(-1);
+  }
+  return {send,finish(msg){
+    send({...msg,session_id:remote});
+    child.emit('close',0);
+    return task.done;
+  }};
+}
+
+test('Codex · seule la réponse courante progresse et le texte final ne se répète pas',async t=>{
+  const {send,finish}=await stream(t,'codex');
+  const full=(id,text,phase)=>({type:'item.completed',item:{type:'agent_message',id,text,phase}});
+  const delta=(itemId,text)=>({type:'live.delta',itemId,text});
+  assert.equal(send(full('a','Analyse…','commentary')),'Analyse…');
+  assert.equal(send(full('b','Vérification…')),'Vérification…');
+  assert.equal(send(delta('c','Tout'),delta('b','tardif'),delta('c',' va')),'Tout va');
+  assert.equal(send(full('c','Tout va bien','final_answer'),full('c','Tout va bien','final_answer')),'Tout va bien');
+  assert.equal((await finish({type:'turn.completed'})).answer,'Tout va bien');
+});
+
+test('Claude · les étapes et les sous-agents restent distincts des blocs de la réponse',async t=>{
+  const {send,finish}=await stream(t,'claude');
+  const start={type:'stream_event',event:{type:'message_start'}};
+  const delta=(text,index=0)=>({type:'stream_event',event:{type:'content_block_delta',index,delta:{type:'text_delta',text}}});
+  assert.equal(send(start,delta('Lecture…')),'Lecture…');
+  assert.equal(send(start,delta('Tout'),{...delta('interne'),parent_tool_use_id:'agent'},delta(' va',1)),'Tout va');
+  assert.equal(send({type:'result',parent_tool_use_id:'agent',session_id:randomUUID(),subtype:'success',result:'Interne'}),'Tout va');
+  assert.equal((await finish({type:'result',subtype:'success',result:'Tout va bien'})).answer,'Tout va bien');
+});
+
+test('Codex · une annonce de progression inachevée ne vaut pas réponse finale',async t=>{
+  const {send,finish}=await stream(t,'codex');
+  send({type:'item.started',item:{type:'agent_message',id:'a',phase:'commentary'}});
+  assert.equal(send({type:'live.delta',itemId:'a',text:'En cours'}),'En cours');
+  const result=await finish({type:'turn.completed'});
+  assert.equal(result.answer,'');
+  assert.equal(result.error,'provider');
+});
 
 for (const tool of ['codex','claude']) {
   test('Direct '+tool+' · accusé de réception, fin de session et consigne non confirmée',async()=>{

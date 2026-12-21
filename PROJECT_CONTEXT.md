@@ -715,6 +715,13 @@ Bêta interne Windows x64 construite depuis `main`, au-dessus du tag `v1.14.0` :
 
 L’installation et la connexion réelles sur un Windows sans Codex ni Claude Code restent à vérifier à la main (TESTS-MANUELS.md, « Version 1.15.0 »).
 
+### Chat en direct et Markdown (21 décembre 2026, version 1.16.0)
+
+- `chat-live-codex.js`, `chat-runner.js` et `chat-import.js` distinguent les annonces intermédiaires de la réponse finale de Codex ou Claude Code.
+- `renderer/code-space.js` et `renderer/code-chat.js` gardent la dernière sélection de profil pendant un rechargement, masquent le fil précédent et respectent la position de lecture.
+- `renderer/chat-markdown.js` construit le contenu à partir des jetons de Marked. `renderer/chat-highlight.js` charge les grammaires locales de Prism dans un worker. Les messages restent en Markdown dans l’historique.
+- `test/integration/chat-feed.js` vérifie le flux, les changements de profil, le défilement et le rendu avec des réponses simulées. Un essai séparé du 21 décembre sur trois abonnements Codex et un Claude Pro a couvert 16 réponses, 60 changements de profil en direct et 12 comparaisons d’écran après redémarrage.
+
 ### Note pour l'IA qui reçoit ce contexte
 Quand tu proposes une modification : précise **dans quel fichier** (le plus souvent un module de `renderer/` — voir §3 et §7 — ou `index.html`, parfois `main.js` / un module du main), rappelle que c'est du **JS vanilla en script classique** (pas de modules/build), respecte les **variables CSS du thème** existantes, et n'oublie pas que l'app tourne aussi **packagée en .exe** (chemins relatifs vs absolus — voir le chargement de Monaco).
 

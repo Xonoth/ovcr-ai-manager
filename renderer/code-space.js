@@ -76,8 +76,14 @@
     const noteKey = p => p.id + '/' + p.projectId;
     const requests=new Map(),inbox=document.getElementById('chatPending');
     let focusRequest;
+    function deferNavigation(request) {
+      // Une fin de réponse peut relire les profils pendant le clic. Conserver
+      // la dernière destination sans changer le propriétaire de l'envoi en cours.
+      focusRequest=request;
+      chatPane.classList.toggle('is-switching',request.id!==selected);
+    }
     function focusChat(id,thread,source) {
-      if (pending) {focusRequest={id,thread,source};return;}
+      if (pending) {deferNavigation({id,thread,source});return;}
       if (!dialog.open) dialog.showModal();
       chatMode=true;
       editing=null;
@@ -208,6 +214,8 @@
       if (document.activeElement?.closest('.code-session')) event.preventDefault();
     });
     dialog.addEventListener('close', () => {
+      focusRequest=null;
+      chatPane.classList.remove('is-switching');
       client.focus(false);
       document.getElementById('chatApiKey').value = '';
     });
@@ -396,6 +404,12 @@
       finally {
         pending = false;
         dialog.removeAttribute('aria-busy');
+        chatPane.classList.remove('is-switching');
+        if (focusRequest?.profileOnly) {
+          const {id}=focusRequest;
+          focusRequest=null;
+          if (dialog.open && data?.profiles.some(p=>p.id===id && !p.archived)) select(id);
+        }
         if (focusRequest) {
           const {id,thread,source}=focusRequest;
           focusRequest=null;
@@ -466,7 +480,12 @@
       const cmd = button.dataset.code;
       if (cmd === 'close') { dialog.close(); return; }
       if (button.dataset.sessionAction || (!cmd && !button.dataset.profile)) return;
-      if (pending) return;
+      if (pending) {
+        if (button.dataset.profile && dialog.classList.contains('is-chat') && side.contains(button)) {
+          deferNavigation({id:button.dataset.profile,profileOnly:true});
+        }
+        return;
+      }
       tell();
       if (cmd === 'profiles') {
         const hidden = dialog.classList.toggle('hide-profiles');

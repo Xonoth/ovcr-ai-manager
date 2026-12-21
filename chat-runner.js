@@ -116,6 +116,8 @@ function runChat(ctx, update, start = spawn, prepare = command) {
   let child, stopped = false, fault, complete = false, remote = ctx.remote;
   let answer = '', preview = '', activity = 'thinking', timer, dirty;
   let tokens, usedModel, live, closing, startup, commentary='';
+  let messageId, phase, nextClaudeMessage=false;
+  const pastMessages=new Set();
   const actions = createActivity(ctx);
   const finish = error => {
     live?.dispose();
@@ -144,7 +146,8 @@ function runChat(ctx, update, start = spawn, prepare = command) {
     const type = msg.type;
     if (type==='thread.started' || msg.subtype==='init') clearTimeout(startup);
     actions.track(msg);
-    if (ctx.tool === 'claude' && type === 'assistant' && !msg.parent_tool_use_id && validModel(msg.message?.model)) {
+    if (ctx.tool==='claude' && msg.parent_tool_use_id) return report();
+    if (ctx.tool === 'claude' && type === 'assistant' && validModel(msg.message?.model)) {
       usedModel = msg.message.model;
     }
     if (type === (ctx.tool === 'codex' ? 'turn.completed' : 'result')) tokens = tokenCount(ctx.tool,msg.usage);
@@ -155,29 +158,57 @@ function runChat(ctx, update, start = spawn, prepare = command) {
     }
     if (ctx.tool === 'codex') {
       if (type==='thread.started' && validModel(msg.model)) usedModel=msg.model;
-      if (type==='live.delta' && typeof msg.text==='string') preview+=msg.text;
-      if (type==='live.progress') {
-        commentary=typeof msg.text==='string'?msg.text.slice(0,4000):'';
-        preview='';
+      // Les deltas appartiennent à un message. La fin contient son texte intégral,
+      // même si le CLI a déjà envoyé une progression ou rejoue la notification.
+      const item=msg.item?.type==='agent_message' ? msg.item : null;
+      if (type==='live.delta' || (item && (type==='item.started' || type==='item.completed'))) {
+        const id=item?.id ?? msg.itemId;
+        if (pastMessages.has(id)) return;
+        if (id!==messageId || type==='item.started') {
+          if (messageId && id!==messageId) pastMessages.add(messageId);
+          messageId=id;
+          phase=item?.phase;
+          preview='';
+          if (phase==='commentary') commentary='';
+        }
+        if (type==='live.delta' && typeof msg.text==='string') {
+          answer='';
+          if (phase==='commentary') commentary=(commentary+msg.text).slice(0,4000);
+          else preview+=msg.text;
+        }
+        if (type==='item.completed') {
+          if (id) pastMessages.add(id);
+          const full=typeof item.text==='string' ? item.text : null;
+          if ((item.phase ?? phase)==='commentary') {
+            commentary=(full ?? (preview || commentary)).slice(0,4000);
+            answer='';
+          } else if (full || preview) {
+            answer=full || preview;
+            commentary='';
+          }
+          preview='';
+        }
       }
       if (type === 'turn.failed') fault = classify(msg.error?.message);
       if (type === 'error') preview = '';
       if (type === 'turn.completed') complete = true;
       if (type === 'item.started' && msg.item?.type === 'command_execution') activity = 'command';
-      if (type === 'item.completed') {
-        activity = 'thinking';
-        if (msg.item?.type === 'agent_message' && typeof msg.item.text === 'string') {
-          // Une annonce de progression peut précéder le JSON du coordinateur.
-          // Seul le dernier message fait foi pour un plan ou un bilan structuré.
-          if (ctx.planner || schema) answer = msg.item.phase==='commentary' ? '' : msg.item.text;
-          else answer += (answer ? '\n\n' : '') + msg.item.text;
-        }
-      }
+      if (type === 'item.completed') activity = 'thinking';
     } else {
       if (type === 'stream_event') {
         const part = msg.event;
+        // Un appel d’outil peut séparer deux messages d’un même tour. Garder
+        // ensemble les différents blocs du message, sans le texte du précédent.
+        if (part?.type==='message_start' || part?.type==='message_stop') nextClaudeMessage=true;
         if (part?.type === 'content_block_delta' && part.delta?.type === 'text_delta'
-            && typeof part.delta.text === 'string') preview += part.delta.text;
+            && typeof part.delta.text === 'string') {
+          if (nextClaudeMessage) {
+            answer=preview='';
+            complete=false;
+            nextClaudeMessage=false;
+          }
+          preview+=part.delta.text;
+        }
         if (part?.content_block?.type === 'tool_use') activity = 'command';
       }
       if (type === 'result') {
@@ -189,7 +220,10 @@ function runChat(ctx, update, start = spawn, prepare = command) {
         }
         else if (typeof msg.result === 'string') { answer = msg.result; complete = true; }
       }
-      if (type === 'user') activity = 'thinking';
+      if (type === 'user') {
+        nextClaudeMessage=true;
+        activity='thinking';
+      }
     }
     if (answer.length > MAX_ANSWER || preview.length > MAX_ANSWER) {
       answer = (answer || preview).slice(0, MAX_ANSWER);

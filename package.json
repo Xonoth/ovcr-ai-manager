@@ -1,6 +1,6 @@
 {
   "name": "ai-manager",
-  "version": "1.15.0",
+  "version": "1.16.0",
   "description": "[OVCR] AI Manager - gestionnaire multi-comptes IA",
   "main": "main.js",
   "author": "X'o-noth",
@@ -31,8 +31,10 @@
   "dependencies": {
     "@xterm/addon-fit": "0.11.0",
     "@xterm/xterm": "6.0.0",
+    "marked": "18.4.2",
     "monaco-editor": "^0.45.0",
-    "node-pty": "1.1.0"
+    "node-pty": "1.1.0",
+    "prismjs": "1.30.0"
   },
   "build": {
     "appId": "com.aimanager.workbench",

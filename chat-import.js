@@ -22,7 +22,7 @@ function transcript(id, title, messages, modified, cwd) {
   if (typeof id !== 'string' || !id || id.length > 200) return null;
   let updated = timestamp(modified), turn,expectsSuggestion=false;
   const turns = [];
-  for (const { role, body, date } of messages) {
+  for (const { role, body, date, replace } of messages) {
     if (!body) continue;
     const at = timestamp(date);
     updated = Math.max(updated,at);
@@ -32,6 +32,10 @@ function transcript(id, title, messages, modified, cwd) {
       turns.push(turn);
     } else if (role === 'assistant' && turn) {
       const part=expectsSuggestion?followUp.split(body):{answer:body};
+      if (replace) {
+        turn.answer='';
+        delete turn.followUp;
+      }
       turn.answer += (turn.answer ? '\n\n' : '') + part.answer;
       if (part.followUp) turn.followUp=part.followUp;
     }
@@ -81,7 +85,7 @@ function web(tool, item) {
 
 function local(tool, raw, expected, internal) {
   const messages = [], legacy = [];
-  let cwd, id, title;
+  let cwd, id, title, afterTool=false;
   for (const line of raw.split('\n')) {
     if (!line.trim()) continue;
     const row = JSON.parse(line);
@@ -95,8 +99,15 @@ function local(tool, raw, expected, internal) {
       id = row.sessionId;
       cwd ||= row.cwd;
       const body = text(row.message.content);
+      // Les sorties d’outils ne sont pas de nouvelles questions. Le prochain
+      // texte de Claude remplace l'annonce qui précédait l'appel.
+      if (row.type==='user' && Array.isArray(row.message.content) && row.message.content.some(b=>b?.type==='tool_result')) {
+        afterTool=true;
+        if (!body) continue;
+      }
       if (row.type === 'user' && /^<(?:local-command|command-name|command-message|system-reminder|task-notification)/.test(body)) continue;
-      messages.push({role:row.type,body,date:row.timestamp});
+      messages.push({role:row.type,body,date:row.timestamp,replace:afterTool});
+      if (body) afterTool=false;
     } else {
       const m = row.payload;
       if (!m) continue;
@@ -105,14 +116,14 @@ function local(tool, raw, expected, internal) {
         id = m.id;
         cwd = m.cwd;
       }
+      if (m.phase === 'commentary' || m.channel === 'analysis') continue;
       if (row.type === 'event_msg' && ['user_message','agent_message'].includes(m.type)) {
-        legacy.push({role:m.type === 'user_message' ? 'user':'assistant',body:text(m.message),date:row.timestamp});
+        legacy.push({role:m.type === 'user_message' ? 'user':'assistant',body:text(m.message),date:row.timestamp,replace:m.phase==='final_answer'});
       }
-      if (row.type !== 'response_item' || m.type !== 'message' || !['user','assistant'].includes(m.role)
-          || m.phase === 'commentary' || m.channel === 'analysis') continue;
+      if (row.type !== 'response_item' || m.type !== 'message' || !['user','assistant'].includes(m.role)) continue;
       const body = text(m.content);
       if (m.role === 'user' && /^(?:<(?:environment_context|permissions instructions|app-context|turn_aborted|subagent_notification|collaboration_mode)|# AGENTS\.md instructions)/i.test(body)) continue;
-      messages.push({role:m.role,body,date:row.timestamp});
+      messages.push({role:m.role,body,date:row.timestamp,replace:m.phase==='final_answer'});
     }
   }
   if (!isId(id)) return null;

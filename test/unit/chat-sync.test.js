@@ -51,10 +51,23 @@ test('Claude ignore les fils API dans le profil et les appels d’outil',() => {
   const id = randomUUID();
   const record = (role,content) => ({type:role,sessionId:id,message:{role,content}});
   const raw = [{type:'api-request-route',credential:'key'},record('user','question'),
-    record('assistant',[{type:'tool_use',text:'interne'}]),record('user',[{type:'tool_result',text:'résultat'}]),
+    record('assistant','Je cherche…'),record('assistant',[{type:'tool_use',text:'interne'}]),record('user',[{type:'tool_result',text:'résultat'}]),
     record('assistant','texte')].map(r=>JSON.stringify(r)).join('\n');
   assert.equal(local('claude',raw,id,true),null);
   const result = local('claude',raw,id,false);
   assert.equal(result.turns.length,1);
   assert.equal(result.turns[0].answer,'texte');
+});
+
+test('Codex · les formats de journal écartent la progression et les répétitions de la réponse finale',()=>{
+  const id=randomUUID();
+  for (const type of ['event_msg','response_item']) {
+    const row=(role,content,phase)=>({type,payload:type==='event_msg'
+      ? {type:role==='user'?'user_message':'agent_message',message:content,phase}
+      : {type:'message',role,content,phase}});
+    const final=row('assistant','Terminé','final_answer');
+    const raw=[{type:'session_meta',payload:{id,cwd:'project'}},row('user','Question'),row('assistant','Lecture','commentary'),
+      final,final,row('user','Suite'),row('assistant','Encore en cours','commentary')].map(r=>JSON.stringify(r)).join('\n');
+    assert.deepEqual(local('codex',raw,id,true).turns.map(m=>m.answer),['Terminé','']);
+  }
 });

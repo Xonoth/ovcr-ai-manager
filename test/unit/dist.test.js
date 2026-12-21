@@ -39,6 +39,8 @@ test('exclus du .exe : tests, scripts, documents internes, extras de Monaco', ()
     '/.github', '/.github/workflows/ci.yml', '/audit/PROGRESSION.md',
     '/node_modules/node-pty/src', '/node_modules/node-pty/prebuilds/win32-arm64/conpty.node',
     '/node_modules/node-pty/prebuilds/win32-x64/conpty.pdb', '/node_modules/@xterm/xterm/lib/xterm.js.map',
+    '/node_modules/marked/lib/marked.esm.js', '/node_modules/prismjs/plugins', '/node_modules/prismjs/components/prism-lua.js',
+    '/node_modules/prismjs/components/prism-unknown.min.js',
     '/node_modules/monaco-editor/esm/vs/x.js', '/node_modules/monaco-editor/dev/vs/x.js', '/node_modules/monaco-editor/min-maps/vs/x.map',
     '/node_modules/monaco-editor/CHANGELOG.md', '/node_modules/monaco-editor/min/vs/editor/editor.main.nls.de.js']) {
     assert.equal(excluded(p), true, p);
@@ -51,6 +53,9 @@ test('gardés dans le .exe : code de l\'app, interface, licence, Monaco min', ()
     '/node_modules/node-pty/lib/worker/conoutSocketWorker.js', '/node_modules/node-pty/prebuilds/win32-x64/conpty.node',
     '/node_modules/node-pty/prebuilds/win32-x64/conpty/conpty.dll', '/node_modules/node-pty/prebuilds/win32-x64/conpty/OpenConsole.exe',
     '/node_modules/@xterm/xterm/lib/xterm.js', '/node_modules/@xterm/addon-fit/lib/addon-fit.js',
+    '/renderer/chat-markdown.js', '/renderer/chat-highlight.js', '/node_modules/marked/lib/marked.umd.js',
+    '/node_modules/prismjs/components/prism-core.min.js', '/node_modules/prismjs/components/prism-lua.min.js',
+    '/node_modules/marked/LICENSE', '/node_modules/prismjs/LICENSE',
     '/code-space.js', '/code-pty.js', '/code-terminal.js', '/renderer/code-terminal.js',
     '/chat-runner.js', '/code-chat.js', '/renderer/code-chat.js', '/code-locate.js', '/chat-consent.js', '/renderer/chat-setup.js',
     '/chat-live.js', '/chat-live-codex.js', '/chat-notifications.js', '/renderer/chat-live.js',

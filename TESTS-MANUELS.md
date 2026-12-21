@@ -14,6 +14,13 @@ vrai profil. Cette liste est à dérouler **à la main** avant une diffusion.
 > 1.12.0). Les sections numérotées (1 à 7), en fin de fichier, valent pour la
 > version actuelle.
 
+## Version 1.16.0 · Chat et Markdown
+
+- [ ] Lancer l’exécutable Windows et vérifier la version 1.16.0 dans **… → Diagnostic**. Vérifier la réouverture des conversations précédentes.
+- [ ] Envoyer plusieurs demandes de tableaux et de code sur quatre profils en parallèle. Changer de profil pendant la rédaction et au moment de la fin des réponses. Le dernier profil sélectionné doit afficher son propre fil, avec une seule réponse par question.
+- [ ] Remonter dans une réponse longue, attendre de nouveaux fragments puis revenir à la fin avec la flèche. Réduire la largeur de la fenêtre et contrôler le défilement local des tableaux et du code.
+- [ ] Comparer **Source Markdown**, **Aperçu**, la copie de la réponse et celle du code. Vérifier le retour à la ligne et la coloration après redémarrage.
+
 ## Version 1.15.0 · Première utilisation · bêta interne Windows à valider
 
 - [ ] Extraire le ZIP 1.15.0 dans son propre dossier. Vérifier la version 1.15.0 dans les propriétés de l’exécutable puis dans **… → Diagnostic**.

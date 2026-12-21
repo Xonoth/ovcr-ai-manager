@@ -26,6 +26,7 @@ const SCENARIOS = [
   ['code-duo.js', { OVCR_TEST_NODE: process.execPath }],
   ['chat-composer.js', { OVCR_TEST_NODE: process.execPath }],
   ['chat-layout.js', { OVCR_TEST_NODE: process.execPath }],
+  ['chat-feed.js', { OVCR_TEST_NODE: process.execPath }],
   ['chat-live.js', { OVCR_TEST_NODE: process.execPath }],
   ['workbench.js', { OVCR_TEST_NODE: process.execPath }],
   ['chat-studio.js', { OVCR_TEST_NODE: process.execPath }],

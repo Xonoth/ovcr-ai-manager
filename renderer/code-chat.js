@@ -1,4 +1,4 @@
-// Le texte du modèle et les titres sont toujours rendus comme du texte.
+// Les réponses sont formatées à l'affichage, l'historique conserve le Markdown source.
 (function () {
   'use strict';
   const $ = id => document.getElementById(id);
@@ -107,70 +107,62 @@
     limit: 'Capacité de la discussion atteinte. Vous pouvez libérer de la place dans l’historique.',
     invalid: 'Discussion ou message indisponible pour ce profil et ce projet.'
   };
-  function inline(line, text) {
-    for (const part of text.split(/(\*\*[^*\n]{1,800}\*\*|\x60[^\x60\n]{1,800}\x60)/g)) {
-      if (part.startsWith('**') && part.endsWith('**') && part.length > 4) line.append(el('strong','',part.slice(2,-2)));
-      else if (part.startsWith('\x60') && part.endsWith('\x60') && part.length > 2) line.append(el('code','',part.slice(1,-1)));
-      else line.append(part);
-    }
-  }
-  function copyButton(text) {
-    return button('Copier','chat-copy',async event => {
+  function copyButton(text,label='Copier') {
+    return button(label,'chat-copy',async event => {
       const b = event.currentTarget;
-      try { await navigator.clipboard.writeText(text); b.textContent = 'Copié'; }
+      try { await navigator.clipboard.writeText(typeof text==='function' ? text() : text); b.textContent = 'Copié'; }
       catch { b.textContent = 'Copie impossible'; }
-      setTimeout(() => { b.textContent = 'Copier'; },1700);
+      setTimeout(() => { b.textContent = label; },1700);
     });
   }
-  function markdown(target, text) {
-    if (text.length > 80000 || text.split('\n',2501).length > 2500) {
-      target.textContent = text;
-      return;
-    }
-    const doc = document.createDocumentFragment();
-    for (const [index, section] of text.split('\x60\x60\x60').entries()) {
-      if (index % 2) {
-        const first = section.indexOf('\n');
-        const lang = first >= 0 ? section.slice(0, first).trim().slice(0,40) : '';
-        const value = section.slice(first + 1).replace(/\n$/, '');
-        const block = el('div','chat-code');
-        const head = el('div','code-row');
-        head.append(el('span','',lang || 'Code'),copyButton(value));
-        block.append(head,el('pre','',value));
-        doc.append(block);
-      } else {
-        for (const line of section.trim().split('\n')) {
-          const item = el('div', /^#{1,6}\s/.test(line) ? 'chat-heading' : 'chat-line');
-          inline(item,line.replace(/^#{1,6}\s/,'').replace(/^\s*[-*]\s/,'• '));
-          doc.append(item);
-        }
-      }
-    }
-    target.replaceChildren(doc);
-  }
+  const markdown=OVCR.chatMarkdown.create(copyButton);
 
   function init({ api, transaction, refresh, describe, selectProject, onState,crew }) {
     const chat = api.chat;
     const prompt = $('chatPrompt'), send = $('chatSend'), feed = $('chatFeed'), scroll = $('chatScroll');
-    // Garder le bas en vue lors du redimensionnement, sauf pendant la relecture.
+    // Suivre la réponse, sauf quand on est remonté lire un échange précédent.
+    const latest=$('chatLatest');
     let followEnd = true;
-    scroll.addEventListener('scroll', () => {
-      followEnd = scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop < 2;
-    });
+    function trackScroll() {
+      followEnd = scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop < 12;
+      latest.hidden = followEnd || !feed.lastElementChild?.dataset.turn;
+    }
+    function goToEnd() {
+      followEnd=true;
+      latest.hidden=true;
+      scroll.scrollTop=scroll.scrollHeight;
+    }
+    latest.onclick=goToEnd;
+    scroll.addEventListener('scroll',trackScroll);
     const resize = new ResizeObserver(entries => {
       for (const {target} of entries) {
         if (!target.clientHeight) continue;
-        if (target === scroll && followEnd) scroll.scrollTop = scroll.scrollHeight;
+        if (target === scroll || target === feed) {
+          if (followEnd) goToEnd();
+          else trackScroll();
+        }
         if (target === prompt && document.activeElement === prompt && prompt.selectionStart === prompt.value.length) {
           prompt.scrollTop = prompt.scrollHeight;
         }
       }
     });
     resize.observe(scroll);
+    resize.observe(feed);
     resize.observe(prompt);
     const chosen = new Map(), drafts = new Map(), modes = new Map(), sources = new Map();
     const model = $('chatModel'), effort = $('chatEffort'), draftChoices = new Map();
     let p, projects, label, state, threadId, installed = true, request = 0, selectedTurn, busy = false;
+    let loadingProgress;
+    function finishView(serial) {
+      // La mise à jour du DOM précède le dessin. Laisser passer une image
+      // complète et ne jamais signaler prêt un fil remplacé entre-temps.
+      requestAnimationFrame(()=>{
+        if (serial!==request) return;
+        requestAnimationFrame(()=>{
+          if (serial===request) feed.removeAttribute('aria-busy');
+        });
+      });
+    }
     const awaiting = new Map();
     const project = id => projects.find(x => x.id === id);
     const current = () => state?.threads.find(t => t.id === threadId);
@@ -610,10 +602,23 @@
         tag.title = 'Niveau demandé pour cette réponse';
         head.append(tag);
       }
-      if (m.answer && !m.pending) head.append(copyButton(m.answer));
       const reply = el('div','chat-reply');
-      if (m.pending) reply.textContent = m.answer;
-      else markdown(reply, m.answer);
+      markdown(reply, m.answer || '',m.pending);
+      if (m.answer && !m.pending) {
+        const copy=copyButton(m.answer);
+        copy.title='Copier la réponse au format Markdown';
+        if (reply.querySelector('.chat-heading, .chat-code, table, ol, ul, blockquote, hr, strong, em, del, code, .chat-link')) {
+          const source=button('Source Markdown','chat-source-button',()=>{
+            const raw=reply.classList.toggle('chat-source');
+            if (raw) reply.textContent=m.answer;
+            else markdown(reply,m.answer);
+            source.textContent=raw?'Aperçu':'Source Markdown';
+            trackScroll();
+          });
+          head.append(source);
+        }
+        head.append(copy);
+      }
       const actions = el('details','chat-activity');
       const plan=el('div','live-work');
       OVCR.chatLive.render(plan,m);
@@ -694,6 +699,9 @@
       }
     }
     function draw() {
+      const last=state.turns.at(-1);
+      const reading=!followEnd && last && feed.lastElementChild?.dataset.turn===last.id;
+      const position=scroll.scrollTop;
       const thread = current();
       const dir = project(p.projectId);
       $('chatTitle').textContent = thread?.title || 'Nouvelle discussion';
@@ -784,10 +792,14 @@
       if (external(thread)) prompt.placeholder='Discussion importée en lecture seule';
       else if (state.blocked) prompt.placeholder='Connectez ce profil pour écrire à Claude…';
       controls();
-      scroll.scrollTop = setup ? 0 : scroll.scrollHeight;
+      if (setup || reading) {
+        scroll.scrollTop=setup ? 0 : position;
+        trackScroll();
+      } else goToEnd();
     }
     async function open(id, focus = true, resume = false) {
       const serial = ++request;
+      feed.setAttribute('aria-busy','true');
       const owner = p.id;
       $('chatRenameBar').hidden = true;
       if (threadId !== id) {
@@ -797,6 +809,7 @@
       }
       threadId = id;
       selectedTurn = null;
+      loadingProgress = null;
       state = null;
       squad.draw();
       $('projectBar').hidden=true;
@@ -813,6 +826,7 @@
           $('chatTitle').textContent='Historique indisponible';
           $('chatNotice').append(button('Afficher les sauvegardes','btn-sm',()=>care({p,dir:project(p.projectId)?.dir,backups:true})));
         }
+        finishView(serial);
         return;
       }
       if (resume && !id && !result.blocked && source()==='subscription' && !result.active) {
@@ -820,6 +834,10 @@
         if (pending) return open(pending.id,focus);
       }
       state = result;
+      // Une mise à jour peut arriver entre la lecture de l'historique et son affichage.
+      const last=state.turns.at(-1);
+      if (last?.pending && loadingProgress?.turn===last.id) Object.assign(last,loadingProgress.update);
+      loadingProgress=null;
       if (p.tool === 'claude' && source() === 'subscription') {
         p.auth = !result.blocked || result.blocked === 'accountChanged' ? 'subscription'
           : ['signedOut','other'].includes(result.blocked) ? result.blocked : 'unknown';
@@ -827,8 +845,16 @@
       if (!result.blocked) chosen.set(scope(),id);
       draw();
       if (focus && !$('codeChat').hidden) prompt.focus();
+      finishView(serial);
     }
     function clearView() {
+      // Une ouverture par notification peut attendre la liste des profils.
+      // Invalider immédiatement la lecture de l'ancien fil, y compris dans cet intervalle.
+      request++;
+      state=selectedTurn=null;
+      feed.removeAttribute('aria-busy');
+      latest.hidden=true;
+      loadingProgress=null;
       $('teamBar').hidden=true;
       if ($('teamDialog').open) $('teamDialog').close();
       live.reset();
@@ -856,8 +882,7 @@
     }
     function show(profile, allProjects, title, ready = true) {
       if (!profile) {
-        request++;
-        p = state = null;
+        p = null;
         clearView();
         return;
       }
@@ -1128,16 +1153,22 @@
         if (update.type==='done' && awaiting.get(owner)?.turnId===turn) awaiting.delete(owner);
         return;
       }
-      if (owner !== p?.id || thread !== threadId || turn !== selectedTurn) return;
+      if (owner !== p?.id || thread !== threadId || (update.source && update.source!==source())) return;
+      if (!state) {
+        loadingProgress={turn,update};
+        return;
+      }
+      if (turn !== selectedTurn) return;
       const line = feed.lastElementChild;
       if (line?.dataset.turn !== turn) return;
-      const nearEnd = scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop < 100;
       const m=state.turns.at(-1);
+      if (typeof update.answer==='string' && update.answer!==m.answer) {
+        markdown(line.querySelector('.chat-reply'),update.answer,true);
+      }
       Object.assign(m,update);
       squad.render(line,m);
       OVCR.chatLive.render(line.querySelector('.live-work'),m);
       controls();
-      line.querySelector('.chat-reply').textContent = update.answer;
       OVCR.chatComposer.activity(line.querySelector('.chat-activity'),update.actions,true);
       if (update.reports) studio.reports(line.querySelector('.studio-reports'),update.reports,state.turns.at(-1)?.copies);
       if (update.checks) OVCR.chatChecks.report(line.querySelector('.checks-report'),update.checks,problem,markdown,true);
@@ -1146,7 +1177,7 @@
       const working=line.querySelector('.chat-working');
       if (update.merge?.ok && !line.querySelector('.studio-merged')) working.before(integration(update));
       working.textContent=activityText(update.activity);
-      if (nearEnd) scroll.scrollTop = scroll.scrollHeight;
+      if (followEnd) goToEnd();
     }
     chat.onUpdate(receive);
     // Rattraper une notification de fin perdue, y compris pour un profil en
@@ -1182,7 +1213,9 @@
       const serial = request;
       const next = await chat.history(p.id,threadId).catch(() => null);
       if (serial !== request || !next?.ok || busy) return;
-      if (next.blocked || next.syncError !== state.syncError || JSON.stringify(next.threads) !== JSON.stringify(state.threads)) {
+      const last=state.turns.at(-1),incoming=next.turns.at(-1);
+      if (next.blocked || next.syncError !== state.syncError || incoming?.id!==last?.id || incoming?.answer!==last?.answer ||
+          JSON.stringify(next.threads) !== JSON.stringify(state.threads)) {
         await open(threadId,false);
       } else linkedThreads();
     }

@@ -18,6 +18,7 @@
 
 const path = require('path');
 const { spawnSync } = require('child_process');
+const { PRISM_COMPONENTS } = require('../app-protocol');
 
 const ROOT = path.join(__dirname, '..');
 const NAME = '[OVCR] AI Manager';
@@ -29,6 +30,9 @@ const IGNORE = Object.freeze([
   '^/node_modules/node-pty/prebuilds/win32-x64/(?!conpty[.]node$|conpty($|/))',
   '^/node_modules/@xterm/[^/]+/(src|typings)($|/)',
   '^/node_modules/(@xterm|node-pty)/.*[.](map|mjs)$',
+  // Markdown : seulement le lexer, les grammaires servies et les licences.
+  '^/node_modules/marked/(?!lib($|/marked[.]umd[.]js$)|LICENSE$|package[.]json$)',
+  '^/node_modules/prismjs/(?!components($|/prism-('+PRISM_COMPONENTS+')[.]min[.]js$)|LICENSE$|package[.]json$)',
   // Monaco : seul min/ (sans les cartes de sources) est utile.
   'monaco-editor/(dev|esm|min-maps)',
   'monaco-editor/(CHANGELOG|ThirdPartyNotices|README)',

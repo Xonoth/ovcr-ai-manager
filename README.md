@@ -1,8 +1,8 @@
 # [OVCR] AI Manager
 
-**Version 1.15.0 · Bêta interne Windows x64 du 18 décembre 2026**
+**Version 1.16.0 · Bêta interne Windows x64 du 21 décembre 2026**
 
-Cette version guide la première utilisation de l’Espace Code, trouve plus d’installations de Codex et Claude Code, raccourcit les confirmations, rend les checkpoints plus fiables et structure la revue d’équipe. L’Espace Code, les équipes persistantes et Blender Studio datent de la 1.14.0. Pour vérifier la version lancée, ouvrez **… → Diagnostic**. Les essais avec plusieurs abonnements réels restent à effectuer.
+Le chat de l’Espace Code affiche les réponses en Markdown pendant la rédaction. Il utilise davantage la largeur disponible, conserve la position de lecture et permet de revenir au dernier message. Les réponses finales remplacent les textes intermédiaires et le fil précédent est masqué pendant un changement de profil. Pour vérifier la version lancée, ouvrez **… → Diagnostic**.
 
 **Un poste de travail de bureau (Windows) pour utiliser plusieurs services d'IA web avec plusieurs comptes, sans jongler entre navigateurs.** Chaque compte dispose de sessions isolées (cookies séparés), chaque IA s'ouvre dans un panneau intégré, et un suivi de « cooldown » par service (rappel réglable : 5 h, 24 h, chaque samedi, le 1er du mois…) aide à gérer les quotas gratuits.
 
@@ -49,6 +49,12 @@ Ouvrez **Espace Code** dans la barre du haut ou recherchez « Espace Code » ave
 3. Envoyez votre premier message. Le chat démarre en lecture seule.
 
 AI Manager trouve les outils installés avec leur installateur officiel, winget ou npm, l’application Codex du Microsoft Store et les programmes accessibles par le PATH. La recherche reprend quand vous revenez dans la fenêtre. Claude Code demande un abonnement Claude payant.
+
+### Lire et copier les réponses
+
+Le chat met en forme les titres, listes, cases à cocher, tableaux, citations et blocs de code pendant la rédaction. Une fois la réponse terminée, **Source Markdown** affiche le texte d’origine et **Aperçu** rétablit la mise en forme. **Copier** à côté de l’auteur reprend le Markdown complet.
+
+Dans un bloc de code, **Copier** ne prend que le code et **Retour à la ligne** replie les lignes longues. Les tableaux larges défilent horizontalement. Les liens web et chemins de projet se copient sans ouverture automatique. Le HTML reste du texte et le chat ne télécharge pas les images référencées dans le Markdown.
 
 ### Logiciels locaux et rendus 3D
 

@@ -34,12 +34,15 @@ const INDEX_URL = APP_ORIGIN + '/index.html';
 const SCHEME_PRIVILEGES = Object.freeze({ standard: true, secure: true, supportFetchAPI: true });
 
 // Fichiers servis : chemins relatifs à la racine de l'app, en barres obliques.
+const PRISM_COMPONENTS='core|markup|css|clike|javascript|typescript|json|python|lua|bash|powershell|c|cpp|csharp|sql|diff|yaml';
 const ALLOWED = Object.freeze([
   /^index\.html$/,
   /^renderer\/[a-z][a-z-]*\.js$/,
   /^assets\/icons\.js$/,
   // Styles de l'interface (sortis d'index.html en 1.13.0).
   /^assets\/app\.css$/,
+  /^node_modules\/marked\/lib\/marked\.umd\.js$/,
+  new RegExp('^node_modules/prismjs/components/prism-('+PRISM_COMPONENTS+')[.]min[.]js$'),
   /^node_modules\/@xterm\/(xterm\/(lib\/xterm\.js|css\/xterm\.css)|addon-fit\/lib\/addon-fit\.js)$/,
   /^assets\/fonts\/[A-Za-z][A-Za-z-]*\.woff2$/,
   // Monaco (chargé à la demande, dans app.asar.unpacked une fois packagé).
@@ -127,6 +130,6 @@ function createAppProtocolHandler({ appRoot, readFile, log = () => {} }) {
 }
 
 module.exports = {
-  APP_SCHEME, APP_HOST, APP_ORIGIN, INDEX_URL, SCHEME_PRIVILEGES, ALLOWED,
+  APP_SCHEME, APP_HOST, APP_ORIGIN, INDEX_URL, SCHEME_PRIVILEGES, ALLOWED, PRISM_COMPONENTS,
   contentTypeFor, resolveAppRequest, isAppIndexUrl, createAppProtocolHandler
 };

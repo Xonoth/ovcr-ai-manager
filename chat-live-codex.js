@@ -77,11 +77,12 @@ function codex(ctx,io) {
   }
   function item(row,done) {
     if (!row || typeof row.id!=='string') return;
-    if (row.type==='agentMessage' && done) {
-      if (row.phase!=='commentary') return io.event({type:'item.completed',item:{type:'agent_message',text:row.text}});
-      const rows=!nativePlan && checklist(row.text);
+    if (row.type==='agentMessage') {
+      const message={type:'agent_message',id:row.id,phase:row.phase};
+      if (!done) return io.event({type:'item.started',item:message});
+      const rows=row.phase==='commentary' && !nativePlan && checklist(row.text);
       if (rows) io.plan(rows);
-      return io.event({type:'live.progress',text:rows?'':row.text});
+      return io.event({type:'item.completed',item:{...message,text:rows?'':row.text}});
     }
     if (!Object.hasOwn(kinds,row.type)) return;
     if (row.type==='fileChange') {
@@ -109,7 +110,7 @@ function codex(ctx,io) {
       case 'serverRequest/resolved':return io.revoke(p.requestId);
       case 'item/started':return item(p.item,false);
       case 'item/completed':return item(p.item,true);
-      case 'item/agentMessage/delta':return io.event({type:'live.delta',text:p.delta});
+      case 'item/agentMessage/delta':return io.event({type:'live.delta',itemId:p.itemId,text:p.delta});
       case 'item/commandExecution/outputDelta': {
         if (typeof p.delta!=='string' || output.size>=40 && !output.has(p.itemId)) return;
         const text=((output.get(p.itemId)||'')+p.delta).slice(-1800);
