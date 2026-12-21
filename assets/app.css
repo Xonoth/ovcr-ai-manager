@@ -179,8 +179,37 @@ body {
 .link-btn[hidden] { display: none; }
 
 /* Pied de barre : statistiques */
-.side-foot { height: 28px; flex-shrink: 0; display: flex; align-items: center; gap: 6px; padding: 0 var(--sp-3); border-top: 1px solid var(--line); color: var(--fg-dim); font-size: 11.5px; white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; }
+.side-foot { min-height: 32px; flex-shrink: 0; display: flex; align-items: center; gap: var(--sp-1); padding: 0 var(--sp-2); border-top: 1px solid var(--line); color: var(--fg-dim); font-size: 11px; white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; }
 .side-foot b { color: var(--fg-muted); font-weight: 600; }
+
+/* La version reste accessible quand la barre des comptes est repliée. */
+.dashboard.collapsed .version-button,
+.dashboard:not(.collapsed) + .workspace-container .version-button { display: none; }
+.version-button {
+  flex: none; padding: 0 var(--sp-2); border: 1px solid var(--line-2); border-radius: var(--r-pill);
+  color: #d3c0ff; background: var(--accent-dim); font: 600 11px/21px var(--f-text);
+  white-space: nowrap; cursor: pointer;
+}
+.side-foot .version-button, .code-foot .version-button { margin-left: auto; }
+.version-button:hover, .version-button:focus-visible { color: white; border-color: var(--accent); background: var(--surface-3); }
+.version-dialog {
+  margin: auto; width: min(480px, 94vw); max-height: 90vh; overflow: auto; color-scheme: dark;
+  padding: var(--sp-5); border: 1px solid var(--line-2); border-radius: var(--radius);
+  color: var(--fg); background: linear-gradient(160deg, var(--accent-dim), transparent 35%), var(--surface);
+  box-shadow: 0 24px 80px #05020da8;
+}
+.version-dialog::backdrop { background: #070412b8; backdrop-filter: blur(4px); }
+.version-dialog header { display: flex; align-items: center; gap: var(--sp-3); }
+.version-dialog header .side-head__logo { height: 32px; width: 32px; font-size: 16px; border-radius: var(--r-3); }
+.version-dialog form { margin-left: auto; }
+.version-dialog h2 { font: 600 22px var(--f-display); }
+.version-dialog p { color: var(--fg-muted); margin-top: var(--sp-1); font: 13px/1.55 var(--f-text); }
+.version-dialog .version-meta { margin-left: 44px; font-size: 12px; }
+.version-dialog h3 { margin-top: var(--sp-5); font: 600 16px var(--f-display); }
+.version-dialog li { display: flex; gap: var(--sp-3); padding-top: var(--sp-4); }
+.version-dialog li + li { margin-top: var(--sp-4); border-top: 1px solid var(--line); }
+.version-dialog li .ic { color: #bd9eff; font-size: 16px; margin-top: 2px; }
+.version-dialog h4 { font: 600 14px/1.4 var(--f-text); }
 
 /* Boutons (fenêtres et écrans) */
 .btn { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid var(--line-2); border-radius: var(--r-2); background: var(--surface-2); color: var(--fg); font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer; transition: background 0.15s, border-color 0.15s; }

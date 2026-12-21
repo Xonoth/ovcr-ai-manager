@@ -85,6 +85,21 @@
     const { escapeHtml, showToast } = OVCR;
     const state = OVCR.state;
 
+    // Même numéro que le diagnostic, sans charger le journal au démarrage.
+    api.diag.version().then(version => {
+      const dialog = document.getElementById('versionDialog');
+      dialog.querySelector('#versionTitle').textContent = 'AI Manager ' + version;
+      const notes = dialog.querySelector('[data-release]');
+      notes.hidden = notes.dataset.release !== version;
+      dialog.querySelector('.version-fallback').hidden = !notes.hidden;
+      for (const button of document.querySelectorAll('[data-cmd="open-version"]')) {
+        button.textContent = 'v' + version;
+        button.title = 'Voir les nouveautés d’AI Manager ' + version;
+        button.setAttribute('aria-label', button.title);
+        button.hidden = false;
+      }
+    }).catch(error => console.warn('Version indisponible', error));
+
     // Modale d'aide « Comprendre les IA disponibles ». Liste régénérée à chaque
     // ouverture depuis SERVICES + SERVICE_INFO : un 10e service apparaîtra tout
     // seul (avec son nom au minimum si sa fiche SERVICE_INFO manque encore).

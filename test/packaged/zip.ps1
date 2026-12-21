@@ -19,9 +19,9 @@ try {
     [IO.Compression.ZipFile]::ExtractToDirectory($archive, $unpacked)
     $appDir = Join-Path $unpacked $folder
     $exe = Join-Path $appDir '[OVCR] AI Manager.exe'
-    # The window must be visible for the same check a user would make.
+    # Keep Chromium's accessibility tree active even if another window covers the test.
     $process = Start-Process -FilePath $exe -WorkingDirectory $unpacked -PassThru -ArgumentList @(
-        ('--user-data-dir="{0}"' -f $profile), '--force-renderer-accessibility'
+        ('--user-data-dir="{0}"' -f $profile), '--force-renderer-accessibility', '--disable-backgrounding-occluded-windows'
     )
     $deadline = [DateTime]::UtcNow.AddSeconds(60)
     $loaded = $false

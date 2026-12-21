@@ -168,6 +168,7 @@ contextBridge.exposeInMainWorld('ovcr', {
   diag: {
     // { level: 'info'|'warn'|'error', message, stack } — expurgé et limité côté main.
     report: invoke('diag:report'),
+    version: invoke('diag:version'),
     get: invoke('diag:get'),
     openLogs: invoke('diag:open-logs')
   }

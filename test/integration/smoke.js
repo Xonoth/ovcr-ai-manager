@@ -22,7 +22,7 @@ scenario('Démarrage et sécurité (profil vide)', {}, async ({ win, js, check, 
     sitePermissions: ['reset'],
     services: ['openInBrowser'],
     ui: ['onCommand'],
-    diag: ['get', 'openLogs', 'report']
+    diag: ['get', 'openLogs', 'report', 'version']
   }), api);
   const errorsBeforeCsp = consoleErrors.length;
   check('eval bloqué par la CSP', await js('(() => { try { eval("1"); return false; } catch (e) { return e instanceof EvalError; } })()'));

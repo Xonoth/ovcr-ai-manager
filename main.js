@@ -810,6 +810,7 @@ handle('code:focus', focused => {
 // diagnostics.js), lecture du diagnostic, ouverture du dossier des journaux
 // (chemin FIXE, aucun paramètre accepté).
 handle('diag:report', (payload) => diagnostics.reportFromRenderer(payload));
+handle('diag:version', () => APP_VERSION.version);
 handle('diag:get', () => ({
   app: { name: APP_VERSION.name, version: APP_VERSION.version, packaged: app.isPackaged },
   versions: { electron: process.versions.electron, chrome: process.versions.chrome, node: process.versions.node },

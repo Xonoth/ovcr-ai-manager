@@ -250,6 +250,7 @@ async function initApp() {
     'toggle-explorer':  () => toggleExplorer(),
     'toggle-ide':       () => toggleIdePanel(),
     'open-help':        () => openHelpModal(),
+    'open-version':     () => document.getElementById('versionDialog').showModal(),
     'close-help':       () => closeHelpModal(),
     'close-pane2':      () => closePane2(),
     'layout':           (el) => setLayout(Number(el.getAttribute('data-layout')) === 2 ? 2 : 1, el),

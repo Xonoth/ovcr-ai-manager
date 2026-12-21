@@ -53,6 +53,7 @@ const SCENARIOS = [
   ['upgrade-1.8.js'],
   ['accounts-transfer.js'],
   ['diagnostics.js'],
+  ['app-version.js'],
   ['webview-errors.js'],
   ['popups.js'],
   ['browser-identity.js'],
