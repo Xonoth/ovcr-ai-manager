@@ -10,7 +10,7 @@ tools.usage=async()=>({at:Date.now(),rows:[]});
 tools.models=async()=>({options:[],autoEfforts:[]});
 require('../../chat-runner').runChat=options=>{
   calls.push(options);
-  return {done:Promise.resolve({answer:'Bonjour',remote:'11111111-1111-4111-8111-111111111111'}),cancel(){}};
+  return {done:Promise.resolve({answer:'Bienvenue !',remote:'11111111-1111-4111-8111-111111111111'}),cancel(){}};
 };
 
 scenario('Espace Code · première utilisation',{
@@ -79,15 +79,20 @@ scenario('Espace Code · première utilisation',{
   check('préparation terminée',true);
   await js('chatPrompt.value="Bonjour";chatPrompt.dispatchEvent(new Event("input",{bubbles:true}));true');
   await js('chatSend.click();true');
-  await waitFor(()=>calls.length===1 && js('chatFeed.textContent.includes("Bonjour")'));
+  await waitFor(()=>calls.length===1,10000,'envoi du premier message');
   check('premier message envoyé',calls[0].cwd===dir && calls[0].edit===false);
+  // La question apparaît avant la réponse. Pendant son enregistrement,
+  // l’Espace Code peut encore ignorer le clic sur « Ajouter un profil ».
+  await waitFor(()=>js(`!codeSpace.hasAttribute('aria-busy') && !chatFeed.hasAttribute('aria-busy')
+    && chatStop.hidden && !chatFeed.querySelector('.chat-working')
+    && !!chatFeed.querySelector('.chat-turn .chat-copy')`),10000,'première réponse enregistrée');
+  check('réponse Codex affichée avant de créer le profil Claude',await js('chatFeed.querySelector(".chat-reply")?.textContent.trim()==="Bienvenue !"'));
   if (process.env.OVCR_CHAT_CAPTURE) fs.writeFileSync(path.join(process.env.OVCR_CHAT_CAPTURE,'accueil-dialogues.json'),JSON.stringify(prompts,null,2));
-  await wait();
 
   // Profil existant : l'état inconnu après un redémarrage ne relance pas l'accueil.
   auth='signedOut';
-  await js('document.querySelector(".code-empty[data-tool=claude]").click();true');
-  await wait();
+  await click('.code-empty[data-tool=claude]');
+  await waitFor(()=>js('!!document.querySelector("#codeForm input[value=claude]:checked")'),10000,'formulaire du profil Claude');
   await js('codeName.value="Studio";true');
   await click('#codeForm button[type=submit]');
   await until('tool');
