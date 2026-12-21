@@ -14,6 +14,12 @@ vrai profil. Cette liste est à dérouler **à la main** avant une diffusion.
 > 1.12.0). Les sections numérotées (1 à 7), en fin de fichier, valent pour la
 > version actuelle.
 
+## Version 1.16.2 · Numéro de version et nouveautés
+
+- [ ] Vérifier que le bouton **v1.16.2** et **… → Diagnostic** indiquent la même version. Replier la barre des comptes et retrouver le bouton en haut de la fenêtre.
+- [ ] Hors connexion, cliquer sur le numéro. Vérifier la date du 21 décembre 2026, les trois nouveautés et la fermeture par la croix.
+- [ ] Dans une discussion de l’Espace Code, saisir un brouillon. Ouvrir la fiche en bas à droite, appuyer sur **Échap** et vérifier que la discussion et le brouillon sont toujours là.
+
 ## Version 1.16.1 · Fermeture et réouverture des panneaux
 
 - [ ] Vérifier la version 1.16.1 dans **… → Diagnostic** puis ouvrir une discussion existante.

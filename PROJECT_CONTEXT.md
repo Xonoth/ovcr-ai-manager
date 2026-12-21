@@ -732,6 +732,12 @@ Le commit `253af53` règle trois problèmes liés à l’événement différé `
 
 Les scénarios Electron `chat-project` et `local-software` couvrent la disponibilité de la saisie et la réouverture immédiate des autorisations.
 
+### Numéro de version et nouveautés (21 décembre 2026, version 1.16.2)
+
+Les comptes et l’Espace Code ouvrent la même fiche locale. Le canal `diag:version` renvoie le numéro de `package.json` sans lire le journal. Le module `renderer/diagnostics-ui.js` affiche les notes de `#versionDialog` uniquement si `data-release` correspond à la version lancée.
+
+À chaque changement de version, actualiser aussi `data-release`, la date et le texte de la fiche dans `index.html`. Le scénario Electron `app-version` vérifie les trois emplacements du bouton, la fiche et sa fermeture. Le scénario `code-onboarding` attend la réponse Codex enregistrée avant de créer le profil Claude.
+
 ### Note pour l'IA qui reçoit ce contexte
 Quand tu proposes une modification : précise **dans quel fichier** (le plus souvent un module de `renderer/` — voir §3 et §7 — ou `index.html`, parfois `main.js` / un module du main), rappelle que c'est du **JS vanilla en script classique** (pas de modules/build), respecte les **variables CSS du thème** existantes, et n'oublie pas que l'app tourne aussi **packagée en .exe** (chemins relatifs vs absolus — voir le chargement de Monaco).
 

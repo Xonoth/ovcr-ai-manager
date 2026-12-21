@@ -1,6 +1,6 @@
 ========================================================
   [OVCR] AI Manager  -  Guide de demarrage
-  Version 1.16.1  -  Beta interne Windows x64
+  Version 1.16.2  -  Beta interne Windows x64
   Poste de travail multi-comptes pour les IA web
   (Claude, ChatGPT, Gemini, Perplexity, Z.ai, Grok,
    Leonardo AI, Suno, Meshy AI, Google AI Studio,
@@ -30,6 +30,10 @@ avant de lancer l'application.
 2) Ouvre le dossier "[OVCR] AI Manager-win32-x64".
 
 3) Double-clique sur :  [OVCR] AI Manager.exe
+
+Clique sur le numero de version en bas de la barre des comptes pour
+lire les nouveautes hors ligne. Dans l'Espace Code, le numero se trouve
+en bas a droite. Appuie sur Echap pour revenir a ta discussion.
 
 C'est tout. L'application ne s'installe pas : elle se lance directement
 depuis le dossier. Pour la desinstaller, il suffit de supprimer le dossier.
