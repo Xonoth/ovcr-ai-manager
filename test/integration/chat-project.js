@@ -110,8 +110,11 @@ scenario('Chat · mémoire du projet, gestion du contexte et Git avec Push et Pu
   await settled();
   check('mémoire explicitement activée',await js('projectStatus.textContent.includes("active")'));
   await capture('memoire');
-  await click('#projectClose');
+  // Observer la fermeture dans la même tâche, avant l'événement close différé.
+  check('la saisie attend la nouvelle mémoire dès la fermeture',await js(
+    'projectClose.click();!projectDialog.open && (chatPrompt.readOnly || projectMemory.classList.contains("active"))'));
   await ready();
+  check('la mémoire est active dès que le chat accepte la saisie',await js('projectMemory.classList.contains("active")'));
   await enter('Examine la galerie et identifie les améliorations utiles.');
   await answered(1);
   check('mémoire Codex et accord',calls[0].opts.text.includes('thème sombre') && prompts.at(-1).detail.includes('consignes partagées'));

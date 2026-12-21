@@ -238,6 +238,13 @@
     if (context && dialog.open && $('teamDetail').hidden && !$('softwareDialog').open && !$('blendDialog').open) reload();
   });
   dialog.oncancel=e=>{if (loading) e.preventDefault();};
-  dialog.onclose=()=>{version++;context=draft=scene=null;list.replaceChildren();$('teamDetail').hidden=true;};
+  dialog.onclose=()=>{
+    // Une réouverture peut précéder la livraison du close précédent.
+    if (dialog.open) return;
+    version++;
+    context=draft=scene=null;
+    list.replaceChildren();
+    $('teamDetail').hidden=true;
+  };
   OVCR.teamAccess={open,empty,summary,current,bind:value=>{tools=value;}};
 })();

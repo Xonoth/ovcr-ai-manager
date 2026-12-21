@@ -621,10 +621,19 @@ scenario('Logiciels locaux · activation, relais direct, équipe en direct et re
   await click('#accessOverview');
   await when('!accessApply.disabled && !accessProject.checked','retour à la vue groupée');
   await click('#accessProject');
+  // Rouvrir dès le retrait de l'attribut open, avant l'événement close différé.
+  await js(`(()=>{
+    const observer=new MutationObserver(()=>{
+      if (accessDialog.open) return;
+      observer.disconnect();
+      teamAccess.click();
+    });
+    observer.observe(accessDialog,{attributes:true,attributeFilter:['open']});
+    return true;
+  })()`);
   await click('#accessApply');
-  await when('!accessDialog.open && teamAccessCount.textContent.includes("Projet")','accord de projet depuis la vue groupée');
-  await click('#teamAccess');
-  await when('!accessApply.disabled && accessProject.checked','ouverture avant retrait global');
+  await when('teamAccessCount.textContent.includes("Projet")','accord de projet depuis la vue groupée');
+  await when('accessDialog.open && !accessApply.disabled && accessProject.checked','réouverture immédiate avant retrait global');
   await js('window.confirm=()=>false;true');
   await click('#accessReset');
   check('annulation du retrait sans perte des droits',await js('accessDialog.open && accessProject.checked'));

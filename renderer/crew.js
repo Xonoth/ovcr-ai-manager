@@ -467,6 +467,7 @@
     }
     function open(owner,thread,turnId) {
       if (dialog.open) return;
+      dialog.returnValue='';
       dialog.showModal();
       timer=setInterval(clock,1000);
       load(thread?true:undefined,owner,thread,turnId);
@@ -568,7 +569,7 @@
     $('crewChat').onclick=()=>{
       if (!selected) return;
       const {owner,thread}=selected;
-      dialog.close();
+      dialog.close('chat');
       focusChat(owner,thread,'subscription');
     };
     dialog.oncancel=e=>{if (busy || dialog.inert) e.preventDefault();};
@@ -583,7 +584,9 @@
       selected=current=null;
       entries=[];
       for (const id of ['crewCards','crewMessages','crewStream','crewQuestion','crewSelect','crewTurn']) $(id).replaceChildren();
-      refresh();
+      // focusChat recharge déjà les profils. Un second chargement tardif
+      // fermerait le panneau d'équipe ouvert entre-temps dans le fil.
+      if (dialog.returnValue!=='chat') refresh();
     };
     return {open,event,count,describe:fn=>{problem=fn;},softwareContext:()=>({p:leader,dir:project?.dir,copies:people.filter(q=>q.check.checked).length,onSaved:checkSoftware})};
   }

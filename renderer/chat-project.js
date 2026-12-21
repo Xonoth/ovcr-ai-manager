@@ -52,7 +52,7 @@
     const gitList=$('gitList'),diff=$('gitDiff'),message=$('gitMessage'),name=$('gitName'),branches=$('gitBranches');
     const remote=$('gitRemote'),pull=$('gitPull'),push=$('gitPush');
     const address=$('gitAddress'),link=$('gitLink');
-    const checks=OVCR.chatChecks.init({api,changed:()=>{dirty=true;},save:()=>{dirty=false;dialog.close();}});
+    const checks=OVCR.chatChecks.init({api,changed:()=>{dirty=true;},save:()=>{dirty=false;closeProject();}});
     const resolver=OVCR.gitConflicts.init({
       suggest:fields=>gitAction('suggest',fields),
       changed:value=>{dirty=value;},
@@ -119,10 +119,14 @@
       select(which==='compact'?'context':which);
       if (which==='compact' && canCompact()) preview();
     }
-    dialog.oncancel=e=>{if(working || !leave()) e.preventDefault();};
-    $('projectClose').onclick=()=>{if (!working && leave()) dialog.close();};
-    dialog.onclose=()=>{
-      if (dialog.open) return;
+    function closeProject() {
+      dialog.close();
+      // L'événement close est différé. Verrouiller le chat dès la fermeture
+      // si la mémoire ou le résumé impose une relecture du fil.
+      finishClose();
+    }
+    function finishClose() {
+      if (dialog.open || !current) return;
       const update=refresh && matches(),thread=current?.threadId;
       current=repo=null;
       resolver.clear();
@@ -130,7 +134,10 @@
       memory.value=summary.value=message.value=name.value=address.value='';
       for(const id of ['projectLocation','gitList','gitDiff','gitBranches','gitRemote','gitTarget','gitTracking','gitHead','gitPath','projectStatus']) $(id).replaceChildren();
       if (update) openThread(thread);
-    };
+    }
+    $('projectClose').onclick=()=>{if (!working && leave()) closeProject();};
+    dialog.oncancel=e=>{e.preventDefault();if (!working && leave()) closeProject();};
+    dialog.onclose=finishClose;
     for (const btn of tabs) btn.onclick=()=>select(btn.dataset.projectTab);
     function select(which) {
       if (working || !leave()) return;
@@ -241,7 +248,7 @@
         if (!result.ok) return status(describe(result.error),true);
         dirty=false;
         refresh=true;
-        dialog.close();
+        closeProject();
       });
     }
     $('summaryApply').onclick=()=>apply('compact');
