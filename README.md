@@ -1,6 +1,8 @@
 # [OVCR] AI Manager
 
-**Version 1.16.0 · Bêta interne Windows x64 du 21 décembre 2026**
+**Version 1.16.1 · Bêta interne Windows x64 du 21 décembre 2026**
+
+La 1.16.1 corrige trois problèmes lors des changements rapides de fenêtre. Après une modification de la mémoire ou du résumé du projet, le chat attend la mise à jour du fil avant d’accepter le prochain message. Le panneau des autorisations reste utilisable quand on le rouvre aussitôt. Le retour au chat depuis le tableau des agents ne ferme plus le panneau d’équipe qu’on vient d’ouvrir.
 
 Le chat de l’Espace Code affiche les réponses en Markdown pendant la rédaction. Il utilise davantage la largeur disponible, conserve la position de lecture et permet de revenir au dernier message. Les réponses finales remplacent les textes intermédiaires et le fil précédent est masqué pendant un changement de profil. Pour vérifier la version lancée, ouvrez **… → Diagnostic**.
 

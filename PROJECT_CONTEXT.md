@@ -722,6 +722,16 @@ L’installation et la connexion réelles sur un Windows sans Codex ni Claude Co
 - `renderer/chat-markdown.js` construit le contenu à partir des jetons de Marked. `renderer/chat-highlight.js` charge les grammaires locales de Prism dans un worker. Les messages restent en Markdown dans l’historique.
 - `test/integration/chat-feed.js` vérifie le flux, les changements de profil, le défilement et le rendu avec des réponses simulées. Un essai séparé du 21 décembre sur trois abonnements Codex et un Claude Pro a couvert 16 réponses, 60 changements de profil en direct et 12 comparaisons d’écran après redémarrage.
 
+### Fermeture des panneaux de l’Espace Code (21 décembre 2026, version 1.16.1)
+
+Le commit `253af53` règle trois problèmes liés à l’événement différé `close` des fenêtres de dialogue.
+
+- `renderer/chat-project.js` lance la relecture du fil dès la fermeture du panneau après modification de la mémoire ou du résumé.
+- `renderer/team-access.js` ignore la fermeture précédente si le panneau a déjà été rouvert.
+- `renderer/crew.js` évite un second rechargement des profils quand le tableau des agents redirige vers le chat.
+
+Les scénarios Electron `chat-project` et `local-software` couvrent la disponibilité de la saisie et la réouverture immédiate des autorisations.
+
 ### Note pour l'IA qui reçoit ce contexte
 Quand tu proposes une modification : précise **dans quel fichier** (le plus souvent un module de `renderer/` — voir §3 et §7 — ou `index.html`, parfois `main.js` / un module du main), rappelle que c'est du **JS vanilla en script classique** (pas de modules/build), respecte les **variables CSS du thème** existantes, et n'oublie pas que l'app tourne aussi **packagée en .exe** (chemins relatifs vs absolus — voir le chargement de Monaco).
 

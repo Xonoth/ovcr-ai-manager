@@ -14,6 +14,13 @@ vrai profil. Cette liste est à dérouler **à la main** avant une diffusion.
 > 1.12.0). Les sections numérotées (1 à 7), en fin de fichier, valent pour la
 > version actuelle.
 
+## Version 1.16.1 · Fermeture et réouverture des panneaux
+
+- [ ] Vérifier la version 1.16.1 dans **… → Diagnostic** puis ouvrir une discussion existante.
+- [ ] Activer et enregistrer la mémoire du projet. Fermer le panneau et envoyer une consigne dès que la saisie redevient disponible. Vérifier la prise en compte de la mémoire et la présence d’une seule réponse.
+- [ ] Sur une équipe de test, appliquer un accord au fil puis rouvrir aussitôt les autorisations. Vérifier la sélection, annuler une révocation, puis la confirmer et vérifier le retour aux confirmations à la demande.
+- [ ] Revenir au chat depuis le tableau des agents et ouvrir immédiatement le panneau d’équipe. Vérifier qu’il reste ouvert et que les autorisations sont accessibles.
+
 ## Version 1.16.0 · Chat et Markdown
 
 - [ ] Lancer l’exécutable Windows et vérifier la version 1.16.0 dans **… → Diagnostic**. Vérifier la réouverture des conversations précédentes.
