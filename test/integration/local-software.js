@@ -342,6 +342,11 @@ scenario('Logiciels locaux · activation, relais direct, équipe en direct et re
   await click('#crewAccess');
   await when('accessDialog.open && !accessApply.disabled && !!accessList.querySelector("select")','panneau des autorisations');
   check('aucune présélection ni cumul dans le panneau',await js('crewGrants.hidden && !accessProject.checked && !accessStudio.checked && [...accessList.querySelectorAll("select")].every(s=>!s.value)'));
+  await js('accessList.querySelector("select").dataset.beforeCatalog="1";true');
+  await click('#accessCatalog');
+  await when('softwareDialog.open && !softwareDialog.inert','catalogue depuis la vue groupée');
+  await click('#softwareClose');
+  await when('!accessApply.disabled && !!accessList.querySelector("select:not([data-before-catalog])") && !accessList.querySelector("[data-before-catalog]")','actualisation après fermeture du catalogue');
   if (blender) {
     await click('#accessProject');
     await click('#accessStudio');
@@ -631,9 +636,12 @@ scenario('Logiciels locaux · activation, relais direct, équipe en direct et re
     observer.observe(accessDialog,{attributes:true,attributeFilter:['open']});
     return true;
   })()`);
-  await click('#accessApply');
+  // Livrer la fermeture différée des logiciels de la vue individuelle pendant
+  // l'enregistrement. Elle ne doit ni effacer le choix ni invalider la validation.
+  await js('accessApply.click();softwareDialog.dispatchEvent(new Event("close"));true');
   await when('teamAccessCount.textContent.includes("Projet")','accord de projet depuis la vue groupée');
   await when('accessDialog.open && !accessApply.disabled && accessProject.checked','réouverture immédiate avant retrait global');
+  check('accord Projet conservé après une fermeture tardive',await js('teamManage.textContent.includes("Projet autorisé") && accessProject.checked'));
   await js('window.confirm=()=>false;true');
   await click('#accessReset');
   check('annulation du retrait sans perte des droits',await js('accessDialog.open && accessProject.checked'));

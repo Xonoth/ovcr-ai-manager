@@ -28,6 +28,7 @@
   const runner=$('accessRunner'),retries=$('accessRetries'),reviewer=$('accessReviewer');
   const checks=$('accessChecks'),hooks=$('accessHooks'),attachments=$('accessAttachments');
   let tools,context,draft,scene,version=0,loading=false,dirty=false;
+  let openedFromOverview=null;
   function notice(message='') {
     $('accessNotice').hidden=!message;
     $('accessNotice').textContent=message;
@@ -191,6 +192,7 @@
     finally {if (ticket===version) setLoading(false);}
   }
   function switchView(fine) {
+    openedFromOverview=null;
     dirty=false;
     $('accessOverview').setAttribute('aria-pressed',String(!fine));
     $('accessFine').setAttribute('aria-pressed',String(fine));
@@ -229,19 +231,26 @@
   $('accessCatalog').onclick=()=>{
     draft=read();
     tools.open({p:context.p,dir:context.dir,onSaved:context.catalogChanged});
+    if ($('softwareDialog').open) openedFromOverview=$('softwareDialog');
   };
   $('accessConnect').onclick=()=>{
     draft=read();
     tools.showStudio(context.p,context.dir);
+    if ($('blendDialog').open) openedFromOverview=$('blendDialog');
   };
-  for (const id of ['softwareDialog','blendDialog']) $(id).addEventListener('close',()=>{
-    if (context && dialog.open && $('teamDetail').hidden && !$('softwareDialog').open && !$('blendDialog').open) reload();
+  for (const id of ['softwareDialog','blendDialog']) $(id).addEventListener('close',event=>{
+    // Un close issu des réglages individuels peut arriver pendant l’enregistrement
+    // de la vue d’ensemble. Seul le panneau ouvert depuis cette vue doit la relire.
+    if (event.target!==openedFromOverview || event.target.open) return;
+    openedFromOverview=null;
+    if (context && dialog.open && !loading && $('teamDetail').hidden) reload();
   });
   dialog.oncancel=e=>{if (loading) e.preventDefault();};
   dialog.onclose=()=>{
     // Une réouverture peut précéder la livraison du close précédent.
     if (dialog.open) return;
     version++;
+    openedFromOverview=null;
     context=draft=scene=null;
     list.replaceChildren();
     $('teamDetail').hidden=true;

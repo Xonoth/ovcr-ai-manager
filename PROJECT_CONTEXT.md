@@ -738,6 +738,8 @@ Les comptes et l’Espace Code ouvrent la même fiche locale. Le canal `diag:ver
 
 À chaque changement de version, actualiser aussi `data-release`, la date et le texte de la fiche dans `index.html`. Le scénario Electron `app-version` vérifie les trois emplacements du bouton, la fiche et sa fermeture. Le scénario `code-onboarding` attend la réponse Codex enregistrée avant de créer le profil Claude.
 
+Dans `renderer/team-access.js`, seule la fermeture d’un panneau ouvert depuis la vue d’ensemble provoque sa relecture. Une fermeture différée depuis les réglages individuels pouvait invalider la validation en cours et afficher un ancien choix pour **Modifications du projet**. Le scénario `local-software` couvre les deux origines de la fermeture.
+
 ### Note pour l'IA qui reçoit ce contexte
 Quand tu proposes une modification : précise **dans quel fichier** (le plus souvent un module de `renderer/` — voir §3 et §7 — ou `index.html`, parfois `main.js` / un module du main), rappelle que c'est du **JS vanilla en script classique** (pas de modules/build), respecte les **variables CSS du thème** existantes, et n'oublie pas que l'app tourne aussi **packagée en .exe** (chemins relatifs vs absolus — voir le chargement de Monaco).
 

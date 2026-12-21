@@ -19,6 +19,7 @@ vrai profil. Cette liste est à dérouler **à la main** avant une diffusion.
 - [ ] Vérifier que le bouton **v1.16.2** et **… → Diagnostic** indiquent la même version. Replier la barre des comptes et retrouver le bouton en haut de la fenêtre.
 - [ ] Hors connexion, cliquer sur le numéro. Vérifier la date du 21 décembre 2026, les trois nouveautés et la fermeture par la croix.
 - [ ] Dans une discussion de l’Espace Code, saisir un brouillon. Ouvrir la fiche en bas à droite, appuyer sur **Échap** et vérifier que la discussion et le brouillon sont toujours là.
+- [ ] Sur un projet de test, retirer le partage d’un logiciel depuis les réglages individuels de l’équipe. Revenir à la vue d’ensemble, cocher **Modifications du projet** et valider. Rouvrir immédiatement le panneau, vérifier la case puis révoquer l’autorisation.
 
 ## Version 1.16.1 · Fermeture et réouverture des panneaux
 
